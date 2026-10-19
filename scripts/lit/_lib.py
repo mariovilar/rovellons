@@ -134,6 +134,23 @@ def norm(text: str) -> str:
     return " ".join(no_marks.casefold().split())
 
 
+_PAGE_NUM = re.compile(r"^\s*(\d{1,4})\s*$")
+
+
+def printed_page(lines: list[str]) -> str | None:
+    """Return a bare page number found among the first/last 3 non-empty lines."""
+    nonempty = [ln for ln in lines if ln.strip()]
+    for ln in nonempty[:3] + nonempty[-3:]:
+        m = _PAGE_NUM.match(ln)
+        if m:
+            return m.group(1)
+    return None
+
+
+def page_marker(pdf_page: int, printed: str | None) -> str:
+    return f"<!-- pdf-page {pdf_page}" + (f" | printed-page {printed}" if printed else "") + " -->"
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:

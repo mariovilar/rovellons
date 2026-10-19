@@ -5,26 +5,36 @@
 # ///
 """Decode the glyph-substituted text of Nuytinck & Verbeken (2005), Mycotaxon 92:125–168.
 
-The PDF (BHL part 414542) embeds fonts without a usable ToUnicode map, so text
-extraction returns a consistent monoalphabetic substitution:
+The PDF (BHL part 414542) is a page scan with an invisible OCR text layer set in
+a subset of NotoSans (``AAAAAB+NotoSans``, Type0, Identity-H). Its ToUnicode
+CMap is an identity map, so extractors return the CID itself, and the CIDs are
+the subset's own numbering: a monoalphabetic substitution (A..Z = 0x03..0x1C,
+a..z = 0x1D..0x36, punctuation and digits from 0x37). ``GLYPHS`` below is the
+full table, read from the rendered glyph outlines (the embedded font has a
+corrupt cmap and no glyph names).
 
-    a..z       <- U+001D..U+0036   (code point + 0x44)
-    A..Z       <- U+0003..U+001C   (code point + 0x3E)
-    0..9 . , : ; ( ) - and other ASCII 0x20..0x3F
-               <- U+003B..U+005A   (code point - 0x1B)
-    space      <- '>'
+Three collisions make plain text extraction lossy:
 
-Two collisions make plain text extraction ambiguous: U+0020 is the glyph for
-'d' but extractors also insert ASCII spaces at word gaps, and U+000A is the
-glyph for 'H' but is also a line break. Therefore:
+* CID 0x20 is 'd', but extractors also insert synthetic U+0020 at word gaps.
+* CIDs 0x08..0x0D (F, G, H, I, J, K) are control codes; MuPDF collapses them
+  to U+0020 in every text mode (rawdict and texttrace alike), so they become
+  indistinguishable from 'd'. CID 0x0A ('H') is also a line break elsewhere.
+* MuPDF's texttrace reports U+FFFD for many glyphs.
 
-* ``raw`` mode (default, recommended) reads the PDF glyph by glyph with PyMuPDF
-  (``rawdict``), where no spaces or newlines are inserted, and decodes exactly.
+Therefore:
+
+* ``raw`` mode (default, exact) takes the layout (blocks, lines) from
+  ``rawdict`` with ``TEXT_INHIBIT_SPACES`` and the code of every glyph from the
+  glyph id in ``get_texttrace()``, matched by origin. With Identity-H and no
+  CIDToGIDMap, glyph id == CID, so nothing is ambiguous.
 * ``text`` mode decodes an already-extracted text file using heuristics
-  (CRLF = line break; a space before '>' is resolved with a word list). Use it
-  only when the PDF is unavailable, and verify the output.
+  (CRLF = line break; a space before '>' is resolved with a word list). F..K
+  cannot be recovered in this mode. Use it only when the PDF is unavailable.
 
-Unmapped glyphs (accented letters, dashes, symbols) are left as-is and counted.
+Limits (not decoder errors): the OCR layer itself has errors, notably on the
+dot-leader lines of the identification key (printed pp. 126–127); read those
+from the page image. The BHL back page (pdf page 28) uses other font subsets
+and is not decoded.
 
 Usage:
     uv run scripts/lit/decode_mycotaxon.py literature/pdf/nuytinck2005mycotaxon.pdf -o out.md
@@ -38,6 +48,18 @@ import collections
 import re
 import sys
 from pathlib import Path
+
+from _lib import page_marker, printed_page
+
+MAIN_FONT = "AAAAAB+NotoSans"
+
+# CID (== glyph id) -> character, for MAIN_FONT. 0x00 (.notdef) and 0x3D (blank) never occur.
+GLYPHS: dict[int, str] = {0x01: "&", 0x02: "@"}
+GLYPHS |= {0x03 + i: chr(ord("A") + i) for i in range(26)}
+GLYPHS |= {0x1D + i: chr(ord("a") + i) for i in range(26)}
+GLYPHS |= dict(zip(range(0x37, 0x68), "¢©«°»é� !\"%'()*+,-./0123456789:;<=>?[\\]_|~–—‘’“”´"))
+assert len(GLYPHS) == 0x67, "glyph table must cover CIDs 0x01..0x67"
+UNKNOWN = "�"
 
 # Common English + domain words used to (a) resolve ' >' in text mode and (b) score quality.
 _WORDS = """a about above after all also an and any are as at be been between both but by can
@@ -57,20 +79,11 @@ if _SYS_DICT.exists():
 
 
 def decode_char(ch: str) -> str:
-    o = ord(ch)
-    if ch == ">":
-        return " "
-    if 0x1D <= o <= 0x36:
-        return chr(o + 0x44)
-    if 0x03 <= o <= 0x1C:
-        return chr(o + 0x3E)
-    if 0x3B <= o <= 0x5A:
-        return chr(o - 0x1B)
-    return ch
+    return GLYPHS.get(ord(ch), UNKNOWN)
 
 
 def decode_raw(glyphs: str) -> str:
-    """Exact decoding of a glyph stream that has no inserted spaces/newlines."""
+    """Exact decoding of a CID stream (one character per glyph, nothing inserted)."""
     return "".join(decode_char(c) for c in glyphs)
 
 
@@ -103,38 +116,92 @@ def quality(decoded: str) -> tuple[float, collections.Counter]:
     """Share of alphabetic tokens found in the lexicon, plus counts of unmapped glyphs."""
     tokens = re.findall(r"[A-Za-z]{2,}", decoded)
     known = sum(t.lower() in LEXICON for t in tokens)
-    odd = collections.Counter(c for c in decoded if not (c.isprintable() or c in "\n\t"))
+    odd = collections.Counter(c for c in decoded if c == UNKNOWN or not (c.isprintable() or c in "\n\t"))
     return (known / len(tokens) if tokens else 0.0), odd
 
 
-def decode_pdf(pdf: Path) -> str:
+def _origin_key(origin) -> tuple[float, float]:
+    return (round(origin[0], 2), round(origin[1], 2))
+
+
+def page_lines(rawdict: dict, gids: dict[tuple[float, float], int], stats: collections.Counter) -> list[str]:
+    """Decode one page: layout from ``rawdict``, codes from ``gids`` (origin -> glyph id).
+
+    Consecutive lines of a block that share a baseline are joined (the OCR layer
+    places some words, e.g. in titles, as separate lines). Glyphs without a
+    matching origin fall back to their rawdict code and are counted.
+    """
+    out: list[str] = []
+    for block in rawdict["blocks"]:
+        groups: list[tuple[float, list[tuple[float, str]]]] = []
+        for line in block.get("lines", []):
+            chars = [ch for span in line["spans"] for ch in span["chars"]]
+            if not chars:
+                continue
+            text = []
+            for ch in chars:
+                gid = gids.get(_origin_key(ch["origin"]))
+                if gid is None:
+                    stats["unmatched"] += 1
+                    text.append(decode_char(ch["c"]))
+                else:
+                    text.append(decode_char(chr(gid)))
+            baseline, x0 = chars[0]["origin"][1], chars[0]["origin"][0]
+            if groups and abs(groups[-1][0] - baseline) < 1.0:
+                groups[-1][1].append((x0, "".join(text)))
+            else:
+                groups.append((baseline, [(x0, "".join(text))]))
+        out += ["".join(t for _, t in sorted(pieces)).rstrip() for _, pieces in groups]
+    return out
+
+
+def decode_pdf(pdf: Path, stats: collections.Counter | None = None) -> str:
     import pymupdf  # PyMuPDF
 
+    stats = collections.Counter() if stats is None else stats
+    flags = pymupdf.TEXTFLAGS_RAWDICT | pymupdf.TEXT_INHIBIT_SPACES
     pages = []
     with pymupdf.open(pdf) as doc:
         for pno, page in enumerate(doc, 1):
-            lines = []
-            for block in page.get_text("rawdict")["blocks"]:
-                for line in block.get("lines", []):
-                    glyphs = "".join(ch["c"] for span in line["spans"] for ch in span["chars"])
-                    lines.append(decode_raw(glyphs).rstrip())
-            pages.append(f"<!-- pdf-page {pno} -->\n" + "\n".join(lines))
+            if MAIN_FONT not in {f[3] for f in page.get_fonts(full=True)}:
+                stats["pages_skipped"] += 1
+                pages.append(f"<!-- pdf-page {pno} | not decoded: text layer uses other font subsets -->")
+                continue
+            gids = {_origin_key(o): gid for span in page.get_texttrace() for _u, gid, o, _b in span["chars"]}
+            lines = page_lines(page.get_text("rawdict", flags=flags), gids, stats)
+            pages.append(page_marker(pno, printed_page(lines)) + "\n" + "\n".join(lines))
     return "\n\n".join(pages)
 
 
 def _selftest() -> int:
-    # Encoded snippets copied from an extraction of the real PDF (see the note for this source).
-    cases = {
+    raw_cases = {
+        # Snippets copied from an extraction of the real PDF (see the note for this source).
         "\u000f+.,$+(+#5>\u001d* >0\u001d4+*+)5": "Morphology and taxonomy",
         "/,!\u001f%!/>+\u001f\u001f1..%*#>+*>*!10.\u001d(>0+>\u001f\u001d(\u001f\u001d.!+1/>/+%(":
             "species occurring on neutral to calcareous soil",
         "\u0007),+. \u001dG>\u0018\u001d((H((+\u001e.!#\u001dG>LKK>)": "Emporda, Vall-llobrega, 100 m",
+        # Codes from the glyph table: F..K (collapsed to U+0020 by MuPDF), é, em dash, &.
+        "\u0008%#I>\u0009$!*0>\u000a\u000b\u000c\u000d": "Fig. Ghent HIJK",
+        "\u0012<.!6>\u0001>\u0003,.%(b\u000c1*!": "Pérez & April—June",
     }
     ok = True
-    for enc, want in cases.items():
+    for enc, want in raw_cases.items():
         got = decode_raw(enc)
         ok &= got == want
         print(f"{'ok ' if got == want else 'BAD'} raw : {got!r}")
+    # glyph ids win over the collapsed rawdict code; same-baseline lines are joined in x order
+    def ch(c, x, y=10.0):
+        return {"c": c, "origin": (x, y)}
+    rawdict = {"blocks": [{"lines": [
+        {"spans": [{"chars": [ch(" ", 0), ch("%", 5), ch("#", 9)]}]},       # 'F' 'i' 'g' collapsed
+        {"spans": [{"chars": [ch(">", 30), ch("\u001d", 34)]}]},            # ' a' on the same baseline
+        {"spans": [{"chars": [ch(" ", 0, 22.0)]}]},                         # next line, real 'd'
+    ]}]}
+    gids = {(0.0, 10.0): 0x08, (5.0, 10.0): 0x25, (9.0, 10.0): 0x23, (30.0, 10.0): 0x3E,
+            (34.0, 10.0): 0x1D, (0.0, 22.0): 0x20}
+    got = page_lines(rawdict, gids, collections.Counter())
+    print(f"{'ok ' if got == ['Fig a', 'd'] else 'BAD'} page: {got!r}")
+    ok &= got == ["Fig a", "d"]
     # text mode: word-gap space before '>' after a complete word, 'd' glyph before '>' in "and"
     got = decode_text("\u000f+.,$+(+#5 >\u001d* >0\u001d4+*+)5")
     print(f"{'ok ' if got == 'Morphology and taxonomy' else 'BAD'} text: {got!r}")
@@ -153,11 +220,14 @@ def main() -> int:
         return _selftest()
     if bool(args.pdf) == bool(args.text):
         ap.error("give either a PDF or --text FILE")
-    decoded = decode_pdf(args.pdf) if args.pdf else decode_text(args.text.read_text(encoding="utf-8"))
+    stats: collections.Counter = collections.Counter()
+    decoded = decode_pdf(args.pdf, stats) if args.pdf else decode_text(args.text.read_text(encoding="utf-8"))
     score, odd = quality(decoded)
     print(f"lexicon hit rate: {score:.1%}  (expect >70% for a good decode)", file=sys.stderr)
     if odd:
         print("unmapped glyphs:", ", ".join(f"U+{ord(c):04X}×{n}" for c, n in odd.most_common(10)), file=sys.stderr)
+    if stats:
+        print("stats:", ", ".join(f"{k}={v}" for k, v in sorted(stats.items())), file=sys.stderr)
     if args.output:
         args.output.write_text(decoded, encoding="utf-8")
     else:

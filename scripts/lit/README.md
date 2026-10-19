@@ -6,7 +6,7 @@ Tools for the literature layer. The **notes** in `docs/literature/notes/*.md` ar
 |---|---|---|
 | `import.py` | stdlib | Copies/moves your downloaded files (any names) into `literature/pdf/`, `literature/supplements/` or `data/external/<key>/`, renamed by citekey; records SHA-256 in `literature/sha256.lock` |
 | `extract.py` | `pymupdf`, `python-docx` (PEP 723, run with `uv run`) | PDF/DOCX → `literature/text/<key>.md` with `<!-- pdf-page N \| printed-page M -->` markers; skips unchanged sources |
-| `decode_mycotaxon.py` | `pymupdf` | Decodes the glyph-substituted text of Nuytinck & Verbeken 2005 (exact in raw-glyph mode; heuristic text mode as fallback). Called by `extract.py` for notes with `text_fix: mycotaxon-glyph-substitution`; `--selftest` available |
+| `decode_mycotaxon.py` | `pymupdf` | Decodes the glyph-substituted OCR layer of Nuytinck & Verbeken 2005 (exact from glyph ids; heuristic text mode as fallback). Called by `extract.py` for notes with `text_fix: mycotaxon-glyph-substitution`; `--selftest` available |
 | `fetch_oa.py` | stdlib | Downloads legal open-access PDFs (Unpaywall or the note's `url`) for sources with `in_corpus: false`; `--update-notes` flips them to `in_corpus: true` |
 | `build_catalog.py` | stdlib | Notes → `literature/manifest.toml`, `literature/references.bib`, `docs/literature/index.md`; `--check` fails if stale (pre-commit) |
 | `check.py` | stdlib | Schema of notes, citation integrity (`[@key]`), catalog freshness, local hashes, forbidden files tracked by git; `--strict` for CI |

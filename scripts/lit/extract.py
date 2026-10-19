@@ -31,20 +31,9 @@ import re
 import sys
 from pathlib import Path
 
-from _lib import REPO, TEXT_DIR, load_notes, local_file, sha256
+from _lib import REPO, TEXT_DIR, load_notes, local_file, page_marker, printed_page, sha256
 
-PAGE_NUM = re.compile(r"^\s*(\d{1,4})\s*$")
 HEADER_SHA = re.compile(r"^source_sha256: ([0-9a-f]{64})$", re.M)
-
-
-def printed_page(lines: list[str]) -> str | None:
-    """Return a bare page number found among the first/last 3 non-empty lines."""
-    nonempty = [ln for ln in lines if ln.strip()]
-    for ln in nonempty[:3] + nonempty[-3:]:
-        m = PAGE_NUM.match(ln)
-        if m:
-            return m.group(1)
-    return None
 
 
 def pdf_to_md(path: Path) -> str:
@@ -54,9 +43,7 @@ def pdf_to_md(path: Path) -> str:
     with pymupdf.open(path) as doc:
         for pno, page in enumerate(doc, 1):
             text = page.get_text("text", sort=True)
-            pp = printed_page(text.splitlines())
-            marker = f"<!-- pdf-page {pno}" + (f" | printed-page {pp}" if pp else "") + " -->"
-            parts.append(marker + "\n" + re.sub(r"\n{3,}", "\n\n", text.strip()))
+            parts.append(page_marker(pno, printed_page(text.splitlines())) + "\n" + re.sub(r"\n{3,}", "\n\n", text.strip()))
     return "\n\n".join(parts)
 
 

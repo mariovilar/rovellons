@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## v4.2 — 19 October
+
+- **Mycotaxon decoding corrected.** The note for [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) and `decode_mycotaxon.py` described the substitution as "digits/punctuation shifted +0x1B". **Partly wrong:** CIDs 0x3C, 0x3F–0x41 are é ! " % (the shift gave ! $ % &), and 0x01–0x02 and 0x5B–0x67 (& @, dashes, quotes) were not mapped. The old decoder also turned F–K into "d" (MuPDF collapses those control codes to spaces) and added a stray "d" at every word gap. The decoder now reads glyph ids and a table checked against the rendered glyphs. All passages quoted in the note were re-checked against the exact decode and stand; printed page numbers were added.
+- **New caveat:** our local BHL PDF lacks printed pp. 136–152, which hold the *L. quieticolor* account. The note's statements on that species rest on the key only.
+
 ## v4.1 — 19 October
 
 - **Thesis page references verified.** v4 marked them "to confirm"; the extracted thesis keeps page numbers, and the weekly-scale future-work statement ([@morera2024phd](../literature/notes/morera2024phd.md), p. 217) and the monthly aggregation (p. 82) are confirmed.
