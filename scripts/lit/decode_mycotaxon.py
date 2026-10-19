@@ -49,7 +49,7 @@ import re
 import sys
 from pathlib import Path
 
-from _lib import page_marker, printed_page
+from _lib import origin_key, page_markers, printed_page
 
 MAIN_FONT = "AAAAAB+NotoSans"
 
@@ -120,10 +120,6 @@ def quality(decoded: str) -> tuple[float, collections.Counter]:
     return (known / len(tokens) if tokens else 0.0), odd
 
 
-def _origin_key(origin) -> tuple[float, float]:
-    return (round(origin[0], 2), round(origin[1], 2))
-
-
 def page_lines(rawdict: dict, gids: dict[tuple[float, float], int], stats: collections.Counter) -> list[str]:
     """Decode one page: layout from ``rawdict``, codes from ``gids`` (origin -> glyph id).
 
@@ -140,7 +136,7 @@ def page_lines(rawdict: dict, gids: dict[tuple[float, float], int], stats: colle
                 continue
             text = []
             for ch in chars:
-                gid = gids.get(_origin_key(ch["origin"]))
+                gid = gids.get(origin_key(ch["origin"]))
                 if gid is None:
                     stats["unmatched"] += 1
                     text.append(decode_char(ch["c"]))
@@ -160,17 +156,21 @@ def decode_pdf(pdf: Path, stats: collections.Counter | None = None) -> str:
 
     stats = collections.Counter() if stats is None else stats
     flags = pymupdf.TEXTFLAGS_RAWDICT | pymupdf.TEXT_INHIBIT_SPACES
-    pages = []
+    texts: list[str | None] = []
+    printed: list[str | None] = []
     with pymupdf.open(pdf) as doc:
-        for pno, page in enumerate(doc, 1):
+        for page in doc:
             if MAIN_FONT not in {f[3] for f in page.get_fonts(full=True)}:
                 stats["pages_skipped"] += 1
-                pages.append(f"<!-- pdf-page {pno} | not decoded: text layer uses other font subsets -->")
+                texts.append(None)
+                printed.append(None)
                 continue
-            gids = {_origin_key(o): gid for span in page.get_texttrace() for _u, gid, o, _b in span["chars"]}
+            gids = {origin_key(o): gid for span in page.get_texttrace() for _u, gid, o, _b in span["chars"]}
             lines = page_lines(page.get_text("rawdict", flags=flags), gids, stats)
-            pages.append(page_marker(pno, printed_page(lines)) + "\n" + "\n".join(lines))
-    return "\n\n".join(pages)
+            texts.append("\n".join(lines))
+            printed.append(printed_page(lines))
+    return "\n\n".join(m + "\n" + t if t is not None else m[:-4] + " | not decoded: other font subsets -->"
+                       for m, t in zip(page_markers(printed), texts))
 
 
 def _selftest() -> int:

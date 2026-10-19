@@ -134,6 +134,23 @@ def norm(text: str) -> str:
     return " ".join(no_marks.casefold().split())
 
 
+# Bump when extract.py / decode_mycotaxon.py change their output; older texts are then stale.
+EXTRACTOR_VERSION = 2
+_TEXT_HEADER = re.compile(r"^(source_sha256|extractor): (\S+)$", re.M)
+
+
+def text_header(path: Path) -> dict[str, str]:
+    """``source_sha256`` and ``extractor`` from the header of an extracted text (missing keys absent)."""
+    with path.open(encoding="utf-8") as fh:
+        head = fh.read(2000)
+    return dict(_TEXT_HEADER.findall(head.split("\n---\n", 1)[0]))
+
+
+def origin_key(origin) -> tuple[float, float]:
+    """Hashable key for a glyph origin, to match PyMuPDF rawdict chars with texttrace chars."""
+    return (round(origin[0], 2), round(origin[1], 2))
+
+
 _PAGE_NUM = re.compile(r"^\s*(\d{1,4})\s*$")
 
 
@@ -149,6 +166,15 @@ def printed_page(lines: list[str]) -> str | None:
 
 def page_marker(pdf_page: int, printed: str | None) -> str:
     return f"<!-- pdf-page {pdf_page}" + (f" | printed-page {printed}" if printed else "") + " -->"
+
+
+def page_markers(printed: list[str | None]) -> list[str]:
+    """Markers for pdf pages 1..n. A detected printed page is kept only if at least one other page
+    has the same pdf->printed offset, which drops stray numbers (table cells, footnotes) at a page edge
+    but keeps runs separated by missing pages."""
+    offsets = [int(p) - i for i, p in enumerate(printed, 1) if p is not None]
+    keep = {o for o in offsets if offsets.count(o) >= 2}
+    return [page_marker(i, p if p is not None and int(p) - i in keep else None) for i, p in enumerate(printed, 1)]
 
 
 def sha256(path: Path) -> str:

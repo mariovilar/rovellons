@@ -8,6 +8,7 @@ Checks
   catalog   manifest.toml, references.bib and docs/literature/index.md are up to date
   local     local copies present for in-corpus sources (info) and matching sha256.lock
   lock      sha256.lock well-formed and canonical (sorted, no duplicates; i.e. not hand-edited)
+  texts     every local source has an extracted text, current for its hash and the extractor version
   git       no PDFs, extracted texts, supplements or data files are tracked
 
 Usage:
@@ -25,8 +26,9 @@ import sys
 from collections import Counter
 
 import build_catalog
-from _lib import (EVIDENCE, KINDS, LOCK_LINE, LOCKFILE, READ, REPO, REQUIRED, SCOPES, TOPICS,
-                  FrontMatterError, load_notes, local_file, lock_text, read_lock, sha256)
+from _lib import (EVIDENCE, EXTRACTOR_VERSION, KINDS, LOCK_LINE, LOCKFILE, READ, REPO, REQUIRED, SCOPES,
+                  TEXT_DIR, TOPICS, FrontMatterError, load_notes, local_file, lock_text, read_lock, sha256,
+                  text_header)
 
 CITE = re.compile(r"\[@([a-z0-9][a-z0-9-]*)\]")
 FORBIDDEN = re.compile(r"(\.pdf$|^literature/(pdf|text|supplements)/(?!\.gitkeep$)|^data/(?!.*README\.md$))")
@@ -154,6 +156,26 @@ def check_lock(rep: Report) -> None:
         rep.info.append(f"{where}: {len(absent)} entries without a local file")
 
 
+def check_texts(rep: Report, notes) -> None:
+    for n in notes:
+        if not n.in_corpus or n.kind == "dataset":
+            continue
+        src = local_file(n.key, n.kind)
+        if src is None:
+            continue
+        text = TEXT_DIR / f"{n.key}.md"
+        rel = text.relative_to(REPO).as_posix()
+        if not text.exists():
+            rep.warn(f"{rel}: missing (run scripts/lit/extract.py)")
+            continue
+        head = text_header(text)
+        if head.get("source_sha256") != sha256(src):
+            rep.warn(f"{rel}: extracted from another version of {src.name} (run scripts/lit/extract.py)")
+        elif head.get("extractor") != str(EXTRACTOR_VERSION):
+            rep.warn(f"{rel}: made by extractor {head.get('extractor', '1')}, current is {EXTRACTOR_VERSION} "
+                     "(run scripts/lit/extract.py)")
+
+
 def check_git(rep: Report) -> None:
     if not (REPO / ".git").exists():
         rep.info.append("git: not a repository yet, skipped")
@@ -176,6 +198,7 @@ def main() -> int:
         check_cites(rep, notes)
         check_catalog(rep)
         check_local(rep, notes)
+        check_texts(rep, notes)
     check_lock(rep)
     check_git(rep)
 
