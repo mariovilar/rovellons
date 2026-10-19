@@ -16,12 +16,14 @@ rejected by ``check.py``).
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+# ROVELLONS_ROOT points the tools at another tree (used by tests/lit with synthetic repos).
+REPO = Path(os.environ.get("ROVELLONS_ROOT") or Path(__file__).resolve().parents[2]).resolve()
 NOTES_DIR = REPO / "docs" / "literature" / "notes"
 LIT_DIR = REPO / "literature"
 MANIFEST = LIT_DIR / "manifest.toml"

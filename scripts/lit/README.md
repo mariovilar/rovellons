@@ -31,3 +31,11 @@ python scripts/lit/check.py
 4. `python scripts/lit/check.py`
 
 Notes use a deliberately flat YAML subset (`key: value`, `key: "quoted"`, `key: [a, b]`, booleans, integers) so these tools need no third-party parser.
+
+## Tests
+
+```bash
+uv run --with pytest --with pymupdf --with python-docx --with fonttools pytest tests/lit
+```
+
+Fixtures are synthetic only (notes, PDFs and DOCX generated in a temp dir); never copy real sources or extracted texts into `tests/`. CLI tests run the scripts against a throwaway repo through `ROVELLONS_ROOT`; `fetch_oa.py` is tested against a local HTTP server. The decoder's lexicon hit rate (>70%) is a local acceptance check on the real PDF, not a test, because it depends on `/usr/share/dict/words`.
