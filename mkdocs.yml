@@ -1,0 +1,80 @@
+site_name: Rovellons
+site_description: Weekly, evidence-traced model of Lactarius sect. Deliciosi fruiting in Catalonia
+repo_url: ""  # TODO: set when the repository is created
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+plugins:
+  - search
+markdown_extensions:
+  - tables
+  - admonition
+  - footnotes
+  - attr_list
+  - toc:
+      permalink: true
+nav:
+  - Home: index.md
+  - Research:
+      - research/index.md
+      - Evidence levels: research/evidence-levels.md
+      - Taxonomy and hosts: research/taxonomy-hosts.md
+      - Soils: research/soils.md
+      - Climate drivers: research/climate-drivers.md
+      - Phenology: research/phenology.md
+      - Site and stand: research/site-stand.md
+      - Conflicts: research/conflicts.md
+      - Changelog: research/changelog.md
+  - Literature: literature/index.md
+  - Modeling:
+      - Predictors: modeling/predictors.md
+      - Hypotheses: modeling/hypotheses.md
+      - Validation: modeling/validation.md
+  - Study track:
+      - study/index.md
+      - "00 Simulation sandbox": study/00-simulation-sandbox.md
+      - "01 Logistic regression": study/01-logistic-occurrence.md
+      - "02 GLM, GLMM, GAM": study/02-glm-glmm-gam.md
+      - "03 Decision trees": study/03-trees.md
+      - "04 Random forests and boosting": study/04-random-forests-boosting.md
+      - "05 Clustering": study/05-clustering.md
+      - "06 Time series": study/06-time-series.md
+      - "07 Causal inference": study/07-causal-inference.md
+  - Data:
+      - Sources: data/sources.md
+      - Access requests: data/access-requests.md
+  - Architecture: architecture.md
+  - Model card: model-card.md
+  - Decisions (ADR):
+      - adr/index.md
+      - Template: adr/0000-template.md
+      - "0001 Monorepo": adr/0001-monorepo.md
+      - "0002 Literature local-only": adr/0002-literature-local-only.md
+      - "0003 Citekey scheme": adr/0003-citekey-scheme.md
+      - "0004 Evidence labels": adr/0004-evidence-labels.md
+      - "0005 Hypothesis register": adr/0005-hypothesis-register.md
+      - "0006 Restricted data": adr/0006-restricted-data.md
+      - "0007 Target and resolution": adr/0007-target-and-resolution.md
+      - "0008 Validation protocol": adr/0008-validation-protocol.md
+      - "0009 Study track": adr/0009-study-track.md
+      - "0010 R as verification bench": adr/0010-r-verification.md
+
+not_in_nav: |
+  /literature/notes/*.md

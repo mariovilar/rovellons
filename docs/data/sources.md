@@ -1,0 +1,78 @@
+# Data sources
+
+Inventory of datasets for the model: what each contains, licence, resolution, access and known traps. Status as of 2026-10-19. Licences marked "not verified" must be checked before redistribution of any derived product.
+
+## Ground truth: fruiting yields
+
+### CTFC–UdL permanent plot network (not public)
+
+The only Catalan ground truth in kg/ha at weekly resolution.
+
+- **Design** [@morera2024phd] `[THESIS]`: 10 × 10 m plots, weekly sampling during the main season (July–December; June/August–December depending on chapter), 337–1,992 m a.s.l., allocated randomly and proportionally to the area of each pine forest type, including *P. uncinata*. Plot weather from daily Meteocat + AEMET interpolated to 1 km with `meteoland`.
+- **Plot counts differ by subset**: 98 (1997–2019, Morera et al. 2021), 131 (Morera 2022), 130 (1997–2022, [@morera2024ecoinf]), 100 pine plots (thesis Ch. IV), 132 pine + holm oak plots 1995–2023 (CORA readme). Regional split (thesis Ch. II, Table S1): subalpine 18, montane 47, supra-Mediterranean 27, meso-Mediterranean 39.
+- **Weekly data exist**: the authors aggregated to months "to reduce the number of predictors" (thesis p. 82); the thesis lists weekly-scale analysis as future work (p. 217).
+- **Availability**: every data statement says "available on request from the corresponding authors… not publicly available due to legal and privacy constraints as they are owned by different institutions and affect private forest ownerships" [@morera2024phd], [@morera2024ecoinf] `[PR-FT]`. Status of our request: see [access requests](access-requests.md).
+- `[INF]` Until access is granted, published figures are **validation targets, not training data** (see [validation](../modeling/validation.md)).
+
+### Other yield datasets
+
+| Dataset | Status | Source |
+|---|---|---|
+| Soria (Castilla y León) plots | Explicitly **not shareable** under agreement with the Junta | Martínez-Rodrigo et al. 2024, *Sustainability* `[PR-FT]` |
+| Solsonès 23 plots, km-precision UTM coordinates, 1997–2001 medians | Published in Table 1 | [@martinezdearagon2007foreco] `[PR-FT]` |
+| Meranges (*P. uncinata*) | "Available on request" | [@ponce2023foreco] `[PR-FT]` |
+| Mercabarna weekly arrivals of *L. deliciosus* (2002–2007 used in the paper) | To request from Mercabarna | [@alfranca2015forests] `[PR-FT]` |
+
+### CORA biomass dataset (open, verified)
+
+Morera, Ponce, Martínez de Aragón, Bonet, de-Miguel (2024). *Species-specific biomass dataset of fungal fruiting bodies of Mediterranean forest ecosystems*. CORA, **CC BY 4.0**, doi:10.34810/data1293 [@morera2024cora] `[DATA]`.
+
+- One Excel sheet, **836 taxa × 23 columns**: taxonomy (Index Fungorum), mean fresh and dry mass **per fruiting body** with SD and n, fresh/dry ratio, humidity, lifestyle. **No plot ID, date, coordinates or yields**: it is a species-trait table, not the plot × week series.
+- Built from 132 pine and holm-oak plots, weekly June–December 1995–2023 (readme).
+- Sect. *Deliciosi* rows:
+
+| Species | Fresh g/fruitbody | SD | n | Dry g | n | Fresh/dry |
+|---|---|---|---|---|---|---|
+| *L. deliciosus* | 31.11 | 18.61 | 3,378 | 3.65 | 2,238 | 8.53 |
+| *L. sanguifluus* | 23.27 | 12.72 | 3,181 | 3.29 | 2,395 | 7.06 |
+| *L. semisanguifluus* | 16.82 | 14.50 | 100 | 1.99 | 97 | 8.46 |
+| *L. deterrimus* | 23.42 | 9.61 | 111 | 1.36 | 4 | 17.16 |
+
+- *L. vinosus*, *L. quieticolor*, *L. salmonicolor* absent (possibly lumped). *L. deterrimus* (spruce associate) with n = 111 in a pine/holm-oak network is suspicious.
+- Uses `[INF]`: convert counts to biomass (1 kg ≈ 32 *L. deliciosus* or ≈ 43 *L. sanguifluus*); rough relative abundance in the network (deliciosus ≈ sanguifluus, semisanguifluus rare); SD ≈ 60% of mean gives the error of a count-based conversion.
+
+## Occurrences
+
+| Dataset | Use | Coverage | Licence | Caveats |
+|---|---|---|---|---|
+| GBIF, Catalonia: *L. deliciosus* 784, *L. sanguifluus* 435, *L. vinosus* 37 records (API snapshot 2026-10-18) | Presence for habitat suitability and phenology | Variable | Mixed | Typical uncertainty 700–707 m (1 km grid centroids); clusters at 15.8–27.7 km. Road/popularity bias. `gadmGid=ESP.6_1` filter not confirmed as exactly Catalonia; re-query with a polygon and cite a GBIF download DOI `[DATA]` |
+| FungaCAT (BDBC) | Large share of GBIF records | 1752–2024 | **CC BY-NC 4.0** | Mostly bibliographic |
+| Observation.org | Citizen science | — | **CC BY-NC 4.0** | — |
+| iNaturalist research grade | Verified citizen science | — | CC0 / BY / BY-NC per record | 138 records via GBIF is a lower bound |
+| SIM – Joan Montón | Pyrenees, partly vouchered | 1996– | CC BY 4.0 | — |
+
+- `[INF]` NC licences cover ≈70% of GBIF records: fine for a portfolio project, blocks commercial use without permission.
+- American "*L. deliciosus*" records are a different entity; use European/Iberian records only (Nuytinck, Verbeken & Miller 2007) `[PR-ABS]`.
+- Identification noise: popular names "rovelló/pinetell" map inconsistently to species; treat the complex as the target ([ADR-0007](../adr/0007-target-and-resolution.md)).
+
+## Forest, terrain, soil
+
+| Dataset | Use | Resolution / period | Licence | Caveats |
+|---|---|---|---|---|
+| Mapa Forestal de España (máxima actualidad) | Dominant pine species | Vector 1:25,000 | CC BY 4.0 | Catalan revision dates not confirmed |
+| ICGC forest biophysical variables (LiDAR) | Basal area (H7), height, cover, density | 2005 and 2016–17 | Not verified | Pixel size not verified; predates later fires and dieback |
+| ICGC geological map 1:50,000 | Calcareous vs siliceous mask (H9) | Updated Jan 2026 | Not verified | — |
+| SoilGrids (ISRIC) | pH, texture | 250 m | CC BY 4.0 | REST API paused; use WCS/WebDAV |
+| ICGC DTM | Altitude, aspect, slope | 2 m (CC BY 4.0), 5 m, 15 m | CC BY 4.0 (2 m) | 5 or 15 m is enough |
+| Fire perimeters (ICGC viewer) | Disturbance mask (0–4 yr) | 1986–2022 | — | Download not verified |
+
+## Weather
+
+| Dataset | Use | Resolution | Licence | Caveats |
+|---|---|---|---|---|
+| Meteocat XEMA | Station data | Half-hourly, updated hourly | Generalitat open data + Meteocat notice | API key required; open-data mirror on Transparència Catalunya |
+| AEMET OpenData | Station data | Daily | Attribution | API key; ROCIO_IBEB 5 km grid ends 2022 |
+| ERA5-Land | Rain, temperature, soil moisture by layer; near-real-time | ~9 km, hourly, 1950– | CC BY | Daily latency; coarse for storms (H10) |
+| `meteoland` interpolation | Plot-level weather, same method as CTFC papers | 1 km | Open-source R package | The benchmark's weather pipeline. Used only in `reference/` to replicate the benchmark ([ADR-0010](../adr/0010-r-verification.md)); the Python pipeline uses its own weather handling |
+| E-OBS v33.0e | Historical gridded | 0.1° | **Non-commercial only** | — |
+| ESA CCI soil moisture v09.2 | Regional anomaly | 0.25° | Not stated | Too coarse for sites; used by Olano et al. 2020 |

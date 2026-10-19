@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below, and cite the underlying sources listed in literature/references.bib."
+title: "rovellons: weekly forecasting of Lactarius sect. Deliciosi fruiting in Catalonia"
+authors:
+  - given-names: Mario
+    family-names: "<SURNAME>"
+license: MIT
+repository-code: "https://github.com/<USER>/rovellons"
+date-released: "2026-10-19"
+version: "0.0.0"
+keywords:
+  - Lactarius deliciosus
+  - wild mushrooms
+  - species distribution
+  - phenology
+  - Catalonia

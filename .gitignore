@@ -1,0 +1,61 @@
+# ---------------------------------------------------------------
+# Literature: third-party copyrighted material stays LOCAL ONLY.
+# Committed: references.bib, manifest.toml, sha256.lock, INDEX.md, notes/
+# See literature/README.md and docs/adr/0002-literature-local-only.md
+# ---------------------------------------------------------------
+literature/pdf/*
+literature/text/*
+literature/supplements/*
+!literature/pdf/.gitkeep
+!literature/text/.gitkeep
+!literature/supplements/.gitkeep
+
+# Any stray PDF anywhere is a mistake (figures for docs should be PNG/SVG)
+*.pdf
+
+# ---------------------------------------------------------------
+# Data: nothing is committed except READMEs and small manifests.
+# data/restricted/ holds data shared under agreement (e.g. CTFC-UdL).
+# ---------------------------------------------------------------
+data/**
+!data/README.md
+!data/*/
+!data/*/README.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Node / web
+node_modules/
+web/.next/
+web/out/
+
+# Docs build
+site/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# R (reference/ only, see docs/adr/0010-r-verification.md)
+reference/renv/library/
+reference/renv/staging/
+reference/renv/local/
+.Rhistory
+.RData
+.Rproj.user/

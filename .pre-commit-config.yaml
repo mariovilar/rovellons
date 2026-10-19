@@ -1,0 +1,38 @@
+# Guards that need no project code. Install with: pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: forbid-pdf
+        name: forbid PDF files (literature is local-only, see docs/adr/0002)
+        entry: PDFs must not be committed. Put them in literature/pdf/ (gitignored).
+        language: fail
+        files: '\.pdf$'
+      - id: forbid-literature-payload
+        name: forbid extracted texts and supplements
+        entry: literature/text and literature/supplements are local-only.
+        language: fail
+        files: '^literature/(text|supplements)/(?!\.gitkeep$)'
+      - id: forbid-data-payload
+        name: forbid data files (only READMEs under data/)
+        entry: Data files are never committed. See data/README.md.
+        language: fail
+        files: '^data/'
+        exclude: 'README\.md$'
+      - id: forbid-ipynb
+        name: forbid .ipynb (study notebooks are percent-format .py, see docs/adr/0009)
+        entry: Commit notebooks as percent-format .py files (jupytext), not .ipynb.
+        language: fail
+        files: '\.ipynb$'
+      - id: literature-catalog-fresh
+        name: manifest/bib/index generated from notes are up to date
+        entry: python scripts/lit/build_catalog.py --check
+        language: system
+        pass_filenames: false
+        files: '^(docs/literature/|literature/(manifest\.toml|references\.bib)$)'
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace

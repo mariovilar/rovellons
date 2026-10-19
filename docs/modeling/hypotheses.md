@@ -1,0 +1,26 @@
+# Hypothesis register
+
+Every experiment in the pipeline must cite the hypothesis it tests (see [ADR-0005](../adr/0005-hypothesis-register.md)). IDs are stable: a hypothesis is never renumbered; if it is reformulated, the old wording moves to the history line.
+
+Status values: `open` (not tested), `in-progress`, `supported`, `not-supported`, `inconclusive`, `retired`.
+
+| ID | Statement | Origin and current evidence | Why it is new | Status | Test plan |
+|---|---|---|---|---|---|
+| H1 | Fruiting responds to rain with a lag of **15–20 days** | CTFC press statement, 2013 `[INST]`; ≈1-month lag at monthly resolution [@karavani2018agrformet] `[PR-FT]` | No study tests it at daily resolution | open | Distributed-lag model over 7–35-day windows; compare lag profiles by region |
+| H2 | For equal total rain, rain spread over more days beats single heavy events | Rain-day counts often predict better [@karavani2018agrformet] `[PR-FT]`; "fine rain over days" (CTFC, VilaWeb 2023) `[INST]` | Not tested at daily resolution | open | Add rain-day count and max-daily-share features conditional on total; compare nested models |
+| H3 | Which functional form of rain fits Catalan data best: exponential in mm [@bonet2012foreco], logarithmic [@taye2016funeco], [@bonet2010cjfr], or a hump in October with optimum ≈125 mm [@karavani2018agrformet] | `[PR-FT]` / `[PR-SUPP]` | Direct comparison of forms; does the October hump hold outside Poblet? | open | Fit competing parametric forms + spline; compare by blocked CV |
+| H4 | Autumn temperature is positive in cold regions and negative in warm ones | Partial dependence by region [@morera2024ecoinf] `[PR-SUPP]` | Formal test of the interaction at weekly scale | open | Temperature × region interaction term; test sign by region |
+| H5 | Season onset and peak are later the lower and more coastal the site | [@ponce2023foreco] (Aug–Sept in mountain pine); peak week 45 in Soria [@agreda2014mycorrhiza]; shift not significant after correction [@buntgen2015funeco]; mean regional calendar in [@morera2024ecoinf] Fig. 2 (≈6–7-week shift, visual reading) `[PR-FT]` | Fig. 2 is descriptive and pools years. Modelling the year-to-year shift as a function of weather is new | open | Estimate onset/peak week per region-year; regress on weather |
+| H6 | Previous-year productivity or NDVI adds predictive skill in Catalonia | Divided: Olano et al. 2020, [@liu2016foreco] for; [@agreda2015gcb], [@alday2017funeco], [@collado2018foreco], [@collado2020soilbiol] against `[PR-FT]` | Break the tie | open | Add lagged annual covariate; compare out-of-sample skill |
+| H7 | The basal-area optimum for *Lactarius* (~10 m²/ha) is lower than for the marketed group (~20 m²/ha) | [@bonet2008annforsci], [@martinezpena2012foreco] vs [@demiguel2014foreco] `[PR-FT]` | Test with ICGC LiDAR basal area at regional scale | open | ln G − G term on presence data; compare optimum CI with published values |
+| H8 | The north-facing effect depends on altitude or month | [@bonet2004foreco] (null) vs [@bonet2008annforsci] (positive) `[PR-FT]`; `[INF]` | — | open | Aspect × altitude and aspect × week interactions |
+| H9 | The complex is calcicolous [@nuytinck2005mycotaxon], so occurrence drops on clearly acid soils (pH < 5), where only *L. quieticolor* would occur | Monograph habitat descriptions `[PR-FT]` (qualitative); Poblet pH 6.1–6.7 [@castano2017soilbiol], [@castano2018foreco] `[PR-FT]` | No production data on calcareous soil exist; monograph pH is qualitative. Replaces v1–v3 H9 (based on a false acid/calcareous split) | open | Lithology mask + SoilGrids pH flag on GBIF presences vs background |
+| H10 | Station or radar rain beats reanalysis rain | CTFC press statement on local storms (NacióDigital 2022) `[INST]` | — | open | Same model with ERA5-Land vs Meteocat-interpolated rain |
+| H11 | A dry-wind episode reduces occurrence the following week; moon phase has no effect | Qualitative observation [@martinezdearagon2007foreco] `[PR-FT]`; moon `[INST]`/`[ANEC]` | No published test | open | VPD/wind feature; moon phase as a null-contrast feature |
+| H12 | Summer weeks with soil T > 20 °C and VWC < 0.10 reduce fruiting the following autumn | Mycelium thresholds for *L. vinosus*, one year [@castano2017soilbiol] `[PR-FT]` | The mycelium–fruiting link is untested | open | Count stress weeks Jun–Sep (ERA5-Land layer 1) as a feature |
+| H13 | The weekly model, aggregated to annual per-plot scale, beats the 30.03 kg/ha/yr RMSE of [@morera2024ecoinf] on held-out seasons | Table S3 [@morera2024ecoinf] `[PR-SUPP]` | First published comparison against the Catalan benchmark | open | Requires CTFC plot data; protocol in [validation](validation.md) |
+| H14 | September rain acts as a threshold: fruiting jumps when September accumulates ≈60–80 mm | Partial dependence in all regions [@morera2024ecoinf] `[PR-SUPP]` (visual reading, Fig. S2) | Only seen in PDPs of an annual model. Estimating it with weekly/daily data and uncertainty is new; the thesis lists weekly scale as future work [@morera2024phd] (p. 217) | open | Segmented/sigmoid term on Sep rain; posterior or bootstrap CI for the breakpoint |
+
+## History
+
+- 2026-10-19 — Register created from report v4.1. H9 reformulated after the taxonomic monograph [@nuytinck2005mycotaxon] contradicted the earlier "*L. deliciosus* = acid soils" framing.

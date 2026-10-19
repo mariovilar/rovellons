@@ -1,0 +1,18 @@
+# Architecture Decision Records
+
+Short records of decisions that shape the project. New decisions start from [the template](0000-template.md); superseded records are kept and marked.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-monorepo.md) | Single repository for pipeline, web, contracts and docs | Accepted |
+| [0002](0002-literature-local-only.md) | Literature full texts local only; notes, bib and manifest committed | Accepted |
+| [0003](0003-citekey-scheme.md) | Citekey scheme | Accepted |
+| [0004](0004-evidence-labels.md) | Evidence labels mandatory for factual claims | Accepted |
+| [0005](0005-hypothesis-register.md) | Hypothesis register drives experiments | Accepted |
+| [0006](0006-restricted-data.md) | Handling of restricted data | Accepted |
+| [0007](0007-target-and-resolution.md) | Target taxon and temporal resolution | Accepted |
+| [0008](0008-validation-protocol.md) | Validation protocol | Accepted |
+| [0009](0009-study-track.md) | Study track (notebooks as percent-format `.py`, separate from production) | Accepted |
+| [0010](0010-r-verification.md) | Python in production and study; R only in `reference/` for verification (benchmark replication, GLMM/GAM cross-checks) | Accepted |
+
+Pending decisions (to become ADRs): H3 grid resolution; weather source hierarchy (Meteocat vs ERA5-Land); hosting of static exports.

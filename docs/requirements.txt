@@ -1,0 +1,4 @@
+# Documentation build (pinned: MkDocs 2.0 is not compatible with Material for MkDocs; see
+# https://squidfunk.github.io/mkdocs-material/blog/2026/02/18/mkdocs-2.0/)
+mkdocs>=1.6,<2
+mkdocs-material>=9.6,<10

@@ -1,0 +1,66 @@
+# Research changelog
+
+The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
+
+## v4.1 — 19 October
+
+- **Thesis page references verified.** v4 marked them "to confirm"; the extracted thesis keeps page numbers, and the weekly-scale future-work statement ([@morera2024phd](../literature/notes/morera2024phd.md), p. 217) and the monthly aggregation (p. 82) are confirmed.
+- **Validation-design lessons added** from thesis Ch. I and Ch. III (see [../modeling/validation.md](../modeling/validation.md)).
+- **Correction:** v4 said there was no quantification of *Lactarius* phenology by altitude in Catalonia. Fig. 2 of [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) provides it (read from a screenshot); added to [phenology.md](phenology.md).
+
+## v4 — 19 October
+
+Adds [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md), [@morera2024phd](../literature/notes/morera2024phd.md) and Morera 2024 supplement Figs. S1–S2.
+
+1. **Retraction: "*L. deliciosus* is silicicolous."** v1–v3 stated, from MITECO and a Funga Nordica summary, that *L. deliciosus* prefers acid/siliceous soils, and proposed an orange-latex/acid vs red-latex/calcareous subguild split. **Wrong.** The monograph (key and species account) places *L. deliciosus* on **neutral to calcareous soils**; the only acid-soil species is ***L. quieticolor***. *L. sanguifluus* and *L. semisanguifluus* are calcicolous; *L. vinosus* too, "presumably less strictly". Label and split withdrawn.
+2. **Acid-vs-calcareous conflict largely resolved.** `[INF]` Iberian acid-sand studies ([@taye2016funeco](../literature/notes/taye2016funeco.md), [@buntgen2015funeco](../literature/notes/buntgen2015funeco.md), [@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)) may include *L. quieticolor* under "*L. deliciosus*". Still open: no production study sampled calcareous soils.
+3. **New species in the Catalan complex: *L. cyanopus*** (*P. halepensis* garrigue, calcareous; Vall-llobrega record, 2002).
+4. **Figs. S1–S2 of Morera 2024 read** from screenshots supplied by Mario: spread importance (10–16% per month); September rain step at ≈60–80 mm in all regions; Fig. S2 axis "week⁻¹" inconsistent with an annual model.
+5. **Morera thesis:** 10 × 10 m plots, weekly July–December, 337–1,992 m; plot counts vary by chapter (98, 131, 130, 100). **The subalpine mean of 0.40 kg/ha/yr rests on only 18 plots.** Weekly data exist and were aggregated to months.
+
+## v3 — 19 October
+
+Adds Morera 2024 and Karavani 2018 supplements, the opened CORA file, [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md), [@castano2017soilbiol](../literature/notes/castano2017soilbiol.md), [@collado2020soilbiol](../literature/notes/collado2020soilbiol.md), [@primicia2016agrformet](../literature/notes/primicia2016agrformet.md) and the Collado 2021 corrigendum.
+
+1. **Karavani 2018 coefficients — our v2 error.** v2 said the soil-moisture β = 6.85 "comes from the thesis" and removed it. **False.** It (6.847) and the others cited in v1 (0.466, 1.144, 0.369, −0.624) are **published in supplement Table S3**. Restored as `[PR-SUPP]`. Still correct: precipitation models predict better than soil-moisture models (RMSD 51.3 vs 69.7).
+2. **Subalpine downgraded.** v2 placed the *L. deliciosus* maximum in "subalpine and montane". Supplement Table S1: observed subalpine mean **0.40 kg/ha/yr**, the lowest. Observed order: montane 9.72 > meso 6.23 > supra 3.56 > subalpine 0.40. Only montane is now asserted.
+3. **CORA verified:** a table of **836 taxa with mean weight per carpophore**; no plots, dates or coordinates. The v2 inference from file size was right.
+4. **Benchmark:** Morera 2024 Table S3, RMSE 30.03 kg/ha/yr for *L. deliciosus* (environmental CV).
+5. **Morera 2024 projections:** precipitation trends non-significant in all four GCM–RCM pairs (Table S4); RCP 8.5 losses come from warming.
+6. **Poblet is mostly *L. vinosus*** (~15 kg/ha/yr; Castaño 2017), on siliceous soil pH 6.1–6.6 — reinforces the subguild correction and plausibly explains Bonet 2012 vs Liu 2016 `[INF]`.
+7. **Bonet 2010 has no *Lactarius* model.** v2 said it "could resolve the aspect conflict". It cannot (aspect n.s. for marketed, p = 0.099).
+8. **Mycelium–yield:** Collado 2020 confirms a negative guild-level correlation (−0.18 to −0.39, November yield only); not a direct contradiction of Liu 2016.
+9. **Primicia 2016 read:** no separate *Lactarius* analysis, but *L. deliciosus* is top-10 by biomass in all five pine types sampled.
+10. **Collado 2021 corrigendum** only corrects authorship (Collado, Bonet, Alday, Martínez de Aragón, de-Miguel).
+
+## v2 — 18 October
+
+v1 relied heavily on abstracts, theses and bibliographic records. v2 adds full texts of 21 peer-reviewed papers.
+
+1. **de-Miguel 2014 signs.** v1 said all basal-area coefficients were positive and a sign was "probably lost". It was indeed a PDF-extraction artifact: Table 3 gives b2 = **−0.846**, b6 = **−0.913**. Resolved.
+2. **"Marketed" is not a *Lactarius* proxy outside Poblet.** de-Miguel's marketed group has 19 species (Table 2); relabeled AGR. *Lactarius* share at Poblet is **80%**, not 79%.
+3. **Thesis numbers presented as published.** Taye's "OR 1.275 per 10 mm" and "~100 mm onset" come from the thesis; the paper uses ln(P_Aug–Oct). (v2 also claimed Karavani's β = 6.85 was thesis-only — itself wrong, corrected in v3.)
+4. **Soil moisture.** v1 called Sep–Oct soil moisture "the strongest predictor". In the published Karavani 2018, **precipitation models predict better** (RMSD 51.3 vs 69.7).
+5. **Basal-area optimum.** v1 attributed "~20 m²/ha" to *Lactarius*; that is total/marketed. For *Lactarius*, Bonet 2008 gives **≈9.6 m²/ha**; Martínez-Peña 2012 finds a linear negative effect (its 40–45 m²/ha optimum is *Boletus edulis*).
+6. **Altitude.** v1 said Bonet 2008 found a positive altitude effect on *Lactarius*. Wrong: altitude is **not in** the *Lactarius* model.
+7. **Stand age and aspect.** Bonet 2004 finds **no significant preference**.
+8. **Bonet 2012 details:** 30 plots (17 unthinned, 13 thinned), 0–77% removed; "26–77%" and "14 pairs" were wrong.
+9. **Thinning is transient** (1–2 years; Collado 2021, Liu 2016).
+10. **Morera 2024 read in full:** monthly P and Tmax Aug–Nov only; fit metrics in the supplement; RCP 4.5 no significant change; RCP 8.5 −12% montane, −18% supra-Mediterranean. v1's "upslope shift" reworded as **contraction at the low, dry margin**. Second author is LeBlanc.
+11. ***P. uncinata*.** v1 said no source documents *Deliciosi* with *P. uncinata*. False: Ponce 2023 (Meranges).
+12. **Spring.** v1 read Ágreda 2015's "bimodal" response as spring fruiting. It is a March-temperature sensitivity; sampling covered weeks 35–50.
+13. **Phenological delay.** Büntgen 2015's one-week delay is **not significant** after Holm–Bonferroni.
+14. **Latex subguilds** reformulated (Poblet siliceous pH 6.7; thinning response driven by *L. vinosus* and *L. deliciosus*).
+15. **Acid vs calcareous** reframed as a domain-of-validity issue (Taye's pH range 5.1–7.0, sands only).
+16. **Ágreda 2014:** 7.0 kg/ha/yr and 18.9 in 11–20-year stands confirmed; the "10-year" post-cut decline is not supported by the paper's post-hoc tests.
+17. **Gassibe 2014:** no *Lactarius* series; "recovery in year 3" is confounded with each year's climate.
+18. **Morera 2022, Alday 2017 FE, Alfranca 2015** confirmed with full text, with scope clarified.
+19. **Data:** public km-precision coordinates for 23 Solsonès plots found (Martínez de Aragón 2007, Table 1).
+
+## v1.1 — 18 October (data correction)
+
+- v1 said the CTFC group had **no deposit on CORA**. Wrong: [@morera2024cora](../literature/notes/morera2024cora.md) (doi:10.34810/data1293, CC BY 4.0) exists. Before opening it we inferred from file size that it was a per-species table, not the plot × week series — later confirmed (v3).
+
+## v1 — 18 October
+
+First synthesis from five parallel literature searches. Many claims rested on abstracts, theses and press; most were superseded as listed above.

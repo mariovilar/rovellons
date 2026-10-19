@@ -1,0 +1,32 @@
+# scripts/lit/
+
+Tools for the literature layer. The **notes** in `docs/literature/notes/*.md` are the single source of truth; everything else is generated or local.
+
+| Script | Deps | What it does |
+|---|---|---|
+| `import.py` | stdlib | Copies/moves your downloaded files (any names) into `literature/pdf/`, `literature/supplements/` or `data/external/<key>/`, renamed by citekey; records SHA-256 in `literature/sha256.lock` |
+| `extract.py` | `pymupdf`, `python-docx` (PEP 723, run with `uv run`) | PDF/DOCX → `literature/text/<key>.md` with `<!-- pdf-page N \| printed-page M -->` markers; skips unchanged sources |
+| `decode_mycotaxon.py` | `pymupdf` | Decodes the glyph-substituted text of Nuytinck & Verbeken 2005 (exact in raw-glyph mode; heuristic text mode as fallback). Called by `extract.py` for notes with `text_fix: mycotaxon-glyph-substitution`; `--selftest` available |
+| `fetch_oa.py` | stdlib | Downloads legal open-access PDFs (Unpaywall or the note's `url`) for sources with `in_corpus: false`; `--update-notes` flips them to `in_corpus: true` |
+| `build_catalog.py` | stdlib | Notes → `literature/manifest.toml`, `literature/references.bib`, `docs/literature/index.md`; `--check` fails if stale (pre-commit) |
+| `check.py` | stdlib | Schema of notes, citation integrity (`[@key]`), catalog freshness, local hashes, forbidden files tracked by git; `--strict` for CI |
+| `_lib.py` | stdlib | Shared paths, front-matter parser (flat YAML subset), hashing |
+
+## Typical workflow
+
+```bash
+python scripts/lit/import.py ~/papers-rovellons --dry-run
+python scripts/lit/import.py ~/papers-rovellons
+uv run scripts/lit/extract.py                 # literature/text/*.md (local only)
+python scripts/lit/fetch_oa.py --email you@example.org --dry-run
+python scripts/lit/check.py
+```
+
+## Adding or editing a source
+
+1. Create/edit `docs/literature/notes/<citekey>.md` (front-matter fields: see any existing note; allowed values in `_lib.py`).
+2. `python scripts/lit/build_catalog.py`
+3. Put the file locally (`import.py`, or `fetch_oa.py` if open access) and `uv run scripts/lit/extract.py --keys <citekey>`.
+4. `python scripts/lit/check.py`
+
+Notes use a deliberately flat YAML subset (`key: value`, `key: "quoted"`, `key: [a, b]`, booleans, integers) so these tools need no third-party parser.
