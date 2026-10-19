@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --script
+#!/usr/bin/env -S -u VIRTUAL_ENV uv run --script
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["pymupdf>=1.24"]
@@ -37,9 +37,9 @@ from the page image. The BHL back page (pdf page 28) uses other font subsets
 and is not decoded.
 
 Usage:
-    uv run scripts/lit/decode_mycotaxon.py literature/pdf/nuytinck2005mycotaxon.pdf -o out.md
-    python scripts/lit/decode_mycotaxon.py --text extracted.txt -o out.md   # heuristic
-    python scripts/lit/decode_mycotaxon.py --selftest
+    ./scripts/lit/decode_mycotaxon.py literature/pdf/nuytinck2005mycotaxon.pdf -o out.md
+    ./scripts/lit/decode_mycotaxon.py --text extracted.txt -o out.md   # heuristic
+    ./scripts/lit/decode_mycotaxon.py --selftest
 """
 from __future__ import annotations
 

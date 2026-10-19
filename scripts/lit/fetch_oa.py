@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S -u VIRTUAL_ENV uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Download open-access copies of sources cited but not yet held locally.
 
 Candidates are notes with ``in_corpus: false`` and kind ``article`` or
@@ -14,9 +18,9 @@ note's front matter is switched to ``in_corpus: true`` and ``access`` records
 the licence reported by Unpaywall; then run build_catalog.py.
 
 Usage:
-    python scripts/lit/fetch_oa.py --email you@example.org --dry-run
-    python scripts/lit/fetch_oa.py --email you@example.org --update-notes
-    UNPAYWALL_EMAIL=you@example.org python scripts/lit/fetch_oa.py --keys olano2020agrformet
+    ./scripts/lit/fetch_oa.py --email you@example.org --dry-run
+    ./scripts/lit/fetch_oa.py --email you@example.org --update-notes
+    UNPAYWALL_EMAIL=you@example.org ./scripts/lit/fetch_oa.py --keys olano2020agrformet
 
 Standard library only (Python >= 3.11).
 """

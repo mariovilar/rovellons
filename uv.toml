@@ -1,0 +1,2 @@
+# Use only uv-managed Pythons (never pyenv, Homebrew or system ones), pinned by .python-version.
+python-preference = "only-managed"

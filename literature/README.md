@@ -22,10 +22,10 @@ Why: the PDFs and their extracted text are third-party copyrighted works (some a
 See [`scripts/lit/README.md`](../scripts/lit/README.md): `import.py`, `extract.py`, `decode_mycotaxon.py`, `fetch_oa.py`, `build_catalog.py`, `check.py`.
 
 ```bash
-python scripts/lit/import.py ~/papers-rovellons      # copy + rename + hash
-uv run scripts/lit/extract.py                         # PDF/DOCX -> text/<key>.md with page markers
+./scripts/lit/import.py ~/papers-rovellons      # copy + rename + hash
+./scripts/lit/extract.py                         # PDF/DOCX -> text/<key>.md with page markers
 sha256sum -c literature/sha256.lock                   # verify (from the repo root)
-python scripts/lit/check.py                           # integrity checks
+./scripts/lit/check.py                           # integrity checks
 ```
 
 Never edit `manifest.toml`, `references.bib` or `docs/literature/index.md` by hand: edit the note and run `build_catalog.py` (a pre-commit hook fails if they are stale).

@@ -1,10 +1,14 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S -u VIRTUAL_ENV uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Generate literature/manifest.toml, literature/references.bib and
 docs/literature/index.md from the note front matter (the single source of truth).
 
 Usage:
-    python scripts/lit/build_catalog.py           # write the three files
-    python scripts/lit/build_catalog.py --check   # exit 1 if any file is stale
+    ./scripts/lit/build_catalog.py           # write the three files
+    ./scripts/lit/build_catalog.py --check   # exit 1 if any file is stale
 
 Never edit the generated files by hand: edit the notes and re-run this script.
 Standard library only (Python >= 3.11).

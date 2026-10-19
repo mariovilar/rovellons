@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --script
+#!/usr/bin/env -S -u VIRTUAL_ENV uv run --script
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["pymupdf>=1.24", "python-docx>=1.1", "fonttools>=4.40"]
@@ -32,9 +32,9 @@ the source SHA-256 and the extractor version; a text is re-extracted when
 either changes, or with --force.
 
 Usage:
-    uv run scripts/lit/extract.py                 # all present sources
-    uv run scripts/lit/extract.py --keys morera2024phd bonet2012foreco --force
-    uv run scripts/lit/extract.py --list          # what would be extracted / is missing
+    ./scripts/lit/extract.py                 # all present sources
+    ./scripts/lit/extract.py --keys morera2024phd bonet2012foreco --force
+    ./scripts/lit/extract.py --list          # what would be extracted / is missing
 """
 from __future__ import annotations
 

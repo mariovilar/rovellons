@@ -12,9 +12,9 @@ This repository models the weekly fruiting of *Lactarius* sect. *Deliciosi* ("ro
 | Full texts | `literature/text/<citekey>.md` | **no (local only)** | Verifying a number or quote |
 | Originals | `literature/pdf/`, `literature/supplements/` | **no (local only)** | Figures, tables, last-resort checks |
 
-Routing: start at `docs/literature/index.md` → open the note → only then open the local full text. If the local text is missing, say so (the owner can run `uv run scripts/lit/extract.py`); never reconstruct it from memory.
+Routing: start at `docs/literature/index.md` → open the note → only then open the local full text. If the local text is missing, say so (the owner can run `./scripts/lit/extract.py`); never reconstruct it from memory.
 
-The notes are the single source of truth for bibliographic metadata. `literature/manifest.toml`, `literature/references.bib` and `docs/literature/index.md` are generated: edit notes, then run `python scripts/lit/build_catalog.py`, then `python scripts/lit/check.py`.
+The notes are the single source of truth for bibliographic metadata. `literature/manifest.toml`, `literature/references.bib` and `docs/literature/index.md` are generated: edit notes, then run `./scripts/lit/build_catalog.py`, then `./scripts/lit/check.py`.
 
 ## 2. Evidence rules (non-negotiable)
 

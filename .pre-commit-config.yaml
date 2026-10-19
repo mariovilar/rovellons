@@ -25,7 +25,7 @@ repos:
         files: '\.ipynb$'
       - id: literature-catalog-fresh
         name: manifest/bib/index generated from notes are up to date
-        entry: python scripts/lit/build_catalog.py --check
+        entry: env -u VIRTUAL_ENV uv run scripts/lit/build_catalog.py --check
         language: system
         pass_filenames: false
         files: '^(docs/literature/|literature/(manifest\.toml|references\.bib)$)'

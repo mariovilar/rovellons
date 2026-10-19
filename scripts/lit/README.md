@@ -2,6 +2,8 @@
 
 Tools for the literature layer. The **notes** in `docs/literature/notes/*.md` are the single source of truth; everything else is generated or local.
 
+Every script is a PEP 723 script, run from the repo root as `./scripts/lit/<name>.py`. Its shebang calls `uv run --script`, so uv supplies the script's dependencies and a uv-managed Python: `.python-version` pins 3.14 and `uv.toml` forbids pyenv, Homebrew or system Pythons. The shebang also drops an inherited `VIRTUAL_ENV` (VS Code's Python extension exports one for the selected interpreter, and uv would otherwise use it). For other uv commands in such a shell, prefix `env -u VIRTUAL_ENV`, as in the test command below.
+
 | Script | Deps | What it does |
 |---|---|---|
 | `import.py` | stdlib | Copies/moves your downloaded files (any names) into `literature/pdf/`, `literature/supplements/` or `data/external/<key>/`, renamed by citekey; records SHA-256 in `literature/sha256.lock`. `--as KEY FILE…` imports files whose names do not match (e.g. a dataset's readme) |
@@ -15,27 +17,27 @@ Tools for the literature layer. The **notes** in `docs/literature/notes/*.md` ar
 ## Typical workflow
 
 ```bash
-python scripts/lit/import.py ~/papers-rovellons --dry-run
-python scripts/lit/import.py ~/papers-rovellons
-python scripts/lit/import.py --as morera2024cora ~/Downloads/readme.txt ~/Downloads/MANIFEST.TXT
-uv run scripts/lit/extract.py                 # literature/text/*.md (local only)
-python scripts/lit/fetch_oa.py --email you@example.org --dry-run
-python scripts/lit/check.py
+./scripts/lit/import.py ~/papers-rovellons --dry-run
+./scripts/lit/import.py ~/papers-rovellons
+./scripts/lit/import.py --as morera2024cora ~/Downloads/readme.txt ~/Downloads/MANIFEST.TXT
+./scripts/lit/extract.py                 # literature/text/*.md (local only)
+./scripts/lit/fetch_oa.py --email you@example.org --dry-run
+./scripts/lit/check.py
 ```
 
 ## Adding or editing a source
 
 1. Create/edit `docs/literature/notes/<citekey>.md` (front-matter fields: see any existing note; allowed values in `_lib.py`).
-2. `python scripts/lit/build_catalog.py`
-3. Put the file locally (`import.py`, or `fetch_oa.py` if open access) and `uv run scripts/lit/extract.py --keys <citekey>`.
-4. `python scripts/lit/check.py`
+2. `./scripts/lit/build_catalog.py`
+3. Put the file locally (`import.py`, or `fetch_oa.py` if open access) and `./scripts/lit/extract.py --keys <citekey>`.
+4. `./scripts/lit/check.py`
 
 Notes use a deliberately flat YAML subset (`key: value`, `key: "quoted"`, `key: [a, b]`, booleans, integers) so these tools need no third-party parser.
 
 ## Tests
 
 ```bash
-uv run --with pytest --with pymupdf --with python-docx --with fonttools pytest tests/lit
+env -u VIRTUAL_ENV uv run --with pytest --with pymupdf --with python-docx --with fonttools pytest tests/lit
 ```
 
 Fixtures are synthetic only (notes, PDFs and DOCX generated in a temp dir); never copy real sources or extracted texts into `tests/`. CLI tests run the scripts against a throwaway repo through `ROVELLONS_ROOT`; `fetch_oa.py` is tested against a local HTTP server. The decoder's lexicon hit rate (>70%) is a local acceptance check on the real PDF, not a test, because it depends on `/usr/share/dict/words`.

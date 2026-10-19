@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S -u VIRTUAL_ENV uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Integrity checks for the literature layer. Exit 1 if any ERROR is found.
 
 Checks
@@ -12,8 +16,8 @@ Checks
   git       no PDFs, extracted texts, supplements or data files are tracked
 
 Usage:
-    python scripts/lit/check.py            # all checks
-    python scripts/lit/check.py --strict   # warnings count as errors (for CI)
+    ./scripts/lit/check.py            # all checks
+    ./scripts/lit/check.py --strict   # warnings count as errors (for CI)
 
 Standard library only (Python >= 3.11).
 """

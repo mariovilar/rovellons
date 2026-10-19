@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S -u VIRTUAL_ENV uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Import local literature files into the repo layout, renamed by citekey.
 
 Reads ``literature/manifest.toml`` and, for every entry with ``in_corpus = true``,
@@ -20,10 +24,10 @@ dataset that do not match its patterns. Files already at their destination are
 just hashed.
 
 Usage:
-    python scripts/lit/import.py ~/Downloads/mushrooms ~/Downloads/extra --dry-run
-    python scripts/lit/import.py ~/Downloads/mushrooms
-    python scripts/lit/import.py ~/Downloads/mushrooms --move --strict
-    python scripts/lit/import.py --as morera2024cora ~/Downloads/readme.txt ~/Downloads/MANIFEST.TXT
+    ./scripts/lit/import.py ~/Downloads/mushrooms ~/Downloads/extra --dry-run
+    ./scripts/lit/import.py ~/Downloads/mushrooms
+    ./scripts/lit/import.py ~/Downloads/mushrooms --move --strict
+    ./scripts/lit/import.py --as morera2024cora ~/Downloads/readme.txt ~/Downloads/MANIFEST.TXT
 
 Requires Python >= 3.11 (stdlib ``tomllib``); no third-party dependencies.
 The manifest is generated from the notes by ``build_catalog.py``.
