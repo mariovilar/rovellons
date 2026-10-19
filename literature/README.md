@@ -9,7 +9,7 @@ The scientific evidence base of the project, organised so that humans and LLM ag
 | `references.bib` | ✅ | BibTeX for every source — **generated** from the notes by `scripts/lit/build_catalog.py` |
 | `manifest.toml` | ✅ | One entry per source (citekey, kind, DOI, access, local copy expected, filename patterns for `import.py`, topics) — **generated** from the notes |
 | `../docs/literature/index.md` | ✅ | Human/LLM-readable map of the corpus — **generated** from the notes; lives under `docs/` so it is published with the site |
-| `sha256.lock` | ✅ | Hashes of local files (`sha256sum -c` compatible), written by `import.py`, so anyone can verify they hold the same versions |
+| `sha256.lock` | ✅ | Hashes of local files (`sha256sum -c` compatible, sorted), written by `import.py` (never by hand: `check.py` flags duplicated or unsorted lines), so anyone can verify they hold the same versions |
 | `../docs/literature/notes/<citekey>.md` | ✅ | **Single source of truth**: front matter (bibliographic metadata) + our structured reading of the source (design, results with page/table refs, relevance, caveats) — our own work, CC BY 4.0 |
 | `pdf/<citekey>.pdf` | ❌ local | Original articles, thesis and monograph |
 | `supplements/<citekey>.*` | ❌ local | Supplementary material (docx/pdf) |

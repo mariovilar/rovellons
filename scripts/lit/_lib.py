@@ -159,21 +159,29 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+LOCK_LINE = re.compile(r"([0-9a-f]{64})  (\S.*)")
+
+
 def read_lock() -> dict[str, str]:
-    """Map repo-relative path -> sha256 from literature/sha256.lock."""
+    """Map repo-relative path -> sha256 from literature/sha256.lock (malformed lines are skipped;
+    check.py reports them)."""
     if not LOCKFILE.exists():
         return {}
     lock = {}
     for line in LOCKFILE.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            digest, rel = line.split(maxsplit=1)
-            lock[rel.strip()] = digest
+        m = LOCK_LINE.fullmatch(line.rstrip())
+        if m:
+            lock[m.group(2)] = m.group(1)
     return lock
 
 
+def lock_text(lock: dict[str, str]) -> str:
+    """Canonical lock file content: sorted by path, one line per file, ``sha256sum -c`` format."""
+    return "".join(f"{digest}  {rel}\n" for rel, digest in sorted(lock.items()))
+
+
 def write_lock(lock: dict[str, str]) -> None:
-    lines = [f"{digest}  {rel}" for rel, digest in sorted(lock.items())]
-    LOCKFILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    LOCKFILE.write_text(lock_text(lock), encoding="utf-8")
 
 
 def local_file(key: str, kind: str) -> Path | None:

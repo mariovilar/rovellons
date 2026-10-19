@@ -7,6 +7,7 @@ Checks
   cites     every [@citekey] in docs/, AGENTS.md and README.md has a note
   catalog   manifest.toml, references.bib and docs/literature/index.md are up to date
   local     local copies present for in-corpus sources (info) and matching sha256.lock
+  lock      sha256.lock well-formed and canonical (sorted, no duplicates; i.e. not hand-edited)
   git       no PDFs, extracted texts, supplements or data files are tracked
 
 Usage:
@@ -24,8 +25,8 @@ import sys
 from collections import Counter
 
 import build_catalog
-from _lib import (EVIDENCE, KINDS, READ, REPO, REQUIRED, SCOPES, TOPICS, FrontMatterError,
-                  load_notes, local_file, read_lock, sha256)
+from _lib import (EVIDENCE, KINDS, LOCK_LINE, LOCKFILE, READ, REPO, REQUIRED, SCOPES, TOPICS,
+                  FrontMatterError, load_notes, local_file, lock_text, read_lock, sha256)
 
 CITE = re.compile(r"\[@([a-z0-9][a-z0-9-]*)\]")
 FORBIDDEN = re.compile(r"(\.pdf$|^literature/(pdf|text|supplements)/(?!\.gitkeep$)|^data/(?!.*README\.md$))")
@@ -129,6 +130,30 @@ def check_local(rep: Report, notes) -> None:
     rep.info.append(f"local copies: {present}/{len(corpus)} in-corpus sources present")
 
 
+def check_lock(rep: Report) -> None:
+    if not LOCKFILE.exists():
+        return
+    where = LOCKFILE.relative_to(REPO).as_posix()
+    text = LOCKFILE.read_text(encoding="utf-8")
+    rels, malformed = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        m = LOCK_LINE.fullmatch(line)
+        if m:
+            rels.append(m.group(2))
+        else:
+            malformed = True
+            rep.err(f"{where} line {n}: not '<sha256>  <path>': {line!r}")
+    dups = sorted(r for r, c in Counter(rels).items() if c > 1)
+    if dups:
+        rep.warn(f"{where}: duplicated entries {dups} (hand-edited? re-run import.py)")
+    lock = read_lock()
+    if not malformed and not dups and text != lock_text(lock):
+        rep.warn(f"{where}: not in canonical order (hand-edited? re-run import.py)")
+    absent = [r for r in lock if not (REPO / r).exists()]
+    if absent:
+        rep.info.append(f"{where}: {len(absent)} entries without a local file")
+
+
 def check_git(rep: Report) -> None:
     if not (REPO / ".git").exists():
         rep.info.append("git: not a repository yet, skipped")
@@ -151,6 +176,7 @@ def main() -> int:
         check_cites(rep, notes)
         check_catalog(rep)
         check_local(rep, notes)
+    check_lock(rep)
     check_git(rep)
 
     for msg in rep.info:
