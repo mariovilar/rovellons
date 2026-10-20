@@ -24,7 +24,8 @@ extraction turns those into spaces and silently drops minus signs. Here each
 such glyph is identified by its name in the embedded font (stable across
 papers) and mapped with ``GLYPH_FIXES``; every entry was checked against
 rendered glyphs in several papers. Floating accents are composed with the
-letter that follows. Anything still unmapped becomes a visible U+FFFD and is
+letter that follows, or with the letter they overstrike (a cedilla drawn
+after its 'c'). Anything still unmapped becomes a visible U+FFFD and is
 counted in the header (``unmapped_glyphs``), never a space.
 
 Outputs are LOCAL ONLY (gitignored). Each file starts with a header recording
@@ -75,10 +76,12 @@ GLYPH_FIXES: dict[str, dict[str, str]] = {
     "AdvP4C4E59": _ACCENTS,
     "AdvP4C4E5E": _ACCENTS,
     "AdvP4C4E3A": {"exclamdown": "−"},
+    "AdvSPSASORT": {"C223": "\u0327"},  # agreda2015gcb: bare cedilla (outline below baseline) overstruck on 'c'
     "AdvPSSym": {"C176": "°", "C210": "®", "C211": "©", "ordfeminine": "©"},
     "AdvTir_symb": {"hyphen": "−", "nine": "×", "question": "+"},
     "txex": {"summationdisplay": "∑"},
 }
+OVERSTRIKE_TOL = 0.5  # pt: a mark this close to the previous letter's origin is drawn over it (e.g. c + cedilla)
 # Spacing accents that TeX fonts emit before the letter they belong to ("C´aceres").
 _TEX_ACCENTS = {"´": "\u0301", "`": "\u0300", "¨": "\u0308", "˜": "\u0303", "ˆ": "\u0302", "ˇ": "\u030C",
                 "˚": "\u030A"}
@@ -111,6 +114,7 @@ def page_lines(rawdict: dict, names: dict, stats: collections.Counter) -> list[s
         for line in block.get("lines", []):
             text: list[str] = []
             pending: tuple[str, str] | None = None  # (combining mark, text to emit if it cannot attach)
+            last_x: float | None = None  # origin x of the last emitted character
             for span in line["spans"]:
                 font = span["font"]
                 table = GLYPH_FIXES.get(font, {})
@@ -127,7 +131,12 @@ def page_lines(rawdict: dict, names: dict, stats: collections.Counter) -> list[s
                         pending = (_TEX_ACCENTS[c], c)
                         continue
                     if unicodedata.combining(c):
-                        pending = (c, c)
+                        if (text and text[-1].isalpha() and last_x is not None
+                                and abs(ch["origin"][0] - last_x) < OVERSTRIKE_TOL):
+                            text[-1] = unicodedata.normalize("NFC", text[-1] + c)  # mark after its base
+                            stats["accents_composed"] += 1
+                        else:
+                            pending = (c, c)
                         continue
                     if pending:
                         mark, fallback = pending
@@ -138,6 +147,7 @@ def page_lines(rawdict: dict, names: dict, stats: collections.Counter) -> list[s
                         else:
                             text.append(fallback)
                     text.append(c)
+                    last_x = ch["origin"][0]
             if pending:
                 text.append(pending[1])
             out.append("".join(text).rstrip())

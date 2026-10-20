@@ -137,7 +137,7 @@ def norm(text: str) -> str:
 
 
 # Bump when extract.py / decode_mycotaxon.py change their output; older texts are then stale.
-EXTRACTOR_VERSION = 2
+EXTRACTOR_VERSION = 3
 _TEXT_HEADER = re.compile(r"^(source_sha256|extractor): (\S+)$", re.M)
 
 

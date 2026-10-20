@@ -62,6 +62,30 @@ def test_floating_accent_composes_with_following_letter():
     assert stats["accents_composed"] == 1
 
 
+def test_cedilla_drawn_over_preceding_letter_composes_backwards():
+    # the cedilla glyph comes after its 'c' in the stream, at the same origin (overstrike)
+    out, stats = _lines([_line(("Text", [("r", 0, 3), ("c", 3, 3)]),
+                               ("AdvSPSASORT", [("\x01", 3.01, 3)]),
+                               ("Text", [("a", 6, 3), ("i", 9, 2)]))],
+                        {(3.01, 10.0): "C223"})
+    assert out == ["rçai"]
+    assert stats["accents_composed"] == 1 and stats["unmapped_glyphs"] == 0
+
+
+def test_floating_accent_away_from_previous_letter_still_waits_for_the_next():
+    # an accent 1.3 pt after the previous origin is not an overstrike: it belongs to the following letter
+    out, _ = _lines([_line(("Text", [("s", 0, 1.3)]), ("AdvP4C4E59", [("\x02", 1.3, 0)]),
+                           ("Text", [("e", 1.3, 3)]))],
+                    {(1.3, 10.0): "C19"})
+    assert out == ["sé"]
+
+
+def test_period_in_accent_font_passes_through():
+    out, stats = _lines([_line(("AdvP4C4E59", [(".", 0, 2), (" ", 2, 1), (".", 3, 2)]))],
+                        {(0.0, 10.0): "period", (3.0, 10.0): "period"})
+    assert out == [". ."] and not stats
+
+
 def test_tex_spacing_accent_composes_only_with_a_letter():
     out, _ = _lines([_line(("TeX_CM_Roman", [("´", 0, 3)]), ("Times", [("a", 0, 5), ("x", 5, 5)])),
                      _line(("TeX_CM_Roman", [("´", 0, 3)]), ("Times", [("1", 3, 5)]))])
