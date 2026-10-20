@@ -75,6 +75,7 @@ nav:
       - "0008 Validation protocol": adr/0008-validation-protocol.md
       - "0009 Study track": adr/0009-study-track.md
       - "0010 R as verification bench": adr/0010-r-verification.md
+      - "0011 Python tooling": adr/0011-python-tooling.md
 
 not_in_nav: |
   /literature/notes/*.md

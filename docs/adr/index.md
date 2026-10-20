@@ -14,5 +14,6 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0008](0008-validation-protocol.md) | Validation protocol | Accepted |
 | [0009](0009-study-track.md) | Study track (notebooks as percent-format `.py`, separate from production) | Accepted |
 | [0010](0010-r-verification.md) | Python in production and study; R only in `reference/` for verification (benchmark replication, GLMM/GAM cross-checks) | Accepted |
+| [0011](0011-python-tooling.md) | Python tooling: uv-only, PEP 723 scripts, pyproject deferred until `pipeline/` | Accepted |
 
 Pending decisions (to become ADRs): H3 grid resolution; weather source hierarchy (Meteocat vs ERA5-Land); hosting of static exports.

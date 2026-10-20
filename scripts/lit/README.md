@@ -2,7 +2,7 @@
 
 Tools for the literature layer. The **notes** in `docs/literature/notes/*.md` are the single source of truth; everything else is generated or local.
 
-Every script is a PEP 723 script, run from the repo root as `./scripts/lit/<name>.py`. Its shebang calls `uv run --script`, so uv supplies the script's dependencies and a uv-managed Python: `.python-version` pins 3.14 and `uv.toml` forbids pyenv, Homebrew or system Pythons. The shebang also drops an inherited `VIRTUAL_ENV` (VS Code's Python extension exports one for the selected interpreter, and uv would otherwise use it). For other uv commands in such a shell, prefix `env -u VIRTUAL_ENV`, as in the test command below.
+Every script is a PEP 723 script, run from the repo root as `./scripts/lit/<name>.py`. Its shebang calls `uv run --script`, so uv supplies the script's dependencies and a uv-managed Python: `.python-version` pins 3.14 and `uv.toml` forbids pyenv, Homebrew or system Pythons. The shebang also drops an inherited `VIRTUAL_ENV` (VS Code's Python extension exports one for the selected interpreter, and uv would otherwise use it). For other uv commands in such a shell, prefix `env -u VIRTUAL_ENV`, as in the test command below. Rationale: [ADR-0011](../../docs/adr/0011-python-tooling.md).
 
 | Script | Deps | What it does |
 |---|---|---|

@@ -23,7 +23,7 @@ The whole system is **static at runtime**: predictions are precomputed by the pi
 - **Models**: two-part model (occurrence × conditional yield); baselines from [validation](modeling/validation.md).
 - **Evaluation**: blocked CV, held-out seasons, calibration; results linked to hypothesis IDs.
 - **Export**: per-week predictions with uncertainty, area-of-applicability mask, and per-cell explanations → GeoParquet / JSON / **PMTiles**.
-- Tooling (intended): `uv`, `pyproject.toml` with src layout, geopandas, rasterio/rioxarray, xarray, h3, scikit-learn/LightGBM, pydantic.
+- Tooling: `uv` only, no global Python; scripts are PEP 723 ([ADR-0011](adr/0011-python-tooling.md)). Intended for the pipeline, deferred until `pipeline/` starts: `pyproject.toml` with src layout, geopandas, rasterio/rioxarray, xarray, h3, scikit-learn/LightGBM, pydantic.
 
 ### Contracts (`contracts/`)
 

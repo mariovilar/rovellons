@@ -40,6 +40,7 @@ The notes are the single source of truth for bibliographic metadata. `literature
   - `pipeline/`, `study/` and `scripts/` are Python.
   - R lives only in `reference/` (renv, standalone scripts, no `rpy2`), and only for verification: benchmark replication and cross-checks.
   - Never make the pipeline depend on `reference/`.
+- Python tooling (ADR-0011): uv only, no global Python. Scripts under `scripts/` are PEP 723 scripts run as `./scripts/<dir>/<name>.py`; prefix other manual `uv` commands with `env -u VIRTUAL_ENV`. No `pyproject.toml` until `pipeline/` starts.
 
 ## 5. Study track
 
