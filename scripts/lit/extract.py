@@ -89,6 +89,7 @@ GLYPH_FIXES: dict[str, dict[str, str]] = {
     "AdvPS480274": {"V": "€"},  # buntgen2015, castano2017
     "AdvPS7DED": {"three": "×"},  # buntgen2015 ("0.25° × 0.25°")
     "AdvPi2": {"H": "√"},  # bonet2010
+    "AdvP400E46": {"b": "\u0302", "p": "√", "ffi": ""},  # bonet2010: wide hat over u (û), radical hook and bar
     "AdvTT9dad6fe4.I": {"a": "α", "b": "β", "three": "ε", "p": "π", "s": "σ"},  # bonet2010 (β0 + β1, α1 × Y1996, εij)
     "AdvPi3": {"numbersign": "©", "one": "®"},  # agreda2014, bonet2004, martinezdearagon2007
     "AdvP0005": {"ampersand": "•"},  # agreda2014 (author line)

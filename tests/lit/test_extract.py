@@ -91,10 +91,18 @@ def test_period_in_accent_font_passes_through():
     ("AdvPS7DED", "three", "×"),           # buntgen2015 "0.25° × 0.25°" (not '°')
     ("AdvTT9dad6fe4.I", "b", "β"),         # bonet2010 "β0 + β1" (Latin-named Greek font)
     ("AdvTT9dad6fe4.I", "three", "ε"),
+    ("AdvP400E46", "p", "√"),             # bonet2010 radical hook
 ])
 def test_symbol_glyphs_checked_on_renders(font, name, want):
     out, _ = _lines([_line((font, [("x", 0, 5)]))], {(0.0, 10.0): name})
     assert out == [want]
+
+
+def test_wide_hat_composes_with_the_following_letter():
+    # bonet2010: the hat of "û_i" is a separate glyph named 'b' placed before the 'u'
+    out, _ = _lines([_line(("AdvP400E46", [("b", 0, 5)]), ("Times", [("u", 0.6, 5), ("i", 6, 3)]))],
+                    {(0.0, 10.0): "b"})
+    assert out == ["ûi"]
 
 
 def test_tex_spacing_accent_composes_only_with_a_letter():
