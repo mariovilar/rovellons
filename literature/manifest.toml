@@ -343,17 +343,17 @@ match = ["Post-fire production of mushrooms in Pinus pinaster", "s10310-013-0419
 [[entry]]
 key = "karavani2016msc"
 kind = "thesis"
-title = "Effect of climatic and micro-climatic conditions on the provisioning of fungal-based ecosystem services in Mediterranean pine stands"
+title = "The role of soil moisture in predicting edible wild mushroom productivity"
 authors = "Karavani A."
 year = 2016
-venue = "MSc thesis / research report, MEDfOR (University of Lleida)"
+venue = "MSc thesis, MEDfOR Erasmus Mundus (University of Lleida)"
 doi = ""
 url = "https://medfor.eu/sites/default/files/editor/karavani_et_al_final.pdf"
 in_corpus = false
 read = "full-text"
 evidence = "THESIS"
 scope = "≈LAC"
-access = "unknown"
+access = "open (MEDfOR website; licence not stated)"
 topics = ["climate", "phenology"]
 note = "docs/literature/notes/karavani2016msc.md"
 

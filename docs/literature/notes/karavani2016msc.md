@@ -1,9 +1,9 @@
 ---
 key: karavani2016msc
-title: "Effect of climatic and micro-climatic conditions on the provisioning of fungal-based ecosystem services in Mediterranean pine stands"
+title: "The role of soil moisture in predicting edible wild mushroom productivity"
 authors: "Karavani A."
 year: 2016
-venue: "MSc thesis / research report, MEDfOR (University of Lleida)"
+venue: "MSc thesis, MEDfOR Erasmus Mundus (University of Lleida)"
 doi: ""
 url: "https://medfor.eu/sites/default/files/editor/karavani_et_al_final.pdf"
 type: thesis
@@ -13,7 +13,7 @@ evidence: THESIS
 scope: "≈LAC"
 region: "Catalonia – Poblet, P. pinaster, 28 plots × 100 m²"
 topics: [climate, phenology]
-access: "unknown"
+access: "open (MEDfOR website; licence not stated)"
 ---
 # Karavani MEDfOR thesis, precursor of Karavani et al. 2018 (Karavani 2016)
 
@@ -38,7 +38,7 @@ access: "unknown"
 ## Caveats and inconsistencies
 - Multiple specifications with different coefficients for similar variables; cite the published supplement (karavani2018agrformet, Table S3) where values exist.
 - Monthly data cannot distinguish a 15- from a 30-day lag.
-- Title: the one on the title page of the linked document read here (dated 21 July 2016). The MEDfOR thesis list gives a different title for Karavani's 2016 UdL thesis ("The role of soil moisture in predicting edible wild mushroom productivity"); the linked document may be a report version. Not resolved.
+- Title: the MEDfOR thesis record (medfor.eu/master/role-soil-moisture-predicting-edible-wild-mushroom-productivity, 3rd edition 2014/2016, advisors M. De Cáceres and S. de Miguel) gives the title above and links this same PDF as the thesis, so the linked document is the thesis. The PDF's own title page (dated 21 July 2016) carries a different title: "Effect of climatic and micro-climatic conditions on the provisioning of fungal-based ecosystem services in Mediterranean pine stands". No UdL repository record of the thesis was found. [INF]
 
 ## Data availability
 Not stated.
