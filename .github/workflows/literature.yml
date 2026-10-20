@@ -1,0 +1,67 @@
+name: literature
+
+on:
+  push:
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "docs/**"
+      - "literature/manifest.toml"
+      - "literature/references.bib"
+      - "literature/sha256.lock"
+      - "AGENTS.md"
+      - "README.md"
+      - ".pre-commit-config.yaml"
+      - "uv.toml"
+      - ".python-version"
+      - ".github/workflows/literature.yml"
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "docs/**"
+      - "literature/manifest.toml"
+      - "literature/references.bib"
+      - "literature/sha256.lock"
+      - "AGENTS.md"
+      - "README.md"
+      - ".pre-commit-config.yaml"
+      - "uv.toml"
+      - ".python-version"
+      - ".github/workflows/literature.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: literature-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  literature:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            .pre-commit-config.yaml
+            scripts/lit/*.py
+
+      # uv.toml allows only uv-managed Pythons; .python-version pins the version.
+      - name: Install Python
+        run: uv python install
+
+      - name: Pre-commit hooks (copyright boundary, catalog freshness)
+        run: uvx pre-commit run --all-files --show-diff-on-failure
+
+      - name: Tests
+        run: uv run --with pytest --with pymupdf --with python-docx --with fonttools pytest tests/lit -q
+
+      # Not --strict: an expected warning remains (an old article without DOI). No local PDFs in CI,
+      # so the local-file and extracted-text checks only report info.
+      - name: Literature integrity
+        run: ./scripts/lit/check.py

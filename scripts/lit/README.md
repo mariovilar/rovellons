@@ -41,3 +41,7 @@ env -u VIRTUAL_ENV uv run --with pytest --with pymupdf --with python-docx --with
 ```
 
 Fixtures are synthetic only (notes, PDFs and DOCX generated in a temp dir); never copy real sources or extracted texts into `tests/`. CLI tests run the scripts against a throwaway repo through `ROVELLONS_ROOT`; `fetch_oa.py` is tested against a local HTTP server. The decoder's lexicon hit rate (>70%) is a local acceptance check on the real PDF, not a test, because it depends on `/usr/share/dict/words`.
+
+## CI
+
+`.github/workflows/literature.yml` runs on push and pull request (path-filtered): pre-commit hooks, `tests/lit`, and `./scripts/lit/check.py` (not `--strict`, so known metadata warnings do not fail it). CI has no local PDFs or extracted texts, so the local-file and text checks only report info.
