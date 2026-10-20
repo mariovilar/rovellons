@@ -1,4 +1,4 @@
-"""decode_mycotaxon.py: glyph table, raw/text decoding and page assembly (synthetic input only)."""
+"""decode_mycotaxon.py: glyph table, raw decoding and page assembly (synthetic input only)."""
 from __future__ import annotations
 
 import collections
@@ -60,11 +60,6 @@ def test_page_lines_orders_pieces_by_x():
     ]}]}
     gids = {(40.0, 10.0): 0x3E, (44.0, 10.0): 0x1D, (0.0, 10.0): 0x03}
     assert dm.page_lines(rawdict, gids, collections.Counter()) == ["A a"]
-
-
-def test_text_mode_resolves_word_gaps():
-    assert dm.decode_text(encode("Morphology") + " >" + encode("an") + " >" + encode("taxonomy")) \
-        == "Morphology and taxonomy"
 
 
 def test_quality_counts_known_words_and_odd_glyphs():

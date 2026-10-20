@@ -21,15 +21,11 @@ Three collisions make plain text extraction lossy:
   indistinguishable from 'd'. CID 0x0A ('H') is also a line break elsewhere.
 * MuPDF's texttrace reports U+FFFD for many glyphs.
 
-Therefore:
-
-* ``raw`` mode (default, exact) takes the layout (blocks, lines) from
-  ``rawdict`` with ``TEXT_INHIBIT_SPACES`` and the code of every glyph from the
-  glyph id in ``get_texttrace()``, matched by origin. With Identity-H and no
-  CIDToGIDMap, glyph id == CID, so nothing is ambiguous.
-* ``text`` mode decodes an already-extracted text file using heuristics
-  (CRLF = line break; a space before '>' is resolved with a word list). F..K
-  cannot be recovered in this mode. Use it only when the PDF is unavailable.
+Therefore the decoder takes the layout (blocks, lines) from ``rawdict`` with
+``TEXT_INHIBIT_SPACES`` and the code of every glyph from the glyph id in
+``get_texttrace()``, matched by origin. With Identity-H and no CIDToGIDMap,
+glyph id == CID, so nothing is ambiguous. Decoding already-extracted text is
+not supported: F..K and 'd' cannot be told apart there, so the PDF is required.
 
 Limits (not decoder errors): the OCR layer itself has errors, notably on the
 dot-leader lines of the identification key (printed pp. 126–127); read those
@@ -38,7 +34,6 @@ and is not decoded.
 
 Usage:
     ./scripts/lit/decode_mycotaxon.py literature/pdf/nuytinck2005mycotaxon.pdf -o out.md
-    ./scripts/lit/decode_mycotaxon.py --text extracted.txt -o out.md   # heuristic
     ./scripts/lit/decode_mycotaxon.py --selftest
 """
 from __future__ import annotations
@@ -61,7 +56,7 @@ GLYPHS |= dict(zip(range(0x37, 0x68), "¢©«°»é� !\"%'()*+,-./0123456789:;
 assert len(GLYPHS) == 0x67, "glyph table must cover CIDs 0x01..0x67"
 UNKNOWN = "�"
 
-# Common English + domain words used to (a) resolve ' >' in text mode and (b) score quality.
+# Common English + domain words used to score decode quality.
 _WORDS = """a about above after all also an and any are as at be been between both but by can
 cap close collections common context could described description different distribution do
 does each edge especially european examined except few for forests found from fruiting gills
@@ -85,31 +80,6 @@ def decode_char(ch: str) -> str:
 def decode_raw(glyphs: str) -> str:
     """Exact decoding of a CID stream (one character per glyph, nothing inserted)."""
     return "".join(decode_char(c) for c in glyphs)
-
-
-def decode_text(text: str) -> str:
-    """Heuristic decoding of text extracted by a generic PDF-to-text tool."""
-    text = text.replace("\r\n", "\x00")          # protect real line breaks
-    text = text.replace("\n\n", "\x00\x00")      # page breaks
-    out: list[str] = []
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if ch == "\x00":
-            out.append("\n")
-        elif ch == " " and i + 1 < len(text) and text[i + 1] == ">":
-            # Either an inserted word gap (then '>' is the real space) or a 'd' glyph.
-            word = re.search(r"([A-Za-z]+)$", "".join(out))
-            w = word.group(1).lower() if word else ""
-            wd = w + "d"
-            # 'd' wins when it completes a known word that is far more frequent here than the stem
-            # ("and" vs "an", "associated" vs "associate"); otherwise treat it as a word gap.
-            take_d = bool(w) and wd in LEXICON and (w not in LEXICON or wd == "and" or wd.endswith("ed"))
-            out.append("d" if take_d else "")
-        else:
-            out.append(decode_char(ch))
-        i += 1
-    return "".join(out)
 
 
 def quality(decoded: str) -> tuple[float, collections.Counter]:
@@ -202,26 +172,21 @@ def _selftest() -> int:
     got = page_lines(rawdict, gids, collections.Counter())
     print(f"{'ok ' if got == ['Fig a', 'd'] else 'BAD'} page: {got!r}")
     ok &= got == ["Fig a", "d"]
-    # text mode: word-gap space before '>' after a complete word, 'd' glyph before '>' in "and"
-    got = decode_text("\u000f+.,$+(+#5 >\u001d* >0\u001d4+*+)5")
-    print(f"{'ok ' if got == 'Morphology and taxonomy' else 'BAD'} text: {got!r}")
-    ok &= got == "Morphology and taxonomy"
     return 0 if ok else 1
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("pdf", nargs="?", type=Path, help="PDF to decode (raw mode)")
-    ap.add_argument("--text", type=Path, help="already-extracted text file (heuristic mode)")
+    ap.add_argument("pdf", nargs="?", type=Path, help="PDF to decode")
     ap.add_argument("-o", "--output", type=Path, help="write decoded markdown here (default: stdout)")
     ap.add_argument("--selftest", action="store_true", help="run built-in checks and exit")
     args = ap.parse_args()
     if args.selftest:
         return _selftest()
-    if bool(args.pdf) == bool(args.text):
-        ap.error("give either a PDF or --text FILE")
+    if args.pdf is None:
+        ap.error("the PDF argument is required (unless --selftest)")
     stats: collections.Counter = collections.Counter()
-    decoded = decode_pdf(args.pdf, stats) if args.pdf else decode_text(args.text.read_text(encoding="utf-8"))
+    decoded = decode_pdf(args.pdf, stats)
     score, odd = quality(decoded)
     print(f"lexicon hit rate: {score:.1%}  (expect >70% for a good decode)", file=sys.stderr)
     if odd:
