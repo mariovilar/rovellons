@@ -3,9 +3,9 @@ message: "If you use this work, please cite it as below, and cite the underlying
 title: "rovellons: weekly forecasting of Lactarius sect. Deliciosi fruiting in Catalonia"
 authors:
   - given-names: Mario
-    family-names: "<SURNAME>"
+    family-names: "Vilar"
 license: MIT
-repository-code: "https://github.com/<USER>/rovellons"
+repository-code: "https://github.com/mariovilar/rovellons"
 date-released: "2026-10-19"
 version: "0.0.0"
 keywords:
