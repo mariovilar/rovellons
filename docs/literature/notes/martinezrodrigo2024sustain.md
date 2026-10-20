@@ -1,6 +1,6 @@
 ---
 key: martinezrodrigo2024sustain
-title: "Not extracted (machine-learning prediction of the mycological potential of Lactarius deliciosus in managed Mediterranean pine forests)"
+title: "Assessment of Mycological Possibility Using Machine Learning Models for Effective Inclusion in Sustainable Forest Management"
 authors: "Martínez-Rodrigo R., Águeda B., Ágreda T., Altelarrea J.M., Fernández-Toirán L.M., Rodríguez-Puerta F."
 year: 2024
 venue: "Sustainability 16:5656"

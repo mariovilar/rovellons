@@ -1,7 +1,7 @@
 ---
 key: sanchezgonzalez2019forecosyst
-title: "Not extracted (hurdle models of ectomycorrhizal mushroom yield in northern Spain)"
-authors: "Sánchez-González M. et al. (full author list not extracted)"
+title: "Yield models for predicting aboveground ectomycorrhizal fungal productivity in Pinus sylvestris and Pinus pinaster stands of northern Spain"
+authors: "Sánchez-González M., de-Miguel S., Martin-Pinto P., Martínez-Peña F., Pasalodos-Tato M., Oria-de-Rueda J.A., Martínez de Aragón J., Cañellas I., Bonet J.A."
 year: 2019
 venue: "Forest Ecosystems 6:52"
 doi: "10.1186/s40663-019-0211-1"

@@ -1,6 +1,6 @@
 ---
 key: taye2014msc
-title: "MSc thesis (MEDfOR) on meteorological and site drivers of edible mushroom production in Pinus pinaster forests of Soria — precursor of Taye et al. 2016"
+title: "Conditional Yield Models for Edible mushrooms in Pinus pinaster stands of Soria province, Castilla and León region, Central Spain"
 authors: "Mengiste Taye Z."
 year: 2014
 venue: "MSc thesis, MEDfOR / University of Lleida"

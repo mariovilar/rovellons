@@ -1,7 +1,7 @@
 ---
 key: diazbalteiro2013itea
 title: "Mercado de Lactarius deliciosus. Modelización de la oferta en España"
-authors: "Díaz-Balteiro L. et al."
+authors: "Díaz-Balteiro L., Alfranca O., Voces R."
 year: 2013
 venue: "ITEA 109(3):370–389"
 doi: "10.12706/itea.2013.022"

@@ -1,7 +1,7 @@
 ---
 key: demay2025msc
-title: "Thesis on climate drivers of Lactarius fruiting and season length at Pinar Grande (Soria), 1995–2023"
-authors: "DeMay"
+title: "Climate change-induced shifts in Mediterranean fungal fruiting phenology and productivity"
+authors: "DeMay R."
 year: 2025
 venue: "Thesis, Virginia Commonwealth University (VCU Scholars Compass)"
 doi: "10.25772/AZ0S-1P44"

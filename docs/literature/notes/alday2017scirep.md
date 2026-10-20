@@ -1,7 +1,7 @@
 ---
 key: alday2017scirep
 title: "Mushroom biomass and diversity are driven by different spatio-temporal scales along Mediterranean elevation gradients"
-authors: "Alday J.G. et al. (full author list not extracted)"
+authors: "Alday J.G., Martínez de Aragón J., de-Miguel S., Bonet J.A."
 year: 2017
 venue: "Scientific Reports 7:45824"
 doi: "10.1038/srep45824"

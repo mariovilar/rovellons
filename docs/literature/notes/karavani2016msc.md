@@ -1,7 +1,7 @@
 ---
 key: karavani2016msc
-title: "MEDfOR research report / MSc thesis on climate, soil moisture and mushroom productivity in Poblet P. pinaster stands — precursor of Karavani et al. 2018"
-authors: "Karavani A. et al."
+title: "Effect of climatic and micro-climatic conditions on the provisioning of fungal-based ecosystem services in Mediterranean pine stands"
+authors: "Karavani A."
 year: 2016
 venue: "MSc thesis / research report, MEDfOR (University of Lleida)"
 doi: ""
@@ -38,6 +38,7 @@ access: "unknown"
 ## Caveats and inconsistencies
 - Multiple specifications with different coefficients for similar variables; cite the published supplement (karavani2018agrformet, Table S3) where values exist.
 - Monthly data cannot distinguish a 15- from a 30-day lag.
+- Title: the one on the title page of the linked document read here (dated 21 July 2016). The MEDfOR thesis list gives a different title for Karavani's 2016 UdL thesis ("The role of soil moisture in predicting edible wild mushroom productivity"); the linked document may be a report version. Not resolved.
 
 ## Data availability
 Not stated.

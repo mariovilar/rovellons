@@ -10,7 +10,7 @@ Evidence labels: see [`evidence-levels`](../research/evidence-levels.md).
 
 | Key | Year | Kind | Local | Evidence | Scope | Topics | Takeaway |
 |---|---|---|---|---|---|---|---|
-| [`rocabruna1994rcmic`](notes/rocabruna1994rcmic.md) | 1994 | article | — | PR-FT | LAC | taxonomy, phenology | Direct Catalan herbarium evidence of three hosts: *L. deliciosus* under *P. halepensis* (18 Dec 1993), *L. semisanguifluus* under *P. sylvestris*, *L. salmonicolor* under *Abies alba*. [PR-FT (regional society journal; OCR text), LAC] |
+| [`rocabruna1994rcmic`](notes/rocabruna1994rcmic.md) | 1994 | article | — | PR-FT | LAC | taxonomy, phenology | Direct Catalan collection records of three hosts: *L. deliciosus* under *P. halepensis* (18 Dec 1993), *L. semisanguifluus* under *P. sylvestris*, *L. salmonicolor* under *Abies alba*. [PR-FT (regional society journal; OCR text), LAC] |
 | [`nuytinck2003mycolprog`](notes/nuytinck2003mycolprog.md) | 2003 | article | — | PR-ABS | LAC | taxonomy | *L. vinosus* is a distinct species from *L. sanguifluus*, based on macromorphology, spore ornamentation and ITS. [PR-ABS, LAC] |
 | [`bonet2004foreco`](notes/bonet2004foreco.md) | 2004 | article | ✅ | PR-FT | LAC | stand, phenology | Marketed *Lactarius* occurred in all age classes and aspects with no significant preference for either; the folk belief in dry south-west slopes was not supported. [PR-FT, LAC] |
 | [`nuytinck2005mycotaxon`](notes/nuytinck2005mycotaxon.md) | 2005 | monograph | ✅ | PR-FT | LAC | taxonomy, soil | The taxonomic reference places *L. deliciosus* on neutral-to-calcareous soils and only *L. quieticolor* on acid soils — reversing the "silicicolous *L. deliciosus*" claim carried in earlier report versions. |

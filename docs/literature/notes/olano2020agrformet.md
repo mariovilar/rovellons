@@ -1,7 +1,7 @@
 ---
 key: olano2020agrformet
 title: "Primary productivity and climate control mushroom yields in Mediterranean pine forests"
-authors: "Olano J.M. et al. (full author list not extracted)"
+authors: "Olano J.M., Martínez-Rodrigo R., Altelarrea J.M., Ágreda T., Fernández-Toirán M., García-Cervigón A.I., Rodríguez-Puerta F., Águeda B."
 year: 2020
 venue: "Agricultural and Forest Meteorology 288–289:108015"
 doi: "10.1016/j.agrformet.2020.108015"

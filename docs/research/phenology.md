@@ -41,7 +41,7 @@ Readings `[INF]`:
 | *P. uncinata* at Meranges (1,648–1,933 m): Russulaceae fruit mainly mid-August to late September; first 50 mm of rain after 1 August around week 34 ± 2, first frost around week 42 ± 2 | [@ponce2023foreco](../literature/notes/ponce2023foreco.md) | `[PR-FT, AGR family]` |
 | Pyrenean season starts in the first or second week of August | Martínez de Aragón ([NacióDigital, 4 Dec 2022](https://naciodigital.cat/societat/la-campanya-del-bolet-a-catalunya-tanca-una-temporada-molt-desigual.html)) | `[INST]` |
 | Below 1,600 m, peak in mid/late October unless early frosts | Daniel Siscart ([Ara, 4 Oct 2024](https://es.ara.cat/estilo/cosechar-setas-guia-temporada-prometedora_1_5160318.html)) | `[INST]` |
-| *L. deliciosus* under *P. halepensis* on 18 December 1993 | Rocabruna et al. 1994 (key `rocabruna1994rcmic`, [RCMic](https://revistes.iec.cat/index.php/RCMic/article/download/22149.001/53854/57006)) | `[PR-FT, regional journal]` |
+| *L. deliciosus* under *P. halepensis* on 18 December 1993 (p. 62) | Rocabruna et al. 1994 (key `rocabruna1994rcmic`, [RCMic](https://revistes.iec.cat/index.php/RCMic/article/download/22149.001/53854/57006)) | `[PR-FT, regional journal]` |
 
 ## 4. Is the season getting later? Suggested, not demonstrated
 

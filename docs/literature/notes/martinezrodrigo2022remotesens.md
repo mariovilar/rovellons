@@ -1,7 +1,7 @@
 ---
 key: martinezrodrigo2022remotesens
 title: "Stand Structural Characteristics Derived from Combined TLS and Landsat Data Support Predictions of Mushroom Yields in Mediterranean Forest"
-authors: "Martínez-Rodrigo R. et al. (full author list not extracted)"
+authors: "Martínez-Rodrigo R., Gómez C., Toraño-Caicoya A., Bohnhorst L., Uhl E., Águeda B."
 year: 2022
 venue: "Remote Sensing 14:5025"
 doi: "10.3390/rs14195025"
