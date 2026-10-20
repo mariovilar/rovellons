@@ -21,7 +21,7 @@ The notes are the single source of truth for bibliographic metadata. `literature
 1. Every factual claim in docs, code comments, commit messages or PR descriptions carries a citekey and an evidence label from `docs/research/evidence-levels.md` (`[PR-FT]`, `[PR-SUPP]`, `[PR-ABS]`, `[THESIS]`, `[INST]`, `[GUIDE]`, `[ANEC]`, `[DATA]`, `[INF]`).
 2. Our own reasoning is `[INF]`. Never present an inference as a finding.
 3. Distinguish scope: `LAC` (Lactarius-specific) vs `AGR` (aggregate groups). The Catalan "marketed" group is **not** Lactarius except at Poblet (≈80%).
-4. Numbers come with sign, unit and location (Table/Fig./§/page). Figure readings are marked "(visual reading)".
+4. Numbers come with sign, unit and location (Table/Fig./§/page). Figure readings are marked "(visual reading)". In local texts the minus sign is U+2212 `−` (PDFs) or ASCII `-` (DOCX supplements): search with `[-−]` and never conclude that a value is absent or positive from a search for only one of them.
 5. Thesis numbers are not published numbers. Supplements count as published (`[PR-SUPP]`).
 6. When you find an error in existing docs, fix it **and** log it in `docs/research/changelog.md`. Retract cleanly.
 7. Quotes ≤ 15 words, at most one per source per page. No copying of paragraphs from papers into committed files.
