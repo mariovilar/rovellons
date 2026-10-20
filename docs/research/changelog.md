@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## v4.3 — 20 October
+
+- **Local extracted texts mis-rendered more symbol glyphs** (`literature/text/`, extractor < 4). Old Elsevier/Springer Greek and relation fonts give Latin or ASCII names to their glyphs, so they came out as wrong letters instead of being flagged: en dashes as "e" (ranges read like "4e5"; [@alday2017funeco](../literature/notes/alday2017funeco.md), [@buntgen2015funeco](../literature/notes/buntgen2015funeco.md), [@castano2017soilbiol](../literature/notes/castano2017soilbiol.md), [@taye2016funeco](../literature/notes/taye2016funeco.md)); "P < 0.05" as "P \ 0.05" and ">100" as "[100" ([@gassibe2014jforres](../literature/notes/gassibe2014jforres.md)); "*** = p" as "*** [ p", "0.25° × 0.25°" as "0.25° 3 0.25°", ∼ as "w" and € as "V" (Büntgen 2015); Greek parameters as Latin letters: β as "b" in de-Miguel 2014 (where β0 and the random effect b0 differ), α/β as "a"/"b" in Taye 2016 Table 3, and β, α, ε, π, σ as b, a, 3, p, s in [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md). Fixed in extractor 4; every mapping checked on rendered glyphs. Values cited in `docs/` were not affected; parameter names were (next item).
+- **Tables in local texts** are now rebuilt as Markdown tables when they pass quality gates (51 of 106 candidates); the rest stay plain text. Cells are built from the fixed glyphs, so signs survive.
+
 ## v4.2 — 19 October
 
 - **Mycotaxon decoding corrected.** The note for [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) and `decode_mycotaxon.py` described the substitution as "digits/punctuation shifted +0x1B". **Partly wrong:** CIDs 0x3C, 0x3F–0x41 are é ! " % (the shift gave ! $ % &), and 0x01–0x02 and 0x5B–0x67 (& @, dashes, quotes) were not mapped. The old decoder also turned F–K into "d" (MuPDF collapses those control codes to spaces) and added a stray "d" at every word gap. The decoder now reads glyph ids and a table checked against the rendered glyphs. All passages quoted in the note were re-checked against the exact decode and stand; printed page numbers were added.

@@ -86,6 +86,17 @@ def test_period_in_accent_font_passes_through():
     assert out == [". ."] and not stats
 
 
+@pytest.mark.parametrize("font, name, want", [
+    ("AdvPS3FDD77", "bracketleft", "="),   # buntgen2015 "*** = p < 0.01" (not '<')
+    ("AdvPS7DED", "three", "×"),           # buntgen2015 "0.25° × 0.25°" (not '°')
+    ("AdvTT9dad6fe4.I", "b", "β"),         # bonet2010 "β0 + β1" (Latin-named Greek font)
+    ("AdvTT9dad6fe4.I", "three", "ε"),
+])
+def test_symbol_glyphs_checked_on_renders(font, name, want):
+    out, _ = _lines([_line((font, [("x", 0, 5)]))], {(0.0, 10.0): name})
+    assert out == [want]
+
+
 def test_tex_spacing_accent_composes_only_with_a_letter():
     out, _ = _lines([_line(("TeX_CM_Roman", [("´", 0, 3)]), ("Times", [("a", 0, 5), ("x", 5, 5)])),
                      _line(("TeX_CM_Roman", [("´", 0, 3)]), ("Times", [("1", 3, 5)]))])
@@ -160,3 +171,101 @@ def test_cli_extracts_versions_and_skips(repo):
 def test_cli_unknown_key(repo):
     repo.note("doe2020test")
     assert repo.run("extract.py", "--keys", "nope").returncode == 2
+
+
+# --- tables -----------------------------------------------------------------------------------------------------
+
+TABLE_ROWS = [["Term", "Estimate", "SE"], ["b0", "-0.858", "0.120"], ["b1", "1.988", "0.031"], ["b2", "-8.313", "2.500"]]
+
+
+def make_table_pdf(path, *, caption="Table 3", rules=(0, 1, -1), header_data=False):
+    """One page: an optional caption, a 3-column table with horizontal rules only (Elsevier style) at the given row
+    boundaries (0 = top, 1 = under the header, -1 = bottom), and a paragraph below. Synthetic, as all fixtures."""
+    pymupdf = pytest.importorskip("pymupdf")
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    xs, top, pitch = (60, 250, 400), 130, 14
+    if caption:
+        page.insert_text((60, 100), caption, fontsize=9)
+        page.insert_text((60, 112), "Coefficients of the yield model.", fontsize=9)
+    rows = TABLE_ROWS if not header_data else [["0.1 0.2", "3.4", "5.6"]] + TABLE_ROWS[1:]
+    ys = [top + 4 + pitch * i for i in range(len(rows) + 1)]  # boundaries between printed rows
+    for i in rules:
+        y = ys[i] - 4
+        page.draw_line((50, y), (545, y), width=0.5)
+    for i, row in enumerate(rows):
+        for x, cell in zip(xs, row):
+            page.insert_text((x, ys[i] + pitch - 6), cell, fontsize=9)
+    page.insert_text((60, ys[-1] + 40), "Body text after the table.", fontsize=10)
+    doc.save(path)
+    return path
+
+
+def test_ruled_table_becomes_markdown_without_duplicates(tmp_path):
+    stats = collections.Counter()
+    md = ex.pdf_to_md(make_table_pdf(tmp_path / "t.pdf"), stats)
+    assert stats["tables"] == 1
+    assert "| Term | Estimate | SE |\n|---|---|---|\n| b0 | -0.858 | 0.120 |" in md
+    assert "| b2 | -8.313 | 2.500 |" in md
+    assert md.count("-0.858") == 1 and md.count("Estimate") == 1  # the table's text left the plain flow
+    # caption before the table, body text after it
+    assert md.index("Table 3") < md.index("| Term") < md.index("Body text after the table.")
+
+
+@pytest.mark.parametrize("kwargs, reason", [
+    ({"caption": None}, "table_rejected:no caption above"),
+    ({"rules": (0, -1)}, "table_rejected:no full-width rules"),  # no rule under the header
+    ({"header_data": True}, "table_rejected:data above the header rule"),
+])
+def test_doubtful_tables_stay_plain_text(tmp_path, kwargs, reason):
+    stats = collections.Counter()
+    md = ex.pdf_to_md(make_table_pdf(tmp_path / "t.pdf", **kwargs), stats)
+    if stats["table_candidates"]:  # find_tables may not even propose it; either way nothing becomes a table
+        assert stats[reason] == 1
+    assert stats["tables"] == 0 and "|" not in md
+    assert md.count("-0.858") == 1 and "-8.313" in md and "Body text after the table." in md
+
+
+def test_ruleless_table_is_never_a_table(tmp_path):
+    stats = collections.Counter()
+    md = ex.pdf_to_md(make_table_pdf(tmp_path / "t.pdf", rules=()), stats)
+    assert stats["tables"] == 0 and "|" not in md and "-0.858" in md
+
+
+def test_header_rule_broken_under_column_groups_still_counts():
+    rules = [(100.0, 50.0, 545.0), (115.0, 50.0, 300.0), (115.2, 308.0, 545.0), (200.0, 50.0, 545.0)]
+    x0, y0, x1, y1, ys = ex._region((52, 101, 543, 199), rules)
+    assert (x0, x1, y0, y1) == (50.0, 545.0, 100.0, 200.0) and len(ys) == 3
+
+
+def _g(c, x, y=10.0, w=4.0):
+    return ex.Glyph(c, (x, y - 8, x + w, y + 2), (x, y))
+
+
+def test_table_cells_from_fixed_glyphs_and_gates():
+    # units = rawdict lines; the decimal point sits in a unit of its own, as in old Elsevier PDFs
+    rules = [-10.0, 8.0, 50.0]  # top, under the header, bottom
+    head = [[_g("A", 0, 3), _g("B", 40, 3)]]
+    body = [[_g("x", 0, 20), _g("−", 40, 20), _g("1", 44, 20), _g("5", 52, 20)], [_g(".", 48, 20)],
+            [_g("y", 0, 34), _g("2", 40, 34)]]
+    why = collections.Counter()
+    rows = ex._build_table(head + body, rules, why)
+    assert rows == [["A", "B"], ["x", "−1.5"], ["y", "2"]] and not why
+    # a header that spans everything fills < half the columns: rejected
+    why = collections.Counter()
+    assert ex._build_table([[_g("A", 0, 3)]] + body, rules, why) is None
+    assert why["header fills < half the columns"] == 1
+
+
+def test_ligature_tail_keeps_word_order_in_cells():
+    # MuPDF expands 'fi' into f (full width) + i (zero width at the end of the ligature)
+    glyphs = [_g("f", 0, w=5), ex.Glyph("i", (5.0, 2, 5.0, 12), (5.0, 10)), _g("e", 5), _g("l", 9), _g("d", 13)]
+    stats = collections.Counter()
+    # route through the same normalisation find_page_tables applies to table units
+    u = []
+    for g in glyphs:
+        if u and g.bbox[2] - g.bbox[0] <= 0.05:
+            x = u[-1].bbox[0] + 0.001
+            g = g._replace(bbox=(x, g.bbox[1], x, g.bbox[3]))
+        u.append(g)
+    assert ex._cell_text(u, 10.0) == "field" and not stats
