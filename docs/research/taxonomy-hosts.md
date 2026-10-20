@@ -6,7 +6,7 @@
 
 Sect. *Deliciosi* is monophyletic, with nine European species (Nuytinck & Verbeken 2007, key `nuytinck2007mycolres`, [TreeBASE](https://treebase.org/treebase-web/search/study/summary.html?id=1836)) `[PR-ABS]`. All are ectomycorrhizal with Pinaceae; within *Pinus*, associations are preferences, not obligations.
 
-The reference monograph, [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) (*Mycotaxon* 92:125–168, [doi:10.5962/p.414542](https://doi.org/10.5962/p.414542)), gives habitat and examined collections per species `[PR-FT, monograph; decoded text]`. The extracted PDF text had a systematic character substitution; it was decoded with a script (`scripts/lit/decode_mycotaxon.py`) and key passages verified.
+The reference monograph, [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) (*Mycotaxon* 92:125–168, [doi:10.5962/p.414542](https://doi.org/10.5962/p.414542)), gives habitat and examined collections per species `[PR-FT, monograph]`. The published text was decoded and verified on 2026-10-19 (see the note). Our scan lacks pp. 136–152; the full text, as Chapter 6, is in [@nuytinck2005phd](../literature/notes/nuytinck2005phd.md) `[THESIS]`.
 
 | Species | Host | Soil (monograph) | Season and distribution |
 |---|---|---|---|
@@ -14,12 +14,12 @@ The reference monograph, [@nuytinck2005mycotaxon](../literature/notes/nuytinck20
 | *L. sanguifluus* | *Pinus* | Calcareous, rather thermophilous | September–November (December in the south); mainly southern Europe |
 | *L. semisanguifluus* | *Pinus* | Calcareous, rich soils | September–November; throughout Europe, mainly south |
 | *L. vinosus* | *Pinus* | Calcareous, but "presumably less strictly" than *L. sanguifluus* | **Late autumn**; Mediterranean, more southern than *L. sanguifluus* |
-| *L. quieticolor* | *Pinus* | **Acid** (the only one in the group) | — |
+| *L. quieticolor* | *Pinus* (key). Thesis: *P. sylvestris*, *P. pinaster*, *P. radiata*; ectomycorrhiza with *P. nigra* (pp. 83–84, 180) `[THESIS]` | **Acid** (the only one in the group; key). Thesis account: "acid, often sandy, sometimes wet soils" (p. 83) `[THESIS]` | **August–October** (p. 83). Throughout the host's range; **no Iberian collection examined** (pp. 83–84) `[THESIS]` |
 | *L. cyanopus* | *P. halepensis*, garrigue with *Cistus albidus* and thyme | Calcareous | Italy and Catalonia: **Vall-llobrega (Baix Empordà), 100 m, under *P. halepensis*, 18.11.2002** |
 | *L. salmonicolor* | *Abies* | — | Out of a pine-forest model |
 | *L. deterrimus*, *L. fennoscandicus* | *Picea* | — | Out of a pine-forest model |
 
-Catalan collections in the monograph: *L. deliciosus* at Sant Hilari Sacalm (bought at market), Montnegre and near Lloret de Mar (134 m, Mediterranean vegetation with pines and holm oak); *L. vinosus* at Sant Hilari Sacalm and at a Girona-province site at 3 m (N41°52′, E002°40′).
+Catalan collections in the monograph: *L. deliciosus* at Sant Hilari Sacalm (bought at market), Montnegre and near Lloret de Mar (134 m, Mediterranean vegetation with pines and holm oak) (p. 134); *L. sanguifluus* at Sant Hilari Sacalm (p. 156); *L. vinosus* at Sant Hilari Sacalm and at Ermita Sart Ponç (Tordera), 3 m, N41°42′56.6″ E002°40′25.6″ (p. 162) `[PR-FT]`. No Spanish *L. semisanguifluus* is listed (pp. 158–159) `[PR-FT]`. The thesis accounts of the species on the pages missing from our scan list none either: *L. deterrimus*, *L. fennoscandicus*, *L. porninsis*, *L. quieticolor* and *L. salmonicolor* ([@nuytinck2005phd](../literature/notes/nuytinck2005phd.md), Ch. 6) `[THESIS]`.
 
 ## 2. Host records in Catalonia
 
@@ -27,7 +27,7 @@ Catalan collections in the monograph: *L. deliciosus* at Sant Hilari Sacalm (bou
 - **Correction of v1:** [@ponce2023foreco](../literature/notes/ponce2023foreco.md) records ***L. deliciosus* (0.12% of fruit-body biomass) and *L. semisanguifluus* (0.01%) in *P. uncinata* stands at Meranges**. Some *P. sylvestris* occur at lower elevations, so the host is uncertain. *Lactarius* is 4% of ECM production there, mostly inedible species `[PR-FT, LAC]`.
 - `[INF]` *P. uncinata* is marginal habitat for rovellons.
 - Composition varies by site. Poblet has *L. deliciosus*, *L. sanguifluus* and *L. vinosus* ([@bonet2012foreco](../literature/notes/bonet2012foreco.md)), but **L. vinosus dominates** (~15 kg/ha/yr per [@castano2017soilbiol](../literature/notes/castano2017soilbiol.md) vs 2.9 kg/ha/yr for *L. deliciosus* s.s. per [@liu2016foreco](../literature/notes/liu2016foreco.md)) `[PR-FT]`. In the Pyrenees: *L. deliciosus*, *L. sanguifluus*, *L. semisanguifluus*, with *L. deliciosus* dominant (1.36 of 1.79 kg/ha) and *L. semisanguifluus* slightly more frequent in old stands (p < 0.10) ([@bonet2004foreco](../literature/notes/bonet2004foreco.md)) `[PR-FT]`.
-- CTFC network carpophore counts in the CORA biomass table: *L. deliciosus* n = 3,378, *L. sanguifluus* 3,181, *L. semisanguifluus* 100; *L. vinosus* not listed separately; *L. deterrimus* (spruce associate) n = 111 — possible misidentification or spruce plantations ([@morera2024cora](../literature/notes/morera2024cora.md)) `[DATA]`. Mean fresh weight per carpophore: *L. deliciosus* 31.11 g, *L. sanguifluus* 23.27 g, *L. semisanguifluus* 16.82 g.
+- CTFC network carpophore counts in the CORA biomass table: *L. deliciosus* n = 3,378, *L. sanguifluus* 3,181, *L. semisanguifluus* 100; *L. vinosus* not listed separately; *L. deterrimus* (spruce associate) n = 111 — possible misidentification or spruce plantations ([@morera2024cora](../literature/notes/morera2024cora.md)) `[DATA]`. Nuytinck reports three Swedish *L. deterrimus* collections under introduced *Pinus*. She leaves open a host switch or unnoticed *Picea* nearby ([@nuytinck2005phd](../literature/notes/nuytinck2005phd.md), p. 76) `[THESIS]`. Mean fresh weight per carpophore: *L. deliciosus* 31.11 g, *L. sanguifluus* 23.27 g, *L. semisanguifluus* 16.82 g.
 
 ## 3. Latex-color subguilds: withdrawn
 

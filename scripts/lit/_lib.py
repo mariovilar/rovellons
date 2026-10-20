@@ -136,7 +136,7 @@ def norm(text: str) -> str:
     return " ".join(no_marks.casefold().split())
 
 
-# Bump when extract.py / decode_mycotaxon.py change their output; older texts are then stale.
+# Bump when extract.py changes its output; older texts are then stale.
 EXTRACTOR_VERSION = 5
 _TEXT_HEADER = re.compile(r"^(source_sha256|extractor): (\S+)$", re.M)
 

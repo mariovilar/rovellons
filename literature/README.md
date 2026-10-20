@@ -19,7 +19,7 @@ Why: the PDFs and their extracted text are third-party copyrighted works (some a
 
 ## Tools
 
-See [`scripts/lit/README.md`](../scripts/lit/README.md): `import.py`, `extract.py`, `decode_mycotaxon.py`, `fetch_oa.py`, `build_catalog.py`, `check.py`.
+See [`scripts/lit/README.md`](../scripts/lit/README.md): `import.py`, `extract.py`, `fetch_oa.py`, `build_catalog.py`, `check.py`.
 
 ```bash
 ./scripts/lit/import.py ~/papers-rovellons      # copy + rename + hash

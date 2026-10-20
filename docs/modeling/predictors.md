@@ -37,7 +37,7 @@ Per-paper details, with table and page references, are in [`docs/literature/note
 | Aspect × slope | cos(aspect) and slope^1.5 | + north-facing, − steep | [@bonet2008annforsci] (LAC); [@demiguel2014foreco] (AGR); null [@bonet2004foreco] `[PR-FT]` | LAC, AGR |
 | Altitude | Only if climate is **not** in the model | Proxy | Absent from the *Lactarius* model of [@bonet2008annforsci]; positive cross-sectionally [@martinezdearagon2007foreco] and as ln(altitude) for the marketed group [@bonet2010cjfr] `[PR-FT]` | — |
 | Soil texture and water holding capacity | Fine fraction (SoilGrids) | + finer | Loamy sand ×2.6 vs sand [@taye2016funeco]; silt/clay +, sand − [@martinezpena2012foreco] `[PR-FT]` | LAC |
-| pH and lithology | Lithology mask; pH only as a flag for clearly acid soils (< 5) | Weak within 5–8. Acid < 5: probably − for the calcicolous species, + only for *L. quieticolor* | Habitat descriptions [@nuytinck2005mycotaxon] `[PR-FT]` (monograph, qualitative); pH − within 5.1–7.0 on sands, possibly mixing in *L. quieticolor* [@taye2016funeco] `[PR-FT]` | LAC |
+| pH and lithology | Lithology mask; pH only as a flag for clearly acid soils (< 5) | Weak within 5–8. Acid < 5: probably − for the calcicolous species, + only for *L. quieticolor* | Habitat descriptions [@nuytinck2005mycotaxon] `[PR-FT]` (monograph, qualitative); *L. quieticolor* on acid, often sandy, sometimes wet soils (p. 83) [@nuytinck2005phd] `[THESIS]`; pH − within 5.1–7.0 on sands, possibly mixing in *L. quieticolor* [@taye2016funeco] `[PR-FT]` | LAC |
 | Recent fire or regeneration cut | Indicator: 0–4 yr after fire, 0–10 yr after cut | ≈0 | [@gassibe2014jforres] (AGR); [@agreda2014mycorrhiza] (LAC) `[PR-FT]` | — |
 
 ## Structure

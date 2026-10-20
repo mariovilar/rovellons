@@ -54,8 +54,6 @@ def build_manifest(notes: list[Note]) -> str:
                 f"note = {_tq(n.path.relative_to(REPO).as_posix())}"]
         if m.get("match"):
             out.append("match = [" + ", ".join(_tq(x) for x in m["match"]) + "]")
-        if m.get("text_fix"):
-            out.append(f"text_fix = {_tq(m['text_fix'])}")
         out.append("")
     text = "\n".join(out)
     tomllib.loads(text)  # fail loudly if we ever emit invalid TOML

@@ -14,8 +14,6 @@ For every note with ``in_corpus: true`` whose file is present locally:
           MuPDF's native reading order (columns are not interleaved) and
           ligatures are expanded ("fi", not U+FB01).
 * DOCX -> paragraphs (headings as '#') and tables as Markdown tables.
-* Sources with ``text_fix: mycotaxon-glyph-substitution`` are decoded with
-  decode_mycotaxon.py (raw glyph mode).
 
 Glyphs without a usable Unicode mapping. Older Elsevier/Springer PDFs set math
 symbols and accents in "Adv*" fonts whose codes are re-encoded per paper, so
@@ -549,10 +547,7 @@ def docx_to_md(path: Path) -> str:
 
 def extract(note, src: Path) -> tuple[str, collections.Counter]:
     stats: collections.Counter = collections.Counter()
-    if note.meta.get("text_fix") == "mycotaxon-glyph-substitution":
-        from decode_mycotaxon import decode_pdf
-        body = decode_pdf(src, stats)
-    elif src.suffix.lower() == ".pdf":
+    if src.suffix.lower() == ".pdf":
         body = pdf_to_md(src, stats)
         stats["table_candidates"] += 0  # the header reports tables for every PDF, even with none
     elif src.suffix.lower() == ".docx":

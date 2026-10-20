@@ -19,7 +19,7 @@ The research rests on ~30 papers, a thesis, a monograph, supplements and a datas
 
 - Anyone can follow the evidence trail to the DOI; only the owner (or someone who obtains the PDFs) can read full texts.
 - Notes must be good enough to stand alone for public readers.
-- The Nuytinck & Verbeken (2005) monograph extracts as substitution-encoded text and needs a dedicated decoder before use.
+- The Nuytinck & Verbeken (2005) monograph (BHL copy) extracts as substitution-encoded text. A dedicated decoder was used to verify the note on 2026-10-19 and retired on 2026-10-21; the author's PhD thesis (`nuytinck2005phd`, Chapter 6 adapted from the paper) is now the readable local text.
 
 ## Alternatives considered
 
