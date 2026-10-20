@@ -6,7 +6,7 @@ Contradictions between sources, and internal inconsistencies within sources, are
 
 | Conflict | Resolution | Since |
 |---|---|---|
-| Signs of [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md) basal-area coefficients (all positive in v1) | PDF extraction artifact. Table 3: b2 = −0.846, b6 = −0.913; the hump is correct | v2 |
+| Signs of [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md) basal-area coefficients (all positive in v1) | PDF extraction artifact. Table 3: β2 = −0.846, β6 = −0.913; the hump is correct | v2 |
 | Design of [@bonet2012foreco](../literature/notes/bonet2012foreco.md) | 30 plots (17 + 13), 0–77% removed, differences 90.6 and 53.6 kg/ha | v2 |
 | Acidity effect vs calcicolous species | **Largely resolved.** The monograph puts *L. deliciosus* on neutral-calcareous and *L. quieticolor* on acid soils. `[INF]` The Soria acidity effect likely reflects mixing with *L. quieticolor*. Open: no production data on calcareous soil ([soils.md](soils.md)) | v4 |
 | "Silicicolous" label for *L. deliciosus* (v1–v3) | Withdrawn: contradicts [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) | v4 |

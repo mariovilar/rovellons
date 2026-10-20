@@ -18,7 +18,7 @@ Simulation (module 00) with random year and plot effects; later CTFC–UdL data.
 
 ## Exercises
 
-1. Reproduce de-Miguel's two-stage structure on simulated data; verify the basal-area optimum √G* = −2·b1/b2 (≈22 m²/ha for marketed occurrence) is recovered.
+1. Reproduce de-Miguel's two-stage structure on simulated data; verify the basal-area optimum √G* = −2·β1/β2 (≈22 m²/ha for marketed occurrence) is recovered.
 2. Compare log-normal + Snowdon, Gamma GLM and Tweedie GLM for conditional yield; predictive error on held-out years.
 3. Add crossed random effects for plot and year; compare the variance shares with Alday's ≈44% (year) and ≈34% (plot) ([@alday2017scirep](../literature/notes/alday2017scirep.md)).
 4. GAM for October rain: is Karavani's hump (optimum ≈125 mm, `[INF]` from Table S3) supported or an artefact of the √P − P parameterisation? (**H3**)

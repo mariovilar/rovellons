@@ -52,7 +52,7 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 | [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) | Total / marketed (AGR) | lnG − G | ≈19.4 / ≈20.8 m²/ha |
 | [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md), *P. sylvestris*, *P. nigra*, *P. halepensis* (Table 2) | Marketed (AGR) | +2.635 lnG − 1.338 √G | **≈15.5 m²/ha** `[INF]`; paper says 10–20 (Results) and 15–20 (abstract), linked to the basal-area growth peak (20–40 years) |
 | [@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md), *P. sylvestris*, Soria | *Lactarius* (LAC) | **Linear negative** (−0.018 per m²/ha) | No optimum; high yields over a wide range |
-| [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), Catalonia | Marketed, 19 spp. (AGR) | b1·lnG + b2·√G; b2 = −0.846 (occurrence), b6 = −0.913 (yield) | **≈22 m²/ha** (occurrence), **≈16 m²/ha** (yield), fixed effects `[INF: √G* = −2b1/b2]`; by forest type the paper gives 10–15 (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) |
+| [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), Catalonia | Marketed, 19 spp. (AGR) | β1·lnG + β2·√G; β2 = −0.846 (occurrence), β6 = −0.913 (yield) | **≈22 m²/ha** (occurrence), **≈16 m²/ha** (yield), fixed effects `[INF: √G* = −2β1/β2 (occurrence), −2β5/β6 (yield)]`; by forest type the paper gives 10–15 (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) |
 | [@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md), *P. pinaster*, Soria | Production | Spearman correlation n.s. | — |
 
 - [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) warn that basal area correlates with site index, age and tree size; effects cannot be separated.

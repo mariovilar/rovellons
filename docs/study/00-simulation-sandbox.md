@@ -10,7 +10,7 @@
 |---|---|---|
 | Occurrence (logistic) | [@karavani2018agrformet-supp1](../literature/notes/karavani2018agrformet-supp1.md) Table S3 `[PR-SUPP]` | logit p = −7.589 + 0.466·raindays_Sep + 1.144·log(P_Oct) + 0.369·Tmin_Nov |
 | Conditional yield (log scale) | same, Table S3 `[PR-SUPP]` | ln y = −9.236 + 0.127·(raindays_Aug+Sep) − 0.045·P_Oct + 1.006·√P_Oct + 2.823·log(T_Nov) (hump in October rain, optimum ≈125 mm `[INF]`) |
-| Stand effect (basal area hump) | [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md) Table 3 `[PR-FT]` | b1·lnG + b2·√G with marketed b1 = 1.988, b2 = −0.846 (occurrence) |
+| Stand effect (basal area hump) | [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md) Table 3 `[PR-FT]` | β1·lnG + β2·√G with marketed β1 = 1.988, β2 = −0.846 (occurrence) |
 | Weekly calendar by region | [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) Fig. 2 `[PR-FT, visual reading]` | onset/peak/end per bioclimatic region (see [phenology](../research/phenology.md)) |
 | Inter-annual variability | [@alday2017scirep](../literature/notes/alday2017scirep.md) `[PR-FT]` | year explains ≈44% of variance, plot ≈34% (AGR: mycorrhizal biomass, Scots pine) → random year and plot effects |
 | Weather | ERA5-Land / Meteocat (real series) | drive the simulation with real weather so lags and autocorrelation are realistic |
