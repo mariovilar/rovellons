@@ -9,6 +9,7 @@ The research synthesis was built in versions as more full texts became available
 - **Mycotaxon decoder retired.** The thesis extracts as plain text, so `decode_mycotaxon.py` and its tests were removed; [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) is now `in_corpus: false`, its claims keep the published pages verified on 2026-10-19, and the clean key is in the thesis (pp. 64–65).
 - **Correction: *L. vinosus* collection site.** [taxonomy-hosts.md](taxonomy-hosts.md) gave "a Girona-province site at 3 m (N41°52′, E002°40′)"; the paper (p. 162) and thesis (p. 97) print "Ermita Sart Ponç (Tordera)", N41°42′56.6″ E002°40′25.6″, 3 m. The note's gloss "the coast" was not in the source and was removed.
 - **Karavani 2016 title resolved:** the MEDfOR thesis record links the very PDF the note describes, under the title "The role of soil moisture in predicting edible wild mushroom productivity" (now the note's title); the PDF's own title page carries another title, recorded in the note's caveats.
+- **Species count clarified:** [taxonomy-hosts.md](taxonomy-hosts.md) said "nine European species" from the 2007 abstract. The monograph accepts ten (incl. *L. cyanopus*, p. 125); the 2007 study supports nine and leaves *L. cyanopus* doubtful for lack of collections (thesis Ch. 4, pp. 31, 46). Both now stated.
 - **Omission fixed:** the monograph's Catalan collections also include *L. sanguifluus* from Sant Hilari Sacalm (5.11.2001, p. 156).
 
 ## v4.3 — 20 October

@@ -4,7 +4,7 @@
 
 ## 1. Species and hosts
 
-Sect. *Deliciosi* is monophyletic, with nine European species (Nuytinck & Verbeken 2007, key `nuytinck2007mycolres`, [TreeBASE](https://treebase.org/treebase-web/search/study/summary.html?id=1836)) `[PR-ABS]`. All are ectomycorrhizal with Pinaceae; within *Pinus*, associations are preferences, not obligations.
+Sect. *Deliciosi* is monophyletic, with nine European species supported by molecular data (Nuytinck & Verbeken 2007, key `nuytinck2007mycolres`, [TreeBASE](https://treebase.org/treebase-web/search/study/summary.html?id=1836)) `[PR-ABS]`. The monograph accepts **ten**, adding *L. cyanopus* on morphology (p. 125) `[PR-FT]`; the molecular chapter of the thesis keeps its status doubtful for lack of collections (pp. 31, 46) [@nuytinck2005phd](../literature/notes/nuytinck2005phd.md) `[THESIS]`. Its only Catalan record is listed below, so it stays in the table. All are ectomycorrhizal with Pinaceae; within *Pinus*, associations are preferences, not obligations.
 
 The reference monograph, [@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) (*Mycotaxon* 92:125–168, [doi:10.5962/p.414542](https://doi.org/10.5962/p.414542)), gives habitat and examined collections per species `[PR-FT, monograph]`. The published text was decoded and verified on 2026-10-19 (see the note). Our scan lacks pp. 136–152; the full text, as Chapter 6, is in [@nuytinck2005phd](../literature/notes/nuytinck2005phd.md) `[THESIS]`.
 

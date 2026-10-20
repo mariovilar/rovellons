@@ -30,8 +30,8 @@ access: "unknown"
 - Justifies targeting the species complex as a group and treating citizen-science species labels with caution.
 
 ## Caveats and inconsistencies
-- Abstract/metadata only (via TreeBASE); the species list was inferred from the abstract and other sources, not read from the paper.
-- *L. cyanopus*: doubtful here, but nuytinck2005mycotaxon describes a Catalan collection.
+- Abstract/metadata only (via TreeBASE); the species list was inferred from the abstract and other sources, not read from the paper. The thesis chapter that became this paper ([nuytinck2005phd](nuytinck2005phd.md), Ch. 4, "accepted" in *Mycol. Res.*) gives the same count: nine accepted species plus *L. cyanopus*, doubtful for lack of collections (pp. 31, 46) `[THESIS]`.
+- *L. cyanopus*: doubtful here, but nuytinck2005mycotaxon accepts it (ten European species, p. 125) and describes a Catalan collection. Not a contradiction: molecular support vs morphological acceptance.
 
 ## Data availability
 Sequences/trees in TreeBASE (study S1836).
