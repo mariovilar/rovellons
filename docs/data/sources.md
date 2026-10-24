@@ -1,6 +1,6 @@
 # Data sources
 
-Inventory of datasets for the model: what each contains, licence, resolution, access and known traps. Status as of 2026-10-19. Licences marked "not verified" must be checked before redistribution of any derived product.
+Inventory of datasets for the model: what each contains, licence, resolution, access and known traps. Status as of 2026-10-19; boundary, GBIF and ERA5-Land rows updated 2026-10-24. Licences marked "not verified" must be checked before redistribution of any derived product.
 
 ## Ground truth: fruiting yields
 
@@ -45,15 +45,26 @@ Morera, Ponce, Martínez de Aragón, Bonet, de-Miguel (2024). *Species-specific 
 
 | Dataset | Use | Coverage | Licence | Caveats |
 |---|---|---|---|---|
-| GBIF, Catalonia: *L. deliciosus* 784, *L. sanguifluus* 435, *L. vinosus* 37 records (API snapshot 2026-10-18) | Presence for habitat suitability and phenology | Variable | Mixed | Typical uncertainty 700–707 m (1 km grid centroids); clusters at 15.8–27.7 km. Road/popularity bias. `gadmGid=ESP.6_1` filter not confirmed as exactly Catalonia; re-query with a polygon and cite a GBIF download DOI `[DATA]` |
+| GBIF, Catalonia: *L. deliciosus* 784, *L. sanguifluus* 435, *L. vinosus* 37 records (API snapshot 2026-10-18) | Presence for habitat suitability and phenology | Variable | Mixed | Typical uncertainty 700–707 m (1 km grid centroids); clusters at 15.8–27.7 km. Road/popularity bias. `gadmGid=ESP.6_1` filter not confirmed as exactly Catalonia `[DATA]`. The pipeline now queries with the ICGC polygon and DOI downloads (`rovellons ingest gbif`); numbers above will be replaced by the download's |
 | FungaCAT (BDBC) | Large share of GBIF records | 1752–2024 | **CC BY-NC 4.0** | Mostly bibliographic |
 | Observation.org | Citizen science | — | **CC BY-NC 4.0** | — |
 | iNaturalist research grade | Verified citizen science | — | CC0 / BY / BY-NC per record | 138 records via GBIF is a lower bound |
 | SIM – Joan Montón | Pyrenees, partly vouchered | 1996– | CC BY 4.0 | — |
 
 - `[INF]` NC licences cover ≈70% of GBIF records: fine for a portfolio project, blocks commercial use without permission.
+- **Target-group background**: all Fungi in the same polygon. Lichens are a large share: Lecanoromycetes 58,978 of 199,621 Fungi records with `gadmGid=ESP.6_1`; LiquenCAT alone has 46,330 (GBIF API facets, 2026-10-24) `[DATA]`. Their observers are not mushroom pickers, so lichenized classes are left out of the background and kept only as a sensitivity column ([weekly table](weekly-table.md)).
+
+### Date precision of *Deliciosi* records
+
+Pending: computed by `rovellons diagnose` from the GBIF DOI download (share of records with a day-level date, by dataset and by decade). Result and DOI go here.
 - American "*L. deliciosus*" records are a different entity; use European/Iberian records only (Nuytinck, Verbeken & Miller 2007) `[PR-ABS]`.
 - Identification noise: popular names "rovelló/pinetell" map inconsistently to species; treat the complex as the target ([ADR-0007](../adr/0007-target-and-resolution.md)).
+
+## Boundaries
+
+| Dataset | Use | Resolution / period | Licence | Caveats |
+|---|---|---|---|---|
+| ICGC administrative divisions v2r2 (2026-01-20), Catalonia layer 1:50,000, GeoJSON | Study-area polygon; GBIF spatial predicate | 389 polygons (mainland and islets); area 32,104.6 km² | CC BY 4.0 (dataset ATOM feed) | The INSPIRE OGC API Features endpoint returned a server error on paging (2026-10-24); the datacloud zip is used instead `[DATA]` |
 
 ## Forest, terrain, soil
 
@@ -72,7 +83,7 @@ Morera, Ponce, Martínez de Aragón, Bonet, de-Miguel (2024). *Species-specific 
 |---|---|---|---|---|
 | Meteocat XEMA | Station data | Half-hourly, updated hourly | Generalitat open data + Meteocat notice | API key required; open-data mirror on Transparència Catalunya |
 | AEMET OpenData | Station data | Daily | Attribution | API key; ROCIO_IBEB 5 km grid ends 2022 |
-| ERA5-Land | Rain, temperature, soil moisture by layer; near-real-time | ~9 km, hourly, 1950– | CC BY | Daily latency; coarse for storms (H10) |
+| ERA5-Land | Base weather source ([ADR-0013](../adr/0013-weather-base-source.md), proposed): daily rain (Earth Data Hub Zarr), daily Tmax/Tmin (CDS daily statistics) | 0.1° (~9 km), hourly, 1950–; CDS data to 2026-10-18 on 2026-10-24 | CC-BY-4.0 (CDS catalogue) `[DATA]` | Free accounts and tokens (Earth Data Hub, ECMWF). CDS daily statistics lack precipitation. Coarse for storms (H10) |
 | `meteoland` interpolation | Plot-level weather, same method as CTFC papers | 1 km | Open-source R package | The benchmark's weather pipeline. Used only in `reference/` to replicate the benchmark ([ADR-0010](../adr/0010-r-verification.md)); the Python pipeline uses its own weather handling |
 | E-OBS v33.0e | Historical gridded | 0.1° | **Non-commercial only** | — |
 | ESA CCI soil moisture v09.2 | Regional anomaly | 0.25° | Not stated | Too coarse for sites; used by Olano et al. 2020 |

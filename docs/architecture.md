@@ -1,7 +1,7 @@
 # Architecture
 
 !!! warning "Status"
-    Target architecture agreed on 2026-10-19. **No code has been written yet.** This page describes the intended design; it will be updated as components are built.
+    Target architecture agreed on 2026-10-19. As of 2026-10-24 only the first slice of `pipeline/` exists (ingestion of the boundary, GBIF and ERA5-Land; the H3 × week table; offline tests), on a branch. The rest of this page is the intended design.
 
 ## Overview
 
@@ -18,12 +18,12 @@ The whole system is **static at runtime**: predictions are precomputed by the pi
 ### Pipeline (`pipeline/`, Python)
 
 - **Ingest**: Meteocat XEMA, AEMET, ERA5-Land, GBIF, MFE forest map, ICGC LiDAR / DTM / geology, SoilGrids. Each source has its own module and writes raw files to `data/raw/` (never committed).
-- **Grid**: all features are aggregated to an **H3** hexagonal grid. Resolution to be fixed in an ADR; candidates are res 7 (~5 km² cells, matching ~1 km occurrence uncertainty and 1 km weather) and res 8 (~0.7 km²).
+- **Grid**: all features are aggregated to an **H3** hexagonal grid, resolution 7 (5.2 km² cells; [ADR-0012](adr/0012-h3-resolution.md), proposed). Weather comes from ERA5-Land at 0.1° ([ADR-0013](adr/0013-weather-base-source.md), proposed); the table is defined in [weekly table](data/weekly-table.md).
 - **Features**: daily weather → weekly features (rolling sums, rain days, lags; see [predictors](modeling/predictors.md)); static site features.
 - **Models**: two-part model (occurrence × conditional yield); baselines from [validation](modeling/validation.md).
 - **Evaluation**: blocked CV, held-out seasons, calibration; results linked to hypothesis IDs.
 - **Export**: per-week predictions with uncertainty, area-of-applicability mask, and per-cell explanations → GeoParquet / JSON / **PMTiles**.
-- Tooling: `uv` only, no global Python; scripts are PEP 723 ([ADR-0011](adr/0011-python-tooling.md)). Intended for the pipeline, deferred until `pipeline/` starts: `pyproject.toml` with src layout, geopandas, rasterio/rioxarray, xarray, h3, scikit-learn/LightGBM, pydantic.
+- Tooling: `uv` only, no global Python; scripts are PEP 723 ([ADR-0011](adr/0011-python-tooling.md)). `pipeline/` is a standalone uv project with src layout ([ADR-0014](adr/0014-pipeline-project-layout.md), proposed): polars, xarray/zarr, h3, shapely/pyproj so far; rasterio, scikit-learn/LightGBM and pydantic when needed.
 
 ### Contracts (`contracts/`)
 
@@ -56,7 +56,7 @@ rovellons/
 ├── literature/   # notes, bib, manifest (committed); pdf/, text/, supplements/ (local only)
 ├── docs/         # this site
 ├── data/         # local only; data/restricted/ for data under agreement
-├── pipeline/     # Python package (to be written)
+├── pipeline/     # Python package `rovellons` (first slice)
 ├── contracts/    # shared output schema (to be written)
 ├── web/          # Next.js app (to be written)
 └── scripts/      # helper scripts (scripts/lit/import.py exists)

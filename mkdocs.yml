@@ -59,6 +59,7 @@ nav:
       - "07 Causal inference": study/07-causal-inference.md
   - Data:
       - Sources: data/sources.md
+      - Weekly table: data/weekly-table.md
       - Access requests: data/access-requests.md
   - Architecture: architecture.md
   - Model card: model-card.md

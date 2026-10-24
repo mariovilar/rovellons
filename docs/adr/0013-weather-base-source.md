@@ -16,7 +16,7 @@
 | Licence of *ERA5-Land hourly data from 1950 to present* is **CC-BY-4.0** | CDS catalogue API, `collections/reanalysis-era5-land` `[DATA]` |
 | Hourly data available up to 2026-10-18 on 2026-10-24 (≈6 days latency) | Same record, temporal extent `[DATA]` |
 | API access needs a free ECMWF account, acceptance of the dataset's terms, and a personal access token in `~/.cdsapirc` | [CDS how-to-api](https://cds.climate.copernicus.eu/how-to-api) `[INST]` |
-| The CDS **daily statistics** product does **not** provide ERA5-Land accumulated variables, so no daily precipitation | [ECMWF post-processed daily statistics documentation](https://confluence.ecmwf.int/display/CKB/ERA5%2Bfamily%2Bpost-processed%2Bdaily%2Bstatistics%2Bdocumentation) `[INST]` |
+| The CDS **daily statistics** product (`derived-era5-land-daily-statistics`, CC-BY-4.0) omits accumulated variables such as total precipitation; it offers daily mean, minimum and maximum of the others, in a chosen UTC offset | CDS catalogue API, description of the entry `[DATA]`; [ECMWF documentation](https://confluence.ecmwf.int/display/CKB/ERA5%2Bfamily%2Bpost-processed%2Bdaily%2Bstatistics%2Bdocumentation) `[INST]` |
 | From the hourly product, the daily total of day D is the 00 UTC value of D+1 (accumulation from 00 UTC) | [ECMWF forum](https://forum.ecmwf.int/t/daily-total-precipitation-from-era5-land-hourly-data/1800) `[INST]` |
 | Per-request item limits apply; ECMWF advises one month per request | [ECMWF forum](https://forum.ecmwf.int/t/request-too-large-item-limit-for-era5-land-data/1488) `[INST]` (current limit not verified) |
 
