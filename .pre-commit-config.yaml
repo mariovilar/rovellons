@@ -35,6 +35,17 @@ repos:
         language: system
         pass_filenames: false
         files: '^(docs/literature/|literature/(manifest\.toml|references\.bib)$)'
+      # Pipeline lint through uv, so the ruff version is the one in pipeline/uv.lock.
+      - id: pipeline-ruff
+        name: ruff check (pipeline)
+        entry: env -u VIRTUAL_ENV uv run --project pipeline ruff check --force-exclude
+        language: system
+        files: '^pipeline/.*\.py$'
+      - id: pipeline-ruff-format
+        name: ruff format (pipeline)
+        entry: env -u VIRTUAL_ENV uv run --project pipeline ruff format --check --force-exclude
+        language: system
+        files: '^pipeline/.*\.py$'
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
