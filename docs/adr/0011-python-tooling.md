@@ -17,7 +17,7 @@
 | 2 | Only uv-managed Pythons: `.python-version` pins 3.14 and `uv.toml` sets `python-preference = "only-managed"`. |
 | 3 | An inherited `VIRTUAL_ENV` is dropped in the shebangs and in the pre-commit hook. Other manual `uv` commands are prefixed with `env -u VIRTUAL_ENV`. |
 | 4 | `pre-commit` is installed as a uv tool: `uv tool install pre-commit && pre-commit install`. |
-| 5 | Tests run with `env -u VIRTUAL_ENV uv run --with pytest --with ... pytest tests/lit` (the `--with` list is in [scripts/lit/README.md](../../scripts/lit/README.md)). |
+| 5 | Tests run with `env -u VIRTUAL_ENV uv run --with pytest --with ... pytest tests/lit` (the `--with` list is in `scripts/lit/README.md`). |
 | 6 | No `pyproject.toml` yet. It is deferred until `pipeline/` starts. A follow-up ADR will then decide the workspace layout ([ADR-0001](0001-monorepo.md)) and whether the scripts move to dependency groups. |
 
 ## Consequences
