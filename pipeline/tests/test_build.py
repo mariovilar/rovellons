@@ -46,10 +46,10 @@ def test_build_table(data_root):
     assert out.select("cell", "week_start").is_unique().all()
     assert manifest["gbif"]["deliciosi"]["doi"] == "10.15468/dl.K1"
 
-    # Presences: records 1 and 2 share a cell and ISO week (1997-W03); 7 is in the buffer.
+    # Presences: records 1, 2 and 8 share a cell and ISO week (1997-W03); 7 is in the buffer.
     week3 = out.filter(pl.col("week_start") == date(1997, 1, 13), pl.col("pres"))
-    assert week3.select("n_pres_records", "n_pres_obsdays").rows() == [(2, 2)]
-    assert out["n_pres_records"].sum() == 3
+    assert week3.select("n_pres_records", "n_pres_obsdays").rows() == [(3, 2)]
+    assert out["n_pres_records"].sum() == 4
     buffer_cell = grid.cells_for_points(np.array([41.785]), np.array([1.80]))[0]
     assert buffer_cell in cells["cell"].to_list()
 
@@ -69,14 +69,20 @@ def test_build_table(data_root):
 
 def test_build_logs_filters(data_root):
     log = dict(map(tuple, table.build(TODAY)["gbif"]["deliciosi"]["filters"]))
-    assert log["downloaded"] == 7
-    assert log["day-level date"] == 6
-    assert log["missing uncertainty not on a 10 km UTM centre"] == 4
-    assert log["exact duplicates removed"] == 3
+    assert log["downloaded"] == 9
+    assert log["day-level date"] == 8
+    assert log["missing uncertainty not on a 10 km UTM centre"] == 6
+    assert log["duplicate occurrenceID removed"] == 5
+    assert log["cross-dataset copies removed"] == 4
 
 
 def test_diagnostics_report(data_root, monkeypatch):
-    titles = {"ds-obs": "Observations", "ds-lichen": "LiquenCAT", "ds-herb": "Herbarium"}
+    titles = {
+        "ds-obs": "Observations",
+        "ds-lichen": "LiquenCAT",
+        "ds-herb": "Herbarium",
+        "ds-other": "Other",
+    }
     monkeypatch.setattr(gbif, "dataset_titles", lambda keys: {k: titles[k] for k in keys})
     report = diagnostics.run(date(1997, 3, 9))
     assert "doi:10.15468/dl.K1" in report

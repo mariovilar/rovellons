@@ -102,13 +102,15 @@ def data_root(tmp_path, monkeypatch):
 
     lat10, lon10 = _utm(405_000.0, 4_615_000.0)  # centre of a 10 km UTM square
     presences = [
-        _record(1, "1997-01-14"),
+        _record(1, "1997-01-14", occurrenceID="o1"),
         _record(2, "1997-01-15"),  # same cell and week, another day: 2 observer-days
-        _record(3, "1997-01-15"),  # duplicate of 2
+        _record(3, "1997-01-15", datasetKey="ds-other"),  # copy of 2 in another dataset
         _record(4, "1996-11-10"),  # before 1997
         _record(5, "1997-02", recordedBy=""),  # month only
         _record(6, "1997-02-04", coordinateUncertaintyInMeters="", lat=lat10, lon=lon10),
         _record(7, "1997-02-05", lat=41.785, lon=1.80),  # ~550 m north of the edge: buffer cell
+        _record(8, "1997-01-14", occurrenceID="o8"),  # Ana again, same spot and day: kept
+        _record(9, "1997-02-11", occurrenceID="o1"),  # occurrenceID of record 1 again
     ]
     background = presences[:3] + [
         _record(20, "1997-01-16", **{"class": "Lecanoromycetes", "datasetKey": "ds-lichen"}),

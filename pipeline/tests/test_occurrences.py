@@ -77,6 +77,7 @@ def record(**kw):
     base = {
         "gbifID": 1,
         "datasetKey": "d1",
+        "occurrenceID": None,
         "class": "Agaricomycetes",
         "species": "Lactarius deliciosus",
         "taxonKey": 5248629,
@@ -106,7 +107,7 @@ def test_filters_in_order(area):
         record(gbifID=4, eventDate="2005-10"),  # month only
         record(gbifID=5, eventDate="1996-10-20", year=1996),
         record(gbifID=6, coordinateUncertaintyInMeters=2000.0),
-        record(gbifID=7, coordinateUncertaintyInMeters=1414.0, recordedBy="b"),  # kept (limit)
+        record(gbifID=7, coordinateUncertaintyInMeters=1414.0, recordedBy="b", occurrenceID="o7"),
         record(
             gbifID=8,
             coordinateUncertaintyInMeters=None,
@@ -125,14 +126,32 @@ def test_filters_in_order(area):
             decimalLatitude=lat10[0],
             decimalLongitude=lon10[0],
         ),
-        record(gbifID=11),  # exact duplicate of 1
+        record(gbifID=11, datasetKey="d2"),  # copy of 1 in another dataset
+        record(gbifID=12, recordedBy="c", occurrenceID="o7"),  # occurrenceID of 7 again
+        record(gbifID=13, occurrenceID="o13"),  # same person, spot and day as 1: kept
     ]
     df = occ.annotate(frame(rows), area)
     kept, log = occ.filter_records(df, date(2026, 10, 18))
-    assert kept["gbifID"].to_list() == [1, 7, 9]
+    assert kept["gbifID"].to_list() == [1, 7, 9, 13]
     assert kept.filter(pl.col("gbifID") == 9)["on_utm1km"].item() is True
     assert kept.filter(pl.col("gbifID") == 9)["uncertainty_missing"].item() is True
-    assert [n for _, n in log] == [11, 10, 9, 8, 7, 5, 4, 3]
+    assert [n for _, n in log] == [13, 12, 11, 10, 9, 7, 6, 5, 4]
+    assert log[-2][0] == "duplicate occurrenceID removed"
+    assert log[-1][0] == "cross-dataset copies removed"
+
+
+def test_cross_dataset_copy_keeps_the_dataset_with_the_lowest_gbif_id():
+    df = frame(
+        [
+            record(gbifID=5, datasetKey="b"),
+            record(gbifID=2, datasetKey="a"),
+            record(gbifID=9, datasetKey="b"),
+            record(gbifID=3, datasetKey="a", recordedBy="x"),
+        ]
+    )
+    df = df.with_columns(pl.col("eventDate").str.to_date().alias("event_day"))
+    out = occ.drop_cross_dataset_copies(df)
+    assert sorted(out["gbifID"].to_list()) == [2, 3]  # dataset a wins; "x" is another observer
 
 
 def test_to_cells_assigns_monday_week(area):

@@ -37,14 +37,21 @@ Presences (*Deliciosi*) and background (target group) pass the **same** filters 
 | Period | 1997-01-01 to the last day of the last table week |
 | Uncertainty | ≤ 1,414 m (≈ one res-7 edge), or missing |
 | Missing uncertainty | Coordinates on a **10 km** UTM 31N square centre (ETRS89 or ED50, ±25 m): dropped. On a **1 km** centre: kept, flagged |
-| Duplicates | Exact duplicates on (taxon key, latitude, longitude, day, `recordedBy`) dropped |
+| Duplicate `occurrenceID` | Records repeating a non-empty `occurrenceID` dropped (first kept) |
+| Cross-dataset copies | Same taxon key, coordinates, day and `recordedBy` published by **different** datasets: only one dataset's records kept (the one holding the lowest `gbifID`) |
 
 Taxa: the pine-associated species of sect. *Deliciosi* under [ADR-0007](../adr/0007-target-and-resolution.md): *L. deliciosus*, *L. sanguifluus*, *L. semisanguifluus*, *L. vinosus*, *L. quieticolor*, *L. cyanopus* (GBIF backbone keys in `pipeline/src/rovellons/taxa.py`, matched 2026-10-24 `[DATA]`). Synonyms are included by the taxon-key predicate.
+
+Several records of one dataset with the same taxon, spot, day and observer are **kept**: they are distinct observations (different identifiers and times), typically one person recording several fruit bodies. Observer-days, not records, control that inflation. In a search-API preview of 2026-10-24 the earlier rule (collapse all of them) removed 185 of 600 *Deliciosi* records `[DATA]`.
 
 ### Observer-days
 
 - Observer = `recordedBy`, Unicode-normalised, accents removed, lower case, whitespace collapsed. A multi-name string ("A | B") is **one** observer.
 - Missing `recordedBy` = one anonymous observer per dataset (`unknown@<datasetKey>`).
+
+### Coarse presences (10 km grid)
+
+Records without coordinate uncertainty whose coordinates sit on a 10 km UTM square centre (all *Deliciosi* records of FungaCAT in the preview: 534 of 534, exact ETRS89 centres `[DATA]`) are **out of this table, presences and background alike**. They will go to a separate table of coarse presences (ISO week × bioclimatic region) for H5. The region layer is not chosen yet.
 
 ## Weather feature columns
 
