@@ -18,6 +18,12 @@ repos:
         language: fail
         files: '^data/'
         exclude: 'README\.md$'
+      - id: forbid-env
+        name: forbid .env files (credentials; only .env.example is committed)
+        entry: .env files hold credentials and are never committed. Edit .env.example instead.
+        language: fail
+        files: '(^|/)\.env(\..+)?$'
+        exclude: '(^|/)\.env\.example$'
       - id: forbid-ipynb
         name: forbid .ipynb (study notebooks are percent-format .py, see docs/adr/0009)
         entry: Commit notebooks as percent-format .py files (jupytext), not .ipynb.
