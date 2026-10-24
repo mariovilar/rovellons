@@ -76,6 +76,9 @@ nav:
       - "0009 Study track": adr/0009-study-track.md
       - "0010 R as verification bench": adr/0010-r-verification.md
       - "0011 Python tooling": adr/0011-python-tooling.md
+      - "0012 H3 resolution": adr/0012-h3-resolution.md
+      - "0013 Weather base source": adr/0013-weather-base-source.md
+      - "0014 Pipeline layout": adr/0014-pipeline-project-layout.md
 
 not_in_nav: |
   /literature/notes/*.md
