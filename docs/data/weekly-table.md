@@ -1,0 +1,74 @@
+# H3 × ISO-week table
+
+Definition of `data/processed/h3r7_week.parquet`, built by `rovellons build table` in `pipeline/`. Rules not fixed by an ADR were chosen by the owner on 2026-10-24; they are listed here so that code and docs can be checked against one place.
+
+!!! note "Status"
+    Code and tests exist; the table has **not yet been built from real data** (GBIF, Earth Data Hub and CDS credentials pending).
+
+## Grain and size
+
+| Item | Rule | Source |
+|---|---|---|
+| Spatial unit | H3 resolution 7 | [ADR-0012](../adr/0012-h3-resolution.md) (proposed) |
+| Cells | Centroid inside the ICGC Catalonia polygon (1:50,000, v2r2 2026-01-20): **6,453 cells**; plus cells of kept presences in the 1 km buffer | ICGC boundary `[DATA]`; owner |
+| Time unit | ISO week (Monday–Sunday), from **1997-W01** (Mon 1996-12-30) to the last week that has ended, has weather to its cutoff, and ended before both GBIF downloads were created | [ADR-0007](../adr/0007-target-and-resolution.md); owner |
+| Rows | ≈6,450 cells × ≈1,550 weeks ≈ **10 M** `[INF]` | — |
+| Engine | Polars (lazy) and Parquet; weather features computed per ERA5-Land grid point, then joined through the cell → point map | owner; [ADR-0013](../adr/0013-weather-base-source.md) |
+
+## Response columns
+
+Presences (*Deliciosi*) and background (target group) pass the **same** filters and the same observer rule, so their ratio is not biased by the counting method.
+
+| Column | Meaning |
+|---|---|
+| `pres` | At least one kept *Deliciosi* record in the cell-week |
+| `n_pres_records` | Kept *Deliciosi* records |
+| `n_pres_obsdays` | Distinct (observer, day) pairs among them |
+| `n_bg_records`, `n_bg_obsdays` | Same for all Fungi **except lichenized classes** (Arthoniomycetes, Candelariomycetes, Coniocybomycetes, Lecanoromycetes, Lichinomycetes) |
+| `n_bg_incl_lichens_records`, `n_bg_incl_lichens_obsdays` | Same for all Fungi; sensitivity only |
+
+### Record filters (in order)
+
+| Step | Rule |
+|---|---|
+| Server side (GBIF predicate) | Taxon keys; inside a simplified polygon (Catalonia + 2 km, simplified at 500 m, so it contains the local clip area); has coordinates; no geospatial issue; status PRESENT |
+| Location | Inside Catalonia + **1 km** buffer (ETRS89 / UTM 31N), so grid-centroid records that fall in the sea are kept |
+| Date | **Day-level** `eventDate`: one calendar day (a time part is ignored; an interval counts only if both ends are the same day) |
+| Period | 1997-01-01 to the last day of the last table week |
+| Uncertainty | ≤ 1,414 m (≈ one res-7 edge), or missing |
+| Missing uncertainty | Coordinates on a **10 km** UTM 31N square centre (ETRS89 or ED50, ±25 m): dropped. On a **1 km** centre: kept, flagged |
+| Duplicates | Exact duplicates on (taxon key, latitude, longitude, day, `recordedBy`) dropped |
+
+Taxa: the pine-associated species of sect. *Deliciosi* under [ADR-0007](../adr/0007-target-and-resolution.md): *L. deliciosus*, *L. sanguifluus*, *L. semisanguifluus*, *L. vinosus*, *L. quieticolor*, *L. cyanopus* (GBIF backbone keys in `pipeline/src/rovellons/taxa.py`, matched 2026-10-24 `[DATA]`). Synonyms are included by the taxon-key predicate.
+
+### Observer-days
+
+- Observer = `recordedBy`, Unicode-normalised, accents removed, lower case, whitespace collapsed. A multi-name string ("A | B") is **one** observer.
+- Missing `recordedBy` = one anonymous observer per dataset (`unknown@<datasetKey>`).
+
+## Weather feature columns
+
+All windows end on the **cutoff**, the Sunday before the response week; day 1 is the cutoff. Nothing from the response week itself enters its features. Daily values are ERA5-Land, UTC days ([ADR-0013](../adr/0013-weather-base-source.md)); rows of incomplete windows are null.
+
+| Column | Definition | Predictor ([predictors](../modeling/predictors.md)) |
+|---|---|---|
+| `p_7d` … `p_35d` | Rain sum over days 1–7, 1–14, 1–21, 1–28, 1–35 (mm) | Rolling sums |
+| `p_d8_14`, `p_d15_21`, `p_d22_28`, `p_d29_35` | Rain sum over the lagged blocks | 2–6 week lags (H1) |
+| `wet_7d`, `wet_14d`, `wet_28d`, `wet_35d` | Days with rain ≥ 1 mm | Rainy days (H2) |
+| `p_28d_maxshare` | Wettest day / 28-day total; **null** when the total is < 0.1 mm | Concentration (H2) |
+| `p_28d_dry` | 28-day total < 0.1 mm | — |
+| `p_season` | Rain since 1 August of the **season year** (August–July), so December and January keep accumulating | Accumulated Aug–Nov |
+| `p_sep`, `p_oct`, `p_nov` | Rain in that month of the season year up to the cutoff; 0 before the month starts, constant once it has closed | September threshold (H14), October hump (H3), November |
+| `tmax_7d`, `tmax_14d`, `tmax_28d`, `tmin_7d`, `tmin_14d`, `tmin_28d` | Mean daily Tmax / Tmin (°C) | Temperature (H4) |
+| `tmax_augsep`, `tmax_octnov` | Mean daily Tmax over August–September / October–November of the season year up to the cutoff; **null** before the period starts | Aug–Sep Tmax; Oct–Nov × region (H4) |
+
+Weather is ingested from **1996-08-01**: the 35-day windows and the season accumulators of 1997-W01 need it.
+
+## Known limitations `[INF]`
+
+- **H1 at weekly grain.** With the week as unit, the effective lag between a rain day and a record blurs by 0–6 days. A clean test of the 15–20-day lag should work at record level with daily dates, not on this table.
+- **`tmax_augsep` in July** refers to the previous season's August–September (closed ten months earlier), a consequence of the August–July season year.
+- **Buffer cells are selected on the response**: a cell outside the centroid set enters only because it holds a presence. It affects a few coastal and border cells; drop them in a sensitivity run.
+- **Dry threshold.** 0.1 mm stands in for "zero": ERA5-Land rarely gives exact zeros. Not an owner decision yet.
+- **Background includes the presences** (all Fungi), as usual for a target-group background.
+- Lichenized lineages inside other classes (e.g. Verrucariales) remain in `n_bg_*`; the diagnostics report what lichen datasets leave behind.
