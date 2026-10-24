@@ -15,5 +15,8 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0009](0009-study-track.md) | Study track (notebooks as percent-format `.py`, separate from production) | Accepted |
 | [0010](0010-r-verification.md) | Python in production and study; R only in `reference/` for verification (benchmark replication, GLMM/GAM cross-checks) | Accepted |
 | [0011](0011-python-tooling.md) | Python tooling: uv-only, PEP 723 scripts, pyproject deferred until `pipeline/` | Accepted |
+| [0012](0012-h3-resolution.md) | H3 grid resolution 7 | Proposed |
+| [0013](0013-weather-base-source.md) | ERA5-Land daily as the base weather source; Meteocat only for H10 | Proposed |
+| [0014](0014-pipeline-project-layout.md) | `pipeline/` as a standalone uv project with src layout | Proposed |
 
-Pending decisions (to become ADRs): H3 grid resolution; weather source hierarchy (Meteocat vs ERA5-Land); hosting of static exports.
+Pending decisions (to become ADRs): hosting of static exports.
