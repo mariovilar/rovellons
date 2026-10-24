@@ -21,6 +21,7 @@ from rovellons import grid
 COLUMNS = [
     "gbifID",
     "datasetKey",
+    "occurrenceID",
     "class",
     "species",
     "taxonKey",
@@ -233,13 +234,32 @@ def filter_records(df: pl.DataFrame, last_day: date) -> tuple[pl.DataFrame, list
     for label, cond in steps:
         df = df.filter(cond)
         log.append((label, df.height))
-    df = df.unique(
-        subset=["taxonKey", "decimalLatitude", "decimalLongitude", "event_day", "recordedBy"],
-        keep="first",
-        maintain_order=True,
-    )
-    log.append(("exact duplicates removed", df.height))
+    df = drop_duplicate_occurrence_ids(df)
+    log.append(("duplicate occurrenceID removed", df.height))
+    df = drop_cross_dataset_copies(df)
+    log.append(("cross-dataset copies removed", df.height))
     return df, log
+
+
+# Same observation: taxon, coordinates, day and recorder (owner's decision, 2026-10-24).
+COPY_KEY = ["taxonKey", "decimalLatitude", "decimalLongitude", "event_day", "recordedBy"]
+
+
+def drop_duplicate_occurrence_ids(df: pl.DataFrame) -> pl.DataFrame:
+    """Keep the first record of each non-null occurrenceID."""
+    oid = pl.col("occurrenceID").cast(pl.String)
+    return df.filter(oid.is_null() | (oid == "") | oid.is_first_distinct())
+
+
+def drop_cross_dataset_copies(df: pl.DataFrame) -> pl.DataFrame:
+    """Drop copies of one observation published by several datasets.
+
+    Within a group sharing ``COPY_KEY``, only the records of one dataset are kept (the one holding
+    the lowest gbifID, for determinism). Several records of one dataset stay: multiple
+    observations by one person on one day are real, and observer-days already control them.
+    """
+    first_dataset = pl.col("datasetKey").sort_by("gbifID").first().over(COPY_KEY)
+    return df.filter(pl.col("datasetKey") == first_dataset)
 
 
 def to_cells(df: pl.DataFrame) -> pl.DataFrame:
