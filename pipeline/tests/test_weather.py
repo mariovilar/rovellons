@@ -89,6 +89,14 @@ def test_max_share_is_null_when_dry_and_flagged():
     assert row["p_28d_dry"] is False
     assert row["p_28d_maxshare"] == pytest.approx(10.0 / 37.0)
 
+    # 0.6 mm in 28 days is below the 1 mm threshold: still dry.
+    df = daily(
+        p=lambda d, i, pid: 0.6 if d == MON - timedelta(days=3) else (0.0 if d >= dry_from else 4.0)
+    )
+    row = week(df, MON)
+    assert row["p_28d"] == pytest.approx(0.6)
+    assert row["p_28d_maxshare"] is None and row["p_28d_dry"] is True
+
 
 def test_season_accumulator_spans_new_year_and_resets_on_1_august():
     df = daily()  # 1 mm every day from 1996-08-01
