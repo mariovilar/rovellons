@@ -1,0 +1,47 @@
+name: pipeline
+
+on:
+  push:
+    paths:
+      - "pipeline/**"
+      - "uv.toml"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/pipeline.yml"
+  pull_request:
+    paths:
+      - "pipeline/**"
+      - "uv.toml"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/pipeline.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+
+      # uv.toml allows only uv-managed Pythons; pipeline/.python-version pins the version.
+      - name: Install dependencies
+        run: uv sync --project pipeline --locked
+
+      - name: Lint
+        run: |
+          uv run --project pipeline ruff check pipeline
+          uv run --project pipeline ruff format --check pipeline
+
+      # Offline: tests use a synthetic data root, never the download APIs.
+      - name: Tests
+        run: uv run --project pipeline pytest pipeline/tests -W error
