@@ -62,8 +62,8 @@ All windows end on the **cutoff**, the Sunday before the response week; day 1 is
 | `p_7d` … `p_35d` | Rain sum over days 1–7, 1–14, 1–21, 1–28, 1–35 (mm) | Rolling sums |
 | `p_d8_14`, `p_d15_21`, `p_d22_28`, `p_d29_35` | Rain sum over the lagged blocks | 2–6 week lags (H1) |
 | `wet_7d`, `wet_14d`, `wet_28d`, `wet_35d` | Days with rain ≥ 1 mm | Rainy days (H2) |
-| `p_28d_maxshare` | Wettest day / 28-day total; **null** when the total is < 0.1 mm | Concentration (H2) |
-| `p_28d_dry` | 28-day total < 0.1 mm | — |
+| `p_28d_maxshare` | Wettest day / 28-day total; **null** when the total is < 1 mm (same as the wet-day threshold; owner's decision, `[INF]`) | Concentration (H2) |
+| `p_28d_dry` | 28-day total < 1 mm | — |
 | `p_season` | Rain since 1 August of the **season year** (August–July), so December and January keep accumulating | Accumulated Aug–Nov |
 | `p_sep`, `p_oct`, `p_nov` | Rain in that month of the season year up to the cutoff; 0 before the month starts, constant once it has closed | September threshold (H14), October hump (H3), November |
 | `tmax_7d`, `tmax_14d`, `tmax_28d`, `tmin_7d`, `tmin_14d`, `tmin_28d` | Mean daily Tmax / Tmin (°C) | Temperature (H4) |
@@ -76,6 +76,5 @@ Weather is ingested from **1996-08-01**: the 35-day windows and the season accum
 - **H1 at weekly grain.** With the week as unit, the effective lag between a rain day and a record blurs by 0–6 days. A clean test of the 15–20-day lag should work at record level with daily dates, not on this table.
 - **`tmax_augsep` in July** refers to the previous season's August–September (closed ten months earlier), a consequence of the August–July season year.
 - **Buffer cells are selected on the response**: a cell outside the centroid set enters only because it holds a presence. It affects a few coastal and border cells; drop them in a sensitivity run.
-- **Dry threshold.** 0.1 mm stands in for "zero": ERA5-Land rarely gives exact zeros. Not an owner decision yet.
 - **Background includes the presences** (all Fungi), as usual for a target-group background.
 - Lichenized lineages inside other classes (e.g. Verrucariales) remain in `n_bg_*`; the diagnostics report what lichen datasets leave behind.

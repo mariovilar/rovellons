@@ -17,9 +17,9 @@ P_LAGS = ((8, 14), (15, 21), (22, 28), (29, 35))
 WET_WINDOWS = (7, 14, 28, 35)
 T_WINDOWS = (7, 14, 28)
 WET_DAY_MM = 1.0
-# Below this 28-day total the window counts as dry: the max-day share is undefined (null)
-# and p_28d_dry is set. ERA5-Land rarely gives exact zeros, so a small threshold is used.
-DRY_TOTAL_MM = 0.1
+# Below this 28-day total the window counts as dry: the max-day share is undefined (null) and
+# p_28d_dry is set. Same value as the wet-day threshold (owner's decision, 2026-10-24) [INF].
+DRY_TOTAL_MM = 1.0
 
 VALUE_COLUMNS = ("p_mm", "tmax_c", "tmin_c")
 
