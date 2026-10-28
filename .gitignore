@@ -59,3 +59,22 @@ reference/renv/local/
 .Rhistory
 .RData
 .Rproj.user/
+
+# Downloads in progress (atomic writes)
+*.part
+
+# Test coverage
+.coverage
+htmlcov/
+
+# Editors (swap files)
+*.swp
+
+# Web build caches and deploy state
+web/.turbo/
+*.tsbuildinfo
+.vercel/
+
+# Agent tooling: local settings and plan workspaces (superpowers)
+.claude/settings.local.json
+.superpowers/
