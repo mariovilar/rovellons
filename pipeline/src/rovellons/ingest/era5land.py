@@ -3,7 +3,8 @@
 - Precipitation: Earth Data Hub daily Zarr v3 (``tp``, daily total in m). Standard API key in
   ``~/.netrc`` for ``api.earthdatahub.destine.eu`` (the old ``data.`` host takes only classic keys).
 - Tmax / Tmin: CDS "ERA5-Land post-processed daily statistics" (daily max / min of hourly
-  ``2m_temperature``), one request per month and statistic. Token in ``~/.cdsapirc``.
+  ``2m_temperature``), one request per statistic and past year (this year: per month).
+  Token in ``~/.cdsapirc``.
 
 Both are written under data/raw/era5land/ and read back as one long table by ``load_daily``.
 """
@@ -86,9 +87,11 @@ def _months(start: date, end: date) -> list[tuple[int, int]]:
 
 
 def fetch_temperature(end: date, workers: int = 4) -> Path:
-    """Request daily Tmax and Tmin month by month from the CDS; skip months already on disk.
+    """Request daily Tmax and Tmin from the CDS: one file per past year, one per month this year.
 
-    Each request spends minutes in the CDS queue, so ``workers`` requests run at once.
+    Each request spends minutes in the CDS queue, so ``workers`` requests run at once. Work
+    already on disk is skipped; a past year counts as done when its yearly file or all its
+    monthly files are complete. A yearly file replaces that year's monthly files.
     """
     import calendar
     from concurrent.futures import ThreadPoolExecutor
@@ -98,30 +101,56 @@ def fetch_temperature(end: date, workers: int = 4) -> Path:
     dest = paths.raw("era5land") / "cds_t2m"
     dest.mkdir(parents=True, exist_ok=True)
     s, w, n, e = bbox()
-    jobs = []
-    for y, m in _months(START, end):
-        for short, stat in STATISTICS.items():
+
+    def request(y: int, months: list[int], days: list[str], stat: str) -> dict:
+        return {
+            "variable": ["2m_temperature"],
+            "year": str(y),
+            "month": [f"{m:02d}" for m in months] if len(months) > 1 else f"{months[0]:02d}",
+            "day": days,
+            "daily_statistic": stat,
+            "time_zone": "utc+00:00",
+            "frequency": "1_hourly",
+            "area": [n, w, s, e],
+        }
+
+    jobs: list[tuple[dict, Path, list[Path]]] = []
+    for short, stat in STATISTICS.items():
+        for y in range(START.year, end.year):
+            months = [m for yy, m in _months(START, end) if yy == y]
+            monthly = [dest / f"{short}_{y}{m:02d}.nc" for m in months]
+            yearly = dest / f"{short}_{y}.nc"
+            stale = [
+                p for p in (dest / f"{short}_{y}{m:02d}.nc" for m in range(1, 13)) if p.exists()
+            ]
+            expected = (date(y, 12, 31) - max(START, date(y, 1, 1))).days + 1
+            if yearly.exists() and _n_days(yearly) >= expected:
+                for p in stale:  # left over from an interrupted run
+                    p.unlink()
+                continue
+            if all(
+                p.exists() and _n_days(p) >= calendar.monthrange(y, m)[1]
+                for p, m in zip(monthly, months, strict=True)
+            ):
+                continue
+            jobs.append(
+                (request(y, months, [f"{d:02d}" for d in range(1, 32)], stat), yearly, stale)
+            )
+        for y, m in _months(max(START, date(end.year, 1, 1)), end):
             target = dest / f"{short}_{y}{m:02d}.nc"
             last = calendar.monthrange(y, m)[1] if (y, m) != (end.year, end.month) else end.day
             if target.exists() and _n_days(target) >= last:
                 continue  # a month cut short by an earlier ``end`` is requested again
-            request = {
-                "variable": ["2m_temperature"],
-                "year": str(y),
-                "month": f"{m:02d}",
-                "day": [f"{d:02d}" for d in range(1, last + 1)],
-                "daily_statistic": stat,
-                "time_zone": "utc+00:00",
-                "frequency": "1_hourly",
-                "area": [n, w, s, e],
-            }
-            jobs.append((request, target))
+            days = [f"{d:02d}" for d in range(1, last + 1)]
+            jobs.append((request(y, [m], days, stat), target, []))
 
-    def retrieve(job: tuple[dict, Path]) -> None:
-        request, target = job
+    def retrieve(job: tuple[dict, Path, list[Path]]) -> None:
+        req, target, stale = job
         tmp = target.with_suffix(".part")
-        cdsapi.Client().retrieve(CDS_DATASET, request, str(tmp))  # one client per thread
+        cdsapi.Client().retrieve(CDS_DATASET, req, str(tmp))  # one client per thread
         _unzip_if_needed(tmp, target)
+        for p in stale:  # ``load_daily`` must not see a day twice
+            p.unlink(missing_ok=True)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(retrieve, jobs))  # re-raises the first failure
