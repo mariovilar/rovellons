@@ -14,7 +14,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | Catalonia boundary (ICGC, CC BY 4.0) | `rovellons ingest boundary` | `data/raw/boundary/` | none |
 | GBIF *Deliciosi* (DOI download) | `rovellons ingest gbif deliciosi` | `data/raw/gbif/deliciosi/<key>/` | `.env` (see `.env.example`), run with `uv run --env-file .env` |
 | GBIF all Fungi (target-group background) | `rovellons ingest gbif fungi` | `data/raw/gbif/fungi/<key>/` | same |
-| ERA5-Land daily precipitation (Earth Data Hub) | `rovellons ingest era5-precip` | `data/raw/era5land/` | `~/.netrc` entry for `data.earthdatahub.destine.eu` |
+| ERA5-Land daily precipitation (Earth Data Hub) | `rovellons ingest era5-precip` | `data/raw/era5land/` | `~/.netrc` entry for `api.earthdatahub.destine.eu` (standard API key) |
 | ERA5-Land daily Tmax/Tmin (CDS) | `rovellons ingest era5-temp` | `data/raw/era5land/cds_t2m/` | `~/.cdsapirc` |
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |
 | H3 res 7 × ISO-week table | `rovellons build table` | `data/processed/h3r7_week.parquet` | none |

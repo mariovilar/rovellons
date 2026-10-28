@@ -1,7 +1,7 @@
 """ERA5-Land daily weather for Catalonia (ADR-0013), 0.1° native grid, UTC days.
 
-- Precipitation: Earth Data Hub daily Zarr (``tp``, daily total in m). Key in ``~/.netrc`` for
-  ``data.earthdatahub.destine.eu``.
+- Precipitation: Earth Data Hub daily Zarr v3 (``tp``, daily total in m). Standard API key in
+  ``~/.netrc`` for ``api.earthdatahub.destine.eu`` (the old ``data.`` host takes only classic keys).
 - Tmax / Tmin: CDS "ERA5-Land post-processed daily statistics" (daily max / min of hourly
   ``2m_temperature``), one request per month and statistic. Token in ``~/.cdsapirc``.
 
@@ -22,7 +22,7 @@ from rovellons import paths
 from rovellons.ingest import boundary
 
 START = date(1996, 8, 1)  # 35-day windows and Aug–Jul season of 1997-W01 (ADR-0013)
-EDH_URL = "https://data.earthdatahub.destine.eu/era5/era5-land-daily-utc-v1.zarr"
+EDH_URL = "https://api.earthdatahub.destine.eu/era5/era5-land-daily-utc-v1.zarr"
 CDS_DATASET = "derived-era5-land-daily-statistics"
 STATISTICS = {"tmax": "daily_maximum", "tmin": "daily_minimum"}
 GRID_STEP = 0.1
@@ -60,7 +60,7 @@ def fetch_precip(end: date | None = None) -> Path:
     ds = xr.open_dataset(
         EDH_URL,
         engine="zarr",
-        chunks={},
+        chunks=None,  # lazy without dask; only the Catalonia subset is read
         storage_options={"client_kwargs": {"trust_env": True}},  # reads ~/.netrc
     )
     time, lat, lon = _dims(ds)
@@ -85,22 +85,26 @@ def _months(start: date, end: date) -> list[tuple[int, int]]:
     return out
 
 
-def fetch_temperature(end: date) -> Path:
-    """Request daily Tmax and Tmin month by month from the CDS; skip months already on disk."""
+def fetch_temperature(end: date, workers: int = 4) -> Path:
+    """Request daily Tmax and Tmin month by month from the CDS; skip months already on disk.
+
+    Each request spends minutes in the CDS queue, so ``workers`` requests run at once.
+    """
     import calendar
+    from concurrent.futures import ThreadPoolExecutor
 
     import cdsapi
 
     dest = paths.raw("era5land") / "cds_t2m"
     dest.mkdir(parents=True, exist_ok=True)
     s, w, n, e = bbox()
-    client = cdsapi.Client()
+    jobs = []
     for y, m in _months(START, end):
         for short, stat in STATISTICS.items():
             target = dest / f"{short}_{y}{m:02d}.nc"
-            if target.exists():
-                continue
             last = calendar.monthrange(y, m)[1] if (y, m) != (end.year, end.month) else end.day
+            if target.exists() and _n_days(target) >= last:
+                continue  # a month cut short by an earlier ``end`` is requested again
             request = {
                 "variable": ["2m_temperature"],
                 "year": str(y),
@@ -111,13 +115,25 @@ def fetch_temperature(end: date) -> Path:
                 "frequency": "1_hourly",
                 "area": [n, w, s, e],
             }
-            tmp = target.with_suffix(".part")
-            client.retrieve(CDS_DATASET, request, str(tmp))
-            _unzip_if_needed(tmp, target)
+            jobs.append((request, target))
+
+    def retrieve(job: tuple[dict, Path]) -> None:
+        request, target = job
+        tmp = target.with_suffix(".part")
+        cdsapi.Client().retrieve(CDS_DATASET, request, str(tmp))  # one client per thread
+        _unzip_if_needed(tmp, target)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(retrieve, jobs))  # re-raises the first failure
     (dest / "manifest.json").write_text(
         json.dumps({"dataset": CDS_DATASET, "area": [n, w, s, e], "end": str(end)}, indent=2)
     )
     return dest
+
+
+def _n_days(path: Path) -> int:
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        return ds.sizes[_dims(ds)[0]]
 
 
 def _unzip_if_needed(tmp: Path, target: Path) -> None:

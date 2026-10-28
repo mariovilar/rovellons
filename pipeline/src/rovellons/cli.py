@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--end", type=date.fromisoformat)
     t = src.add_parser("era5-temp", help="ERA5-Land daily Tmax/Tmin (CDS)")
     t.add_argument("--end", type=date.fromisoformat, required=True)
+    t.add_argument("--workers", type=int, default=4, help="CDS requests in flight at once")
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
@@ -44,7 +45,7 @@ def main(argv: list[str] | None = None) -> None:
         elif args.source == "era5-temp":
             from rovellons.ingest import era5land
 
-            print(era5land.fetch_temperature(args.end))
+            print(era5land.fetch_temperature(args.end, args.workers))
     elif args.command == "diagnose":
         from rovellons import diagnostics
 
