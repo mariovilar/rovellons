@@ -214,6 +214,8 @@ def filter_records(df: pl.DataFrame, last_day: date) -> tuple[pl.DataFrame, list
     """Apply the presence / background filters in order; return kept rows and a filter log."""
     steps = [
         ("status PRESENT", pl.col("occurrenceStatus") == "PRESENT"),
+        # DNA samples (EUKARYOME, Tara Oceans, INSDC, …) are not field effort (owner, 2026-10-28).
+        ("not MATERIAL_SAMPLE", pl.col("basisOfRecord") != "MATERIAL_SAMPLE"),
         ("inside Catalonia + 1 km", pl.col("in_area")),
         ("day-level date", pl.col("date_precision") == "day"),
         (

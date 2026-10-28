@@ -129,13 +129,14 @@ def test_filters_in_order(area):
         record(gbifID=11, datasetKey="d2"),  # copy of 1 in another dataset
         record(gbifID=12, recordedBy="c", occurrenceID="o7"),  # occurrenceID of 7 again
         record(gbifID=13, occurrenceID="o13"),  # same person, spot and day as 1: kept
+        record(gbifID=14, basisOfRecord="MATERIAL_SAMPLE", recordedBy="d"),  # DNA sample
     ]
     df = occ.annotate(frame(rows), area)
     kept, log = occ.filter_records(df, date(2026, 10, 18))
     assert kept["gbifID"].to_list() == [1, 7, 9, 13]
     assert kept.filter(pl.col("gbifID") == 9)["on_utm1km"].item() is True
     assert kept.filter(pl.col("gbifID") == 9)["uncertainty_missing"].item() is True
-    assert [n for _, n in log] == [13, 12, 11, 10, 9, 7, 6, 5, 4]
+    assert [n for _, n in log] == [14, 13, 12, 11, 10, 9, 7, 6, 5, 4]
     assert log[-2][0] == "duplicate occurrenceID removed"
     assert log[-1][0] == "cross-dataset copies removed"
 

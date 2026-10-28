@@ -32,6 +32,7 @@ Presences (*Deliciosi*) and background (target group) pass the **same** filters 
 | Step | Rule |
 |---|---|
 | Server side (GBIF predicate) | Taxon keys; inside a simplified polygon (Catalonia + 2 km, simplified at 500 m, so it contains the local clip area); has coordinates; no geospatial issue; status PRESENT |
+| Basis of record | `MATERIAL_SAMPLE` dropped: DNA sequences (EUKARYOME, Tara Oceans, INSDC, iBOL…) measure lab or marine sampling, not field effort. In the downloads of 2026-10-28 this removed 1,977 kept background records and no *Deliciosi* record `[DATA]` (owner, 2026-10-28) |
 | Location | Inside Catalonia + **1 km** buffer (ETRS89 / UTM 31N), so grid-centroid records that fall in the sea are kept |
 | Date | **Day-level** `eventDate`: one calendar day (a time part is ignored; an interval counts only if both ends are the same day) |
 | Period | 1997-01-01 to the last day of the last table week |
