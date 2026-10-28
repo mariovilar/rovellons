@@ -22,7 +22,13 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--workers", type=int, default=4, help="CDS requests in flight at once")
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
-    a.add_argument("--end", type=date.fromisoformat, required=True)
+    a.add_argument(
+        "--end",
+        type=date.fromisoformat,
+        required=True,
+        help="last day to fetch. A finished window is never requested again, so use a date a few "
+        "days before today (AEMET's validation lag: a few days [INF]).",
+    )
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")

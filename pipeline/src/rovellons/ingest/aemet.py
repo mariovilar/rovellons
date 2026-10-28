@@ -10,6 +10,9 @@ Each request has two steps: the endpoint returns JSON with ``estado`` and a ``da
 ``datos`` URL returns the JSON list, encoded latin-1. The key is the ``AEMET_API_KEY`` environment
 variable (``uv run --env-file .env``); it is sent only to the API host and never printed, logged
 or put in an error message. The free key is valid for 3 months. Raw ingestion only.
+
+A finished window is never requested again, so pass an ``--end`` a few days before today
+(AEMET's validation lag is a few days `[INF]`).
 """
 
 import json
