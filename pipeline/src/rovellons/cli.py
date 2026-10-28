@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--end", type=date.fromisoformat, required=True)
     t.add_argument("--workers", type=int, default=4, help="CDS requests in flight at once")
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
+    a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
+    a.add_argument("--end", type=date.fromisoformat, required=True)
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
@@ -51,6 +53,10 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import xema
 
             print(xema.fetch())
+        elif args.source == "aemet":
+            from rovellons.ingest import aemet
+
+            print(aemet.fetch(args.end))
     elif args.command == "diagnose":
         from rovellons import diagnostics
 

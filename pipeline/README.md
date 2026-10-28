@@ -17,6 +17,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | ERA5-Land daily precipitation (Earth Data Hub) | `rovellons ingest era5-precip` | `data/raw/era5land/` | `~/.netrc` entry for `api.earthdatahub.destine.eu` (standard API key) |
 | ERA5-Land daily Tmax/Tmin (CDS) | `rovellons ingest era5-temp` | `data/raw/era5land/cds_t2m/` | `~/.cdsapirc` |
 | Meteocat XEMA daily rain, Tmax, Tmin (open-data portal) | `rovellons ingest xema` | `data/raw/xema/` | none |
+| AEMET daily climatology, Catalan provinces (OpenData) | `rovellons ingest aemet --end YYYY-MM-DD` | `data/raw/aemet/` | `.env` `AEMET_API_KEY`, run with `uv run --env-file .env` |
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |
 | H3 res 7 × ISO-week table | `rovellons build table` | `data/processed/h3r7_week.parquet` | none |
 
