@@ -81,9 +81,9 @@ Pending: computed by `rovellons diagnose` from the GBIF DOI download (share of r
 
 | Dataset | Use | Resolution | Licence | Caveats |
 |---|---|---|---|---|
-| Meteocat XEMA | Station data | Half-hourly, updated hourly | Generalitat open data + Meteocat notice | API key required; open-data mirror on Transparència Catalunya |
+| Meteocat XEMA | Station data | Half-hourly, updated hourly | Generalitat open data + Meteocat notice | API key required. Free key quota: 750 XEMA station queries and 100 forecast queries per month (Meteocat API terms, reported by the owner 2026-10-28) `[INST]`: too few for a 1997– history query by query, so a backfill would go through the open-data mirror on Transparència Catalunya `[INF]` |
 | AEMET OpenData | Station data | Daily | Attribution | API key; ROCIO_IBEB 5 km grid ends 2022 |
-| ERA5-Land | Base weather source ([ADR-0013](../adr/0013-weather-base-source.md), proposed): daily rain (Earth Data Hub Zarr), daily Tmax/Tmin (CDS daily statistics) | 0.1° (~9 km), hourly, 1950–; CDS data to 2026-10-18 on 2026-10-24 | CC-BY-4.0 (CDS catalogue) `[DATA]` | Free accounts and tokens (Earth Data Hub, ECMWF). CDS daily statistics lack precipitation. Coarse for storms (H10) |
+| ERA5-Land | Base weather source ([ADR-0013](../adr/0013-weather-base-source.md), proposed): daily rain (Earth Data Hub Zarr), daily Tmax/Tmin (CDS daily statistics) | 0.1° (~9 km), hourly, 1950–; CDS data to 2026-10-18 on 2026-10-24; Earth Data Hub Zarr to 2026-10-15 on 2026-10-28, updated monthly | CC-BY-4.0 (CDS catalogue) `[DATA]` | Free accounts and tokens (Earth Data Hub, ECMWF); Earth Data Hub moved to `api.earthdatahub.destine.eu` and Zarr v3, where standard API keys work `[DATA]`. CDS daily statistics lack precipitation. Coarse for storms (H10) |
 | `meteoland` interpolation | Plot-level weather, same method as CTFC papers | 1 km | Open-source R package | The benchmark's weather pipeline. Used only in `reference/` to replicate the benchmark ([ADR-0010](../adr/0010-r-verification.md)); the Python pipeline uses its own weather handling |
 | E-OBS v33.0e | Historical gridded | 0.1° | **Non-commercial only** | — |
 | ESA CCI soil moisture v09.2 | Regional anomaly | 0.25° | Not stated | Too coarse for sites; used by Olano et al. 2020 |
