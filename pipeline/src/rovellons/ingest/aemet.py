@@ -4,7 +4,10 @@
 - Daily climatology of all stations (``diarios/datos/.../todasestaciones``): at most 15 days per
   request, so the history from ``era5land.START`` is fetched in consecutive 15-day windows. Only
   rows of provinces in ``PROVINCES`` are kept, with values unchanged (strings; ``prec`` has a
-  decimal comma and ``Ip`` for trace).
+  decimal comma and ``Ip`` for trace). Each window is a zstd Parquet file
+  ``daily/<start>_<end>.parquet`` with one all-string column per key seen in it (null where a row
+  lacks the key); a zero-row file marks an empty window. Older ``daily/*.json`` windows are
+  converted on the next run.
 
 Each request has two steps: the endpoint returns JSON with ``estado`` and a ``datos`` URL; the
 ``datos`` URL returns the JSON list, encoded latin-1. The key is the ``AEMET_API_KEY`` environment
@@ -21,6 +24,7 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
+import polars as pl
 import requests
 
 from rovellons import paths
@@ -114,6 +118,26 @@ def _atomic_json(rows: list[dict], dest: Path) -> None:
     tmp.replace(dest)
 
 
+def _atomic_parquet(rows: list[dict], dest: Path) -> None:
+    """All-string columns, one per key seen in ``rows`` (null where a row lacks it)."""
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    df = pl.DataFrame(
+        {k: [r.get(k) for r in rows] for k in keys}, schema=dict.fromkeys(keys, pl.String)
+    )
+    tmp = dest.with_name(dest.name + ".part")
+    df.write_parquet(tmp, compression="zstd")
+    tmp.replace(dest)
+
+
+def _migrate_json(out: Path) -> None:
+    """Convert earlier ``*.json`` windows to Parquet; the JSON goes only once the Parquet exists."""
+    for old in sorted(out.glob("*.json")):
+        new = old.with_suffix(".parquet")
+        if not new.exists():
+            _atomic_parquet(json.loads(old.read_text(encoding="utf-8")), new)
+        old.unlink()
+
+
 def fetch_inventory() -> Path:
     """The full station inventory (all of Spain) as returned."""
     dest = paths.raw("aemet") / "stations.json"
@@ -122,17 +146,19 @@ def fetch_inventory() -> Path:
 
 
 def fetch_daily(end: date) -> Path:
-    """One file per window to ``daily/<start>_<end>.json``; finished windows are skipped."""
+    """One file per window to ``daily/<start>_<end>.parquet``; finished windows are skipped."""
     out = paths.raw("aemet") / "daily"
     out.mkdir(parents=True, exist_ok=True)
+    _migrate_json(out)
     for a, b in windows(era5land.START, end):
-        dest = out / f"{a:%Y%m%d}_{b:%Y%m%d}.json"
+        dest = out / f"{a:%Y%m%d}_{b:%Y%m%d}.parquet"
         if dest.exists():
             continue
-        for stale in out.glob(f"{a:%Y%m%d}_*.json"):  # a partial window of an earlier, shorter end
+        # a partial window of an earlier, shorter end
+        for stale in out.glob(f"{a:%Y%m%d}_*.parquet"):
             stale.unlink()
         rows = _get(DAILY.format(a=a.isoformat(), b=b.isoformat()))
-        _atomic_json([r for r in rows if r.get("provincia") in PROVINCES], dest)
+        _atomic_parquet([r for r in rows if r.get("provincia") in PROVINCES], dest)
     return out
 
 

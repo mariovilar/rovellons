@@ -3,12 +3,17 @@
 import json
 from datetime import date, timedelta
 
+import polars as pl
 import pytest
 import requests
 
 from rovellons.ingest import aemet
 
 SECRET = "SECRET-KEY-123"
+
+
+def read_window(path):
+    return pl.read_parquet(path).to_dicts()
 
 
 def row(day, provincia, code="0002I", **extra):
@@ -96,10 +101,10 @@ def test_daily_keeps_catalonia_and_skips_existing(tmp_path, monkeypatch):
 
     assert out == tmp_path / "raw" / "aemet" / "daily"
     assert sorted(p.name for p in out.iterdir()) == [
-        "20050101_20050115.json",
-        "20050116_20050120.json",
+        "20050101_20050115.parquet",
+        "20050116_20050120.parquet",
     ]
-    kept = json.loads((out / "20050101_20050115.json").read_text(encoding="utf-8"))
+    kept = read_window(out / "20050101_20050115.parquet")
     assert [r["indicativo"] for r in kept] == ["9771C", "9981A"]
     assert kept[1]["prec"] == "Ip"  # values unchanged
     assert calls[0] == (
@@ -112,15 +117,75 @@ def test_daily_keeps_catalonia_and_skips_existing(tmp_path, monkeypatch):
     assert len(calls) == 2  # nothing re-requested
 
 
-def test_empty_window_is_written_and_not_requested_again(tmp_path, monkeypatch):
+def test_window_written_as_parquet_strings(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    monkeypatch.setattr(aemet.era5land, "START", date(2005, 1, 1))
+    rows = [
+        row("2005-01-01", "TARRAGONA", "0002I", nombre="VANDELLÒS", prec="0,4"),
+        row("2005-01-02", "LLEIDA", "9771C", nombre="ALGUAIRE"),  # no prec
+    ]
+    monkeypatch.setattr(aemet, "_get", lambda path: rows)
+    out = aemet.fetch_daily(date(2005, 1, 10))
+    df = pl.read_parquet(out / "20050101_20050110.parquet")
+    assert set(df.columns) == {"fecha", "indicativo", "provincia", "tmax", "nombre", "prec"}
+    assert all(dtype == pl.String for dtype in df.schema.values())
+    got = df.sort("fecha").to_dicts()
+    assert got[0]["prec"] == "0,4" and got[0]["nombre"] == "VANDELLÒS"
+    assert got[1]["prec"] is None and got[1]["nombre"] == "ALGUAIRE"
+    assert [p.name for p in out.iterdir()] == ["20050101_20050110.parquet"]  # no .part left
+
+
+def test_empty_window_is_zero_row_parquet_and_not_refetched(tmp_path, monkeypatch):
     monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
     calls = []
     monkeypatch.setattr(aemet, "_get", lambda path: calls.append(path) or [])
     monkeypatch.setattr(aemet.era5land, "START", date(2005, 1, 1))
     out = aemet.fetch_daily(date(2005, 1, 10))
-    assert (out / "20050101_20050110.json").read_text() == "[]"
+    assert pl.read_parquet(out / "20050101_20050110.parquet").height == 0
     aemet.fetch_daily(date(2005, 1, 10))
     assert len(calls) == 1
+
+
+def _no_network(path):
+    raise AssertionError("finished windows must not be requested")
+
+
+def test_existing_json_windows_are_migrated(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    monkeypatch.setattr(aemet.era5land, "START", date(2005, 1, 1))
+    out = tmp_path / "raw" / "aemet" / "daily"
+    out.mkdir(parents=True)
+    rows = [
+        row("2005-01-01", "TARRAGONA", "0002I", nombre="VANDELLÒS", prec="0,4"),
+        row("2005-01-02", "LLEIDA", "9771C"),
+    ]
+    (out / "20050101_20050115.json").write_text(json.dumps(rows, ensure_ascii=False), "utf-8")
+    (out / "20050116_20050130.json").write_text("[]", "utf-8")
+    monkeypatch.setattr(aemet, "_get", _no_network)
+    aemet.fetch_daily(date(2005, 1, 30))
+    assert sorted(p.name for p in out.iterdir()) == [
+        "20050101_20050115.parquet",
+        "20050116_20050130.parquet",
+    ]
+    got = pl.read_parquet(out / "20050101_20050115.parquet")
+    assert all(dtype == pl.String for dtype in got.schema.values())
+    assert got.sort("fecha").to_dicts() == [
+        {**r, "nombre": r.get("nombre"), "prec": r.get("prec")} for r in rows
+    ]
+    assert pl.read_parquet(out / "20050116_20050130.parquet").height == 0
+
+
+def test_json_with_existing_parquet_is_deleted(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    monkeypatch.setattr(aemet.era5land, "START", date(2005, 1, 1))
+    out = tmp_path / "raw" / "aemet" / "daily"
+    out.mkdir(parents=True)
+    pl.DataFrame({"fecha": ["2005-01-01"]}).write_parquet(out / "20050101_20050115.parquet")
+    (out / "20050101_20050115.json").write_text('[{"fecha": "other"}]', "utf-8")
+    monkeypatch.setattr(aemet, "_get", _no_network)
+    aemet.fetch_daily(date(2005, 1, 15))
+    assert [p.name for p in out.iterdir()] == ["20050101_20050115.parquet"]
+    assert pl.read_parquet(out / "20050101_20050115.parquet")["fecha"].to_list() == ["2005-01-01"]
 
 
 def test_partial_last_window_is_replaced(tmp_path, monkeypatch):
@@ -128,12 +193,12 @@ def test_partial_last_window_is_replaced(tmp_path, monkeypatch):
     monkeypatch.setattr(aemet.era5land, "START", date(2005, 1, 1))
     monkeypatch.setattr(aemet, "_get", lambda path: [row("2005-01-01", "GIRONA")])
     out = aemet.fetch_daily(date(2005, 1, 10))
-    assert [p.name for p in out.iterdir()] == ["20050101_20050110.json"]
+    assert [p.name for p in out.iterdir()] == ["20050101_20050110.parquet"]
 
     aemet.fetch_daily(date(2005, 1, 20))
     assert sorted(p.name for p in out.iterdir()) == [
-        "20050101_20050115.json",
-        "20050116_20050120.json",
+        "20050101_20050115.parquet",
+        "20050116_20050120.parquet",
     ]
 
 
@@ -152,7 +217,7 @@ def test_interrupted_run_keeps_finished_windows(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         aemet.fetch_daily(date(2005, 1, 20))
     names = sorted(p.name for p in (tmp_path / "raw" / "aemet" / "daily").iterdir())
-    assert names == ["20050101_20050115.json"]  # no .part left
+    assert names == ["20050101_20050115.parquet"]  # no .part left
 
 
 def test_inventory_written_as_returned(tmp_path, monkeypatch):
