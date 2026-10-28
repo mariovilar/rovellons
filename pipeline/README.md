@@ -19,4 +19,6 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |
 | H3 res 7 × ISO-week table | `rovellons build table` | `data/processed/h3r7_week.parquet` | none |
 
+GBIF archives are converted once to `<key>.parquet` next to the zip (zstd, all columns as strings) and the extracted CSV is deleted.
+
 Decisions: H3 resolution [ADR-0012](../docs/adr/0012-h3-resolution.md), weather [ADR-0013](../docs/adr/0013-weather-base-source.md), target taxa [ADR-0007](../docs/adr/0007-target-and-resolution.md). Table definitions: [docs/data/weekly-table.md](../docs/data/weekly-table.md).

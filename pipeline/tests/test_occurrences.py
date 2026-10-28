@@ -1,5 +1,6 @@
 """Record-level rules: date precision, UTM grid centres, observers, filters."""
 
+import zipfile
 from datetime import date
 
 import numpy as np
@@ -178,3 +179,42 @@ def test_gbif_wkt_contains_clip_area_and_is_ccw():
     assert geom.exterior.is_ccw
     with pytest.raises(ValueError):
         boundary.gbif_wkt(AREA_WGS, buffer_m=1200, simplify_m=500)
+
+
+def _gbif_zip(directory, key="k"):
+    cols = [*occ.COLUMNS, "locality"]
+    rows = [
+        {**record(gbifID=1, year=2005), "locality": "Solsona"},
+        {**record(gbifID=2, year=2006, decimalLatitude=None), "locality": ""},
+    ]
+    text = "\n".join(
+        "\t".join("" if r.get(c) is None else str(r.get(c, "")) for c in cols)
+        for r in [dict(zip(cols, cols, strict=True)), *rows]
+    )
+    path = directory / f"{key}.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr(f"{key}.csv", text + "\n")
+    return path, directory / f"{key}.csv"
+
+
+def test_zip_is_cached_as_parquet_and_csv_removed(tmp_path):
+    zip_path, csv_path = _gbif_zip(tmp_path)
+    first = occ.read_simple_csv(zip_path)
+    assert (tmp_path / "k.parquet").exists() and not csv_path.exists()
+    assert not list(tmp_path.glob("*.part"))
+    assert "locality" in pl.read_parquet(tmp_path / "k.parquet").columns
+    second = occ.read_simple_csv(zip_path)
+    assert first.equals(second) and first.schema == second.schema
+    assert first.columns == occ.COLUMNS and first["gbifID"].dtype == pl.Int64
+    assert first["decimalLatitude"].to_list() == [41.7012, None]
+    assert first["year"].dtype == pl.Int32
+
+
+def test_leftover_extracted_csv_is_converted_and_removed(tmp_path):
+    zip_path, csv_path = _gbif_zip(tmp_path)
+    with zipfile.ZipFile(zip_path) as z:
+        z.extract("k.csv", tmp_path)
+    assert csv_path.exists()
+    df = occ.read_simple_csv(zip_path)
+    assert (tmp_path / "k.parquet").exists() and not csv_path.exists()
+    assert df["gbifID"].to_list() == [1, 2]

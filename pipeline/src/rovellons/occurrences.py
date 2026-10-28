@@ -43,23 +43,34 @@ UTM_TOLERANCE_M = 25.0
 PRECISIONS = ("day", "week", "month", "year", "coarser", "unparsed", "missing")
 
 
+def _csv_options() -> dict:
+    return {"separator": "\t", "quote_char": None, "infer_schema": False}
+
+
+def _cache_zip(path: Path) -> Path:
+    """Convert a GBIF zip to ``<key>.parquet`` once (all columns as strings); drop the CSV."""
+    parquet = path.with_suffix(".parquet")
+    if parquet.exists():
+        return parquet
+    csv = path.with_suffix(".csv")
+    if not csv.exists():
+        with zipfile.ZipFile(path) as z:
+            (member,) = [n for n in z.namelist() if n.endswith(".csv")]
+            z.extract(member, path.parent)
+            (path.parent / member).rename(csv)
+    part = parquet.with_name(parquet.name + ".part")
+    pl.scan_csv(csv, **_csv_options()).sink_parquet(part, compression="zstd")
+    part.rename(parquet)
+    csv.unlink()
+    return parquet
+
+
 def read_simple_csv(path: Path) -> pl.DataFrame:
-    """Read the occurrence table of a SIMPLE_CSV download (zip, extracted next to it, or .csv)."""
+    """Read the occurrence table of a SIMPLE_CSV download (a zip, cached as Parquet, or a .csv)."""
     if path.suffix == ".zip":
-        csv = path.with_suffix(".csv")
-        if not csv.exists():
-            with zipfile.ZipFile(path) as z:
-                (member,) = [n for n in z.namelist() if n.endswith(".csv")]
-                z.extract(member, path.parent)
-                (path.parent / member).rename(csv)
-        path = csv
-    df = pl.read_csv(
-        path,
-        separator="\t",
-        quote_char=None,
-        columns=COLUMNS,
-        infer_schema=False,
-    )
+        df = pl.read_parquet(_cache_zip(path), columns=COLUMNS)
+    else:
+        df = pl.read_csv(path, columns=COLUMNS, **_csv_options())
     return df.with_columns(
         pl.col("gbifID").cast(pl.Int64),
         pl.col("taxonKey").cast(pl.Int64, strict=False),
