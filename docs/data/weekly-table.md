@@ -3,7 +3,7 @@
 Definition of `data/processed/h3r7_week.parquet`, built by `rovellons build table` in `pipeline/`. Rules not fixed by an ADR were chosen by the owner on 2026-10-24; they are listed here so that code and docs can be checked against one place.
 
 !!! note "Status"
-    Code and tests exist; the table has **not yet been built from real data** (GBIF, Earth Data Hub and CDS credentials pending).
+    Code and tests exist; the table has **not yet been built from real data** (raw GBIF and precipitation are downloaded; Tmax/Tmin from Earth Data Hub pending, 2026-10-29).
 
 ## Grain and size
 

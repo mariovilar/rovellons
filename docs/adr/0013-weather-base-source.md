@@ -34,7 +34,7 @@
 1. **ERA5-Land, daily, 0.1° native grid** is the base weather source for 1997–present. Meteocat (and AEMET) are used only to test **H10**.
 2. **Access**:
     - **Precipitation**: Earth Data Hub daily Zarr for the historical record (one lazy subset of Catalonia, no request queue); the CDS hourly product for the tail not yet in the Zarr (needed only for live predictions, not for the first slice).
-    - **Daily Tmax and Tmin**: CDS *ERA5-Land post-processed daily statistics* (`daily_maximum` / `daily_minimum` of `2m_temperature`, UTC), one request per month. The product excludes accumulated variables only, so temperature is available.
+    - **Daily Tmax and Tmin** (amended 2026-10-29, see [Amendment](#amendment-2026-10-29-tmax-and-tmin-from-earth-data-hub-hourly)): daily maximum and minimum over UTC days of the hourly `t2m` in the Earth Data Hub Zarr `era5-land-v0.zarr`, for the historical record; the CDS for the recent tail (live predictions only). Originally: CDS *ERA5-Land post-processed daily statistics*, one request per month.
     - All routes serve the same ERA5-Land product under CC-BY 4.0.
     - Period: from **1996-08-01**, so that the 35-day windows and the season accumulators (season year August–July) of 1997-W01 have data.
 3. **Day boundary**: UTC days, as published. No shift to local time.
@@ -44,8 +44,8 @@
 
 ## Consequences
 
-- Credentials: an Earth Data Hub API key in `~/.netrc` and a CDS token in `~/.cdsapirc`, never in the repo or CI logs. CI uses fixtures, not downloads.
-- Two accounts (Earth Data Hub, ECMWF) instead of one.
+- Credentials: an Earth Data Hub API key in `~/.netrc` (host `api.earthdatahub.destine.eu`); a CDS token in `~/.cdsapirc` only once the live tail is ingested. Never in the repo or CI logs. CI uses fixtures, not downloads.
+- The historical record needs one account (Earth Data Hub); the live tail adds ECMWF.
 - UTC days for Tmax/Tmin: in Catalonia (UTC+1/+2) the daily minimum near dawn and the maximum in the early afternoon fall in the same UTC day `[INF]`.
 - ≈9 km cells smooth convective storms; ERA5-Land rain biases in complex terrain are unquantified here. That is exactly what H10 tests `[INF]`.
 - UTC days shift late-evening rain (21–24 h local in summer) to the next day; weekly aggregation absorbs most of it `[INF]`.
@@ -59,3 +59,18 @@
 - **CDS daily statistics**: no precipitation for ERA5-Land (see above).
 - **Earth Engine**: ≈3 months latency and a Google Cloud project; no advantage over Earth Data Hub here.
 - **E-OBS**: non-commercial only ([sources](../data/sources.md)) and no soil moisture.
+
+## Amendment 2026-10-29: Tmax and Tmin from Earth Data Hub hourly
+
+The owner moved the historical Tmax/Tmin from the CDS daily statistics to Earth Data Hub after the measurements below. Status stays Proposed.
+
+| Fact (checked 2026-10-28/29) | Evidence |
+|---|---|
+| Earth Data Hub moved to `api.earthdatahub.destine.eu` and Zarr v3; standard API keys get HTTP 426 on the old `data.` host | HTTP responses `[DATA]`; [Pangeo announcement](https://discourse.pangeo.io/t/data-announcement-revamped-chunking-for-era5-zarr-datasets-on-earth-data-hub/5776) `[INST]` |
+| The CDS ran one request per user at a time; queue waits per request grew from ≈4 min to 1.5–3.5 h, so the 1996–2026 backfill would take 5–7 days | Request logs, 2026-10-28/29 `[DATA]` |
+| `era5-land-v0.zarr` holds hourly ERA5-Land, `t2m` included, from 1950-01-01T00 to 2026-10-15T23; one year of hourly `t2m` over Catalonia loads in ≈5 s | Store metadata and timed load `[DATA]` |
+| Earth Data Hub stores hourly `t2m` in **0.25 K steps** (10 mantissa bits kept; the store's codec metadata says `bitround` with `keepbits` 13); the CDS daily statistics keep full precision (≈0.0007 K steps) | Value spacing and bit patterns `[DATA]` |
+| Daily max/min of the Earth Data Hub hourly `t2m` match the CDS daily statistics within 0.125 K, with no bias (mean difference ≤ 0.0003 K, s.d. 0.072 K), the same UTC day and the same land mask: Tmax 2000 (366 days) and 1996-08–12, Tmin 1996-08 to 1997-04, 28 × 36 points | Comparison `[DATA]` |
+| Against XEMA stations (nearest land point, no altitude correction), ERA5-Land errs far more than the rounding: Tmax 2000, 141 stations, RMSE 3.37 K (bias −2.06 K); Tmin 1996-08–12, 72 stations, RMSE 2.20 K (bias +0.55 K). Weekly means: RMSE 3.07 K and 1.68 K. The two routes give the same errors to ±0.002 K; at the same points their weekly means differ by 0.022 K on average | Comparison with XEMA daily data `[DATA]` |
+
+Consequences: one access path and one grid for rain and temperature; the CDS stays for the tail of live predictions (Earth Data Hub updates monthly). The XEMA comparison mixes reanalysis error with point-versus-cell scale and altitude differences, so it sizes the error but does not validate ERA5-Land `[INF: station vs ≈9 km cell, no lapse-rate correction]`.
