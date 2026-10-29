@@ -18,5 +18,6 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0012](0012-h3-resolution.md) | H3 grid resolution 7 | Proposed |
 | [0013](0013-weather-base-source.md) | ERA5-Land daily as the base weather source; Meteocat only for H10 | Proposed |
 | [0014](0014-pipeline-project-layout.md) | `pipeline/` as a standalone uv project with src layout | Proposed |
+| [0015](0015-presence-only-validation.md) | Presence-only response (binomial share of fungal observer-days) and validation splits | Proposed |
 
 Pending decisions (to become ADRs): hosting of static exports.

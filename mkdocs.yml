@@ -80,6 +80,7 @@ nav:
       - "0012 H3 resolution": adr/0012-h3-resolution.md
       - "0013 Weather base source": adr/0013-weather-base-source.md
       - "0014 Pipeline layout": adr/0014-pipeline-project-layout.md
+      - "0015 Presence-only validation": adr/0015-presence-only-validation.md
 
 not_in_nav: |
   /literature/notes/*.md
