@@ -3,7 +3,7 @@
 Definition of `data/processed/h3r7_week.parquet`, built by `rovellons build table` in `pipeline/`. Rules not fixed by an ADR were chosen by the owner on 2026-10-24; they are listed here so that code and docs can be checked against one place.
 
 !!! note "Status"
-    Code and tests exist; the table has **not yet been built from real data** (raw GBIF and precipitation are downloaded; Tmax/Tmin from Earth Data Hub pending, 2026-10-29).
+    First built from real data on 2026-10-29 `[DATA]`: 6,455 cells × 1,555 weeks (1997-W01 to the week of 2026-10-12) = 10,037,525 rows, 583 MB; weather to 2026-10-11 on 622 ERA5-Land land points (cell–point distance ≤ 13.5 km), no nulls in `p_7d` or `tmax_7d`. GBIF downloads doi:10.15468/dl.sv2w8y (*Deliciosi*) and doi:10.15468/dl.dgudhp (Fungi). Presences: 600 records, 371 observer-days, 352 cell-weeks in 221 cells, 309 of them (88%) in weeks starting September–November; 291 of the 352 cell-weeks fall in 2010 or later. Background: 40,144 records, 12,841 observer-days, 10,818 cell-weeks.
 
 ## Grain and size
 
