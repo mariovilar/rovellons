@@ -1,134 +1,111 @@
-"""CDS temperature requests: which years and months are (re)requested."""
+"""Daily Tmax/Tmin from hourly Earth Data Hub t2m (ADR-0013)."""
 
-import calendar
-import sys
-import types
 from datetime import date
 
 import numpy as np
 import pandas as pd
+import pytest
 import xarray as xr
 
 from rovellons.ingest import era5land
 
 
-def month_file(path, start, days):
-    t = pd.date_range(start, periods=days, freq="D")
-    da = xr.DataArray(
-        np.full((days, 1, 1), 290.0),
-        dims=("valid_time", "latitude", "longitude"),
-        coords={"valid_time": t, "latitude": [41.7], "longitude": [1.8]},
+def hourly(start, end, lats=(42.0, 41.5, 41.0), lons=(0.5, 1.0, 1.5, 2.0), dim="valid_time"):
+    """Hourly t2m = 250 + hours since ``start`` (+ 0.25 per longitude column)."""
+    t = pd.date_range(start, end, freq="h")
+    values = (
+        250.0
+        + np.arange(len(t))[:, None, None]
+        + 0.25 * np.arange(len(lons))[None, None, :]
+        + np.zeros((len(t), len(lats), len(lons)))
     )
-    da.to_dataset(name="t2m").to_netcdf(path, engine="h5netcdf")
+    return xr.DataArray(
+        values.astype("float32"),
+        dims=(dim, "latitude", "longitude"),
+        coords={dim: t, "latitude": list(lats), "longitude": list(lons)},
+        name="t2m",
+    )
 
 
-def test_partial_month_is_requested_again(tmp_path, monkeypatch):
-    monkeypatch.setattr(era5land, "START", date(2026, 9, 1))
+def test_daily_extremes_max_min_per_utc_day():
+    t2m = hourly("2000-01-01T00", "2000-01-02T23", lats=(41.7,), lons=(1.8, 1.9))
+    t2m[:, 0, 1] = 300.0 - np.arange(48)  # second point: hour h -> 300 - h
+    out = era5land.daily_extremes(t2m)
+    assert list(out.data_vars) == ["tmax", "tmin"]
+    assert out.tmax.dims == ("valid_time", "latitude", "longitude")
+    assert list(out.valid_time.values) == list(pd.to_datetime(["2000-01-01", "2000-01-02"]))
+    # point 0: 250 + h, so day 1 is 250..273 and day 2 is 274..297
+    assert out.tmax.values[:, 0, 0].tolist() == [273.0, 297.0]
+    assert out.tmin.values[:, 0, 0].tolist() == [250.0, 274.0]
+    # point 1: 300 - h, so day 1 is 277..300 and day 2 is 253..276
+    assert out.tmax.values[:, 0, 1].tolist() == [300.0, 276.0]
+    assert out.tmin.values[:, 0, 1].tolist() == [277.0, 253.0]
+
+
+def test_daily_extremes_drops_partial_days():
+    out = era5land.daily_extremes(hourly("2000-01-01T05", "2000-01-03T23"))
+    assert list(out.valid_time.values) == list(pd.to_datetime(["2000-01-02", "2000-01-03"]))
+
+
+def test_daily_extremes_drops_incomplete_last_day_and_keeps_time_name():
+    out = era5land.daily_extremes(hourly("2000-01-01T00", "2000-01-02T22", dim="time"))
+    assert out.tmax.dims[0] == "time"
+    assert list(out.time.values) == list(pd.to_datetime(["2000-01-01"]))
+
+
+def test_daily_extremes_keeps_sea_nan():
+    t2m = hourly("2000-01-01T00", "2000-01-01T23", lats=(41.7,), lons=(1.8, 1.9))
+    t2m[:, 0, 1] = np.nan
+    out = era5land.daily_extremes(t2m)
+    assert np.isnan(out.tmax.values[:, 0, 1]).all()
+    assert np.isnan(out.tmin.values[:, 0, 1]).all()
+    assert not np.isnan(out.tmax.values[:, 0, 0]).any()
+
+
+def test_fetch_temperature_years_and_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(era5land, "START", date(1999, 12, 30))
     monkeypatch.setattr(era5land, "bbox", lambda: (41.0, 0.1, 42.0, 2.0))
     monkeypatch.setattr(era5land.paths, "raw", lambda name: tmp_path / name)
-    dest = tmp_path / "era5land" / "cds_t2m"
-    dest.mkdir(parents=True)
-    for short in era5land.STATISTICS:
-        month_file(dest / f"{short}_202609.nc", "2026-09-01", 30)  # complete
-        month_file(dest / f"{short}_202610.nc", "2026-10-01", 18)  # cut at an earlier end
+    (tmp_path / "era5land").mkdir()
+    store = hourly("1999-12-01T00", "2000-02-10T23").to_dataset()
+    monkeypatch.setattr(era5land, "_open_hourly", lambda: store)
+    years = []
+    real = era5land.daily_extremes
 
-    requested = []
+    def spy(t2m):
+        years.append(sorted({int(y) for y in t2m["valid_time"].dt.year}))
+        return real(t2m)
 
-    class Client:
-        def retrieve(self, dataset, request, target):
-            requested.append((request["month"], len(request["day"])))
-            month_file(target, f"2026-{request['month']}-01", len(request["day"]))
+    monkeypatch.setattr(era5land, "daily_extremes", spy)
 
-    monkeypatch.setitem(sys.modules, "cdsapi", types.SimpleNamespace(Client=Client))
-    era5land.fetch_temperature(date(2026, 10, 25), workers=1)
-    assert requested == [("10", 25), ("10", 25)]  # Tmax and Tmin; September untouched
+    out = era5land.fetch_temperature(end=date(2000, 1, 2))
+
+    assert out == tmp_path / "era5land" / "edh_t2m_daily.nc"
+    assert years == [[1999], [2000]]  # one year at a time
+    assert not list(out.parent.glob("*.part"))
+    with xr.open_dataset(out, engine="h5netcdf") as ds:
+        assert set(ds.data_vars) == {"tmax", "tmin"}
+        assert list(ds.valid_time.values) == list(
+            pd.date_range("1999-12-30", "2000-01-02", freq="D")
+        )
+        assert ds.latitude.values.tolist() == [42.0, 41.5, 41.0]
+        assert ds.longitude.values.tolist() == [0.5, 1.0, 1.5, 2.0]
+        assert ds.attrs["source"] == era5land.EDH_HOURLY_URL
+        assert ds.attrs["licence"] == "CC-BY-4.0"
+        assert ds.attrs["method"].startswith("daily max/min of hourly t2m over UTC days")
+        pd.Timestamp(ds.attrs["retrieved"])
+        # 1999-12-30 starts 29 days after the store's first hour: hours 696..719
+        assert ds.tmax.values[0, 0, 0] == pytest.approx(250 + 719)
+        assert ds.tmin.values[0, 0, 0] == pytest.approx(250 + 696)
 
 
-def setup_dest(tmp_path, monkeypatch, start):
-    monkeypatch.setattr(era5land, "START", start)
+def test_fetch_temperature_default_end_is_last_complete_day(tmp_path, monkeypatch):
+    monkeypatch.setattr(era5land, "START", date(2000, 1, 1))
     monkeypatch.setattr(era5land, "bbox", lambda: (41.0, 0.1, 42.0, 2.0))
     monkeypatch.setattr(era5land.paths, "raw", lambda name: tmp_path / name)
-    dest = tmp_path / "era5land" / "cds_t2m"
-    dest.mkdir(parents=True)
-    return dest
-
-
-def fake_cds(monkeypatch):
-    """Fake cdsapi whose files hold the real days of the requested months."""
-    requested = []
-
-    class Client:
-        def retrieve(self, dataset, request, target):
-            year = int(request["year"])
-            months = request["month"]
-            months = [months] if isinstance(months, str) else months
-            days = sum(
-                1
-                for m in months
-                for d in request["day"]
-                if int(d) <= calendar.monthrange(year, int(m))[1]
-            )
-            requested.append((request["year"], tuple(months), days))
-            month_file(target, f"{year}-{months[0]}-01", days)
-
-    monkeypatch.setitem(sys.modules, "cdsapi", types.SimpleNamespace(Client=Client))
-    return requested
-
-
-def test_past_years_are_requested_yearly(tmp_path, monkeypatch):
-    dest = setup_dest(tmp_path, monkeypatch, date(2024, 11, 1))
-    requested = fake_cds(monkeypatch)
-    era5land.fetch_temperature(date(2026, 2, 10), workers=1)
-    all_months = tuple(f"{m:02d}" for m in range(1, 13))
-    assert sorted(requested) == sorted(
-        [
-            ("2024", ("11", "12"), 61),
-            ("2025", all_months, 365),
-            ("2026", ("01",), 31),
-            ("2026", ("02",), 10),
-        ]
-        * 2
-    )
-    assert sorted(f.name for f in dest.glob("*.nc")) == sorted(
-        f"{short}_{tag}.nc"
-        for short in era5land.STATISTICS
-        for tag in ("2024", "2025", "202601", "202602")
-    )
-    assert era5land._n_days(dest / "tmax_2024.nc") == 61
-    assert era5land._n_days(dest / "tmin_2025.nc") == 365
-
-
-def test_year_complete_in_monthly_files_is_skipped(tmp_path, monkeypatch):
-    dest = setup_dest(tmp_path, monkeypatch, date(2025, 11, 1))
-    for short in era5land.STATISTICS:
-        month_file(dest / f"{short}_202511.nc", "2025-11-01", 30)
-        month_file(dest / f"{short}_202512.nc", "2025-12-01", 31)
-    requested = fake_cds(monkeypatch)
-    era5land.fetch_temperature(date(2026, 1, 5), workers=1)
-    assert requested == [("2026", ("01",), 5)] * 2
-    assert not list(dest.glob("*_2025.nc"))
-
-
-def test_yearly_file_replaces_monthly_files(tmp_path, monkeypatch):
-    dest = setup_dest(tmp_path, monkeypatch, date(2025, 1, 1))
-    for short in era5land.STATISTICS:
-        month_file(dest / f"{short}_202501.nc", "2025-01-01", 31)
-    requested = fake_cds(monkeypatch)
-    era5land.fetch_temperature(date(2026, 1, 5), workers=1)
-    assert sorted(r[0] for r in requested) == ["2025", "2025", "2026", "2026"]
-    assert not list(dest.glob("t*_2025[0-9][0-9].nc"))
-    assert sorted(f.name for f in dest.glob("*.nc")) == [
-        "tmax_2025.nc",
-        "tmax_202601.nc",
-        "tmin_2025.nc",
-        "tmin_202601.nc",
-    ]
-
-
-def test_complete_yearly_file_is_not_requested_again(tmp_path, monkeypatch):
-    dest = setup_dest(tmp_path, monkeypatch, date(2025, 1, 1))
-    for short in era5land.STATISTICS:
-        month_file(dest / f"{short}_2025.nc", "2025-01-01", 365)
-    requested = fake_cds(monkeypatch)
-    era5land.fetch_temperature(date(2026, 1, 5), workers=1)
-    assert requested == [("2026", ("01",), 5)] * 2
+    (tmp_path / "era5land").mkdir()
+    store = hourly("1999-12-31T00", "2000-01-03T05").to_dataset()  # last day is partial
+    monkeypatch.setattr(era5land, "_open_hourly", lambda: store)
+    out = era5land.fetch_temperature()
+    with xr.open_dataset(out, engine="h5netcdf") as ds:
+        assert list(ds.valid_time.values) == list(pd.date_range("2000-01-01", "2000-01-02"))

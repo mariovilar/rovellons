@@ -61,7 +61,7 @@ def _write_gbif(root, query, key, rows):
 
 def _write_weather(root):
     raw = root / "raw" / "era5land"
-    (raw / "cds_t2m").mkdir(parents=True)
+    raw.mkdir(parents=True)
     times = pd.date_range(WEATHER_START, WEATHER_END, freq="D")
     shape = (len(times), len(LATS), len(LONS))
     rng = np.random.default_rng(1)
@@ -78,16 +78,11 @@ def _write_weather(root):
     xr.Dataset({"tp": (dims, tp)}, coords=coords).to_netcdf(
         raw / "edh_tp_daily.nc", engine="h5netcdf"
     )
-    for short, base in (("tmax", 293.15), ("tmin", 283.15)):
-        t2m = field(base + rng.normal(0, 2, shape))
-        for month, chunk in pd.Series(range(len(times)), index=times).groupby(times.to_period("M")):
-            ds = xr.Dataset(
-                {"t2m": (dims, t2m[chunk.values])}, coords=coords | {"valid_time": chunk.index}
-            )
-            ds.to_netcdf(
-                raw / "cds_t2m" / f"{short}_{month.strftime('%Y%m')}.nc", engine="h5netcdf"
-            )
-    (raw / "cds_t2m" / "manifest.json").write_text(json.dumps({"dataset": "fixture"}))
+    tmax = field(293.15 + rng.normal(0, 2, shape))
+    tmin = field(283.15 + rng.normal(0, 2, shape))
+    xr.Dataset({"tmax": (dims, tmax), "tmin": (dims, tmin)}, coords=coords).assign_attrs(
+        source="fixture"
+    ).to_netcdf(raw / "edh_t2m_daily.nc", engine="h5netcdf")
 
 
 @pytest.fixture

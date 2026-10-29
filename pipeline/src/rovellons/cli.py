@@ -17,9 +17,8 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--key", help="resume an existing download instead of requesting a new one")
     p = src.add_parser("era5-precip", help="ERA5-Land daily precipitation (Earth Data Hub)")
     p.add_argument("--end", type=date.fromisoformat)
-    t = src.add_parser("era5-temp", help="ERA5-Land daily Tmax/Tmin (CDS)")
-    t.add_argument("--end", type=date.fromisoformat, required=True)
-    t.add_argument("--workers", type=int, default=4, help="CDS requests in flight at once")
+    t = src.add_parser("era5-temp", help="ERA5-Land daily Tmax/Tmin (Earth Data Hub hourly)")
+    t.add_argument("--end", type=date.fromisoformat)
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
     a.add_argument(
@@ -54,7 +53,7 @@ def main(argv: list[str] | None = None) -> None:
         elif args.source == "era5-temp":
             from rovellons.ingest import era5land
 
-            print(era5land.fetch_temperature(args.end, args.workers))
+            print(era5land.fetch_temperature(args.end))
         elif args.source == "xema":
             from rovellons.ingest import xema
 

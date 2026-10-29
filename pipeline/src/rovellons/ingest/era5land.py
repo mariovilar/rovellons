@@ -2,20 +2,17 @@
 
 - Precipitation: Earth Data Hub daily Zarr v3 (``tp``, daily total in m). Standard API key in
   ``~/.netrc`` for ``api.earthdatahub.destine.eu`` (the old ``data.`` host takes only classic keys).
-- Tmax / Tmin: CDS "ERA5-Land post-processed daily statistics" (daily max / min of hourly
-  ``2m_temperature``), one request per statistic and past year (this year: per month).
-  Token in ``~/.cdsapirc``.
+- Tmax / Tmin: Earth Data Hub hourly Zarr v3 (``t2m`` in K), reduced to the daily max / min over
+  UTC days, one year at a time. Same ``~/.netrc`` key as precipitation.
 
 Both are written under data/raw/era5land/ and read back as one long table by ``load_daily``.
 """
 
-import io
-import json
-import zipfile
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import polars as pl
 import xarray as xr
 
@@ -24,8 +21,7 @@ from rovellons.ingest import boundary
 
 START = date(1996, 8, 1)  # 35-day windows and Aug–Jul season of 1997-W01 (ADR-0013)
 EDH_URL = "https://api.earthdatahub.destine.eu/era5/era5-land-daily-utc-v1.zarr"
-CDS_DATASET = "derived-era5-land-daily-statistics"
-STATISTICS = {"tmax": "daily_maximum", "tmin": "daily_minimum"}
+EDH_HOURLY_URL = "https://api.earthdatahub.destine.eu/era5/era5-land-v0.zarr"
 GRID_STEP = 0.1
 
 
@@ -58,12 +54,7 @@ def fetch_precip(end: date | None = None) -> Path:
         raise ValueError(
             "the Zarr uses 0–360° longitudes; a western margin below 0° is unsupported"
         )
-    ds = xr.open_dataset(
-        EDH_URL,
-        engine="zarr",
-        chunks=None,  # lazy without dask; only the Catalonia subset is read
-        storage_options={"client_kwargs": {"trust_env": True}},  # reads ~/.netrc
-    )
+    ds = _open(EDH_URL)
     time, lat, lon = _dims(ds)
     lat_slice = slice(n, s) if ds[lat][0] > ds[lat][-1] else slice(s, n)
     tp = ds["tp"].sel(
@@ -78,101 +69,56 @@ def fetch_precip(end: date | None = None) -> Path:
     return out
 
 
-def _months(start: date, end: date) -> list[tuple[int, int]]:
-    out, (y, m) = [], (start.year, start.month)
-    while (y, m) <= (end.year, end.month):
-        out.append((y, m))
-        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-    return out
-
-
-def fetch_temperature(end: date, workers: int = 4) -> Path:
-    """Request daily Tmax and Tmin from the CDS: one file per past year, one per month this year.
-
-    Each request spends minutes in the CDS queue, so ``workers`` requests run at once. Work
-    already on disk is skipped; a past year counts as done when its yearly file or all its
-    monthly files are complete. A yearly file replaces that year's monthly files.
-    """
-    import calendar
-    from concurrent.futures import ThreadPoolExecutor
-
-    import cdsapi
-
-    dest = paths.raw("era5land") / "cds_t2m"
-    dest.mkdir(parents=True, exist_ok=True)
-    s, w, n, e = bbox()
-
-    def request(y: int, months: list[int], days: list[str], stat: str) -> dict:
-        return {
-            "variable": ["2m_temperature"],
-            "year": str(y),
-            "month": [f"{m:02d}" for m in months] if len(months) > 1 else f"{months[0]:02d}",
-            "day": days,
-            "daily_statistic": stat,
-            "time_zone": "utc+00:00",
-            "frequency": "1_hourly",
-            "area": [n, w, s, e],
-        }
-
-    jobs: list[tuple[dict, Path, list[Path]]] = []
-    for short, stat in STATISTICS.items():
-        for y in range(START.year, end.year):
-            months = [m for yy, m in _months(START, end) if yy == y]
-            monthly = [dest / f"{short}_{y}{m:02d}.nc" for m in months]
-            yearly = dest / f"{short}_{y}.nc"
-            stale = [
-                p for p in (dest / f"{short}_{y}{m:02d}.nc" for m in range(1, 13)) if p.exists()
-            ]
-            expected = (date(y, 12, 31) - max(START, date(y, 1, 1))).days + 1
-            if yearly.exists() and _n_days(yearly) >= expected:
-                for p in stale:  # left over from an interrupted run
-                    p.unlink()
-                continue
-            if all(
-                p.exists() and _n_days(p) >= calendar.monthrange(y, m)[1]
-                for p, m in zip(monthly, months, strict=True)
-            ):
-                continue
-            jobs.append(
-                (request(y, months, [f"{d:02d}" for d in range(1, 32)], stat), yearly, stale)
-            )
-        for y, m in _months(max(START, date(end.year, 1, 1)), end):
-            target = dest / f"{short}_{y}{m:02d}.nc"
-            last = calendar.monthrange(y, m)[1] if (y, m) != (end.year, end.month) else end.day
-            if target.exists() and _n_days(target) >= last:
-                continue  # a month cut short by an earlier ``end`` is requested again
-            days = [f"{d:02d}" for d in range(1, last + 1)]
-            jobs.append((request(y, [m], days, stat), target, []))
-
-    def retrieve(job: tuple[dict, Path, list[Path]]) -> None:
-        req, target, stale = job
-        tmp = target.with_suffix(".part")
-        cdsapi.Client().retrieve(CDS_DATASET, req, str(tmp))  # one client per thread
-        _unzip_if_needed(tmp, target)
-        for p in stale:  # ``load_daily`` must not see a day twice
-            p.unlink(missing_ok=True)
-
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(retrieve, jobs))  # re-raises the first failure
-    (dest / "manifest.json").write_text(
-        json.dumps({"dataset": CDS_DATASET, "area": [n, w, s, e], "end": str(end)}, indent=2)
+def _open(url: str) -> xr.Dataset:
+    return xr.open_dataset(
+        url,
+        engine="zarr",
+        chunks=None,  # lazy without dask; only the Catalonia subset is read
+        storage_options={"client_kwargs": {"trust_env": True}},  # reads ~/.netrc
     )
-    return dest
 
 
-def _n_days(path: Path) -> int:
-    with xr.open_dataset(path, engine="h5netcdf") as ds:
-        return ds.sizes[_dims(ds)[0]]
+def _open_hourly() -> xr.Dataset:
+    return _open(EDH_HOURLY_URL)
 
 
-def _unzip_if_needed(tmp: Path, target: Path) -> None:
-    data = tmp.read_bytes()
-    if data[:2] == b"PK":
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            (member,) = [n for n in z.namelist() if n.endswith(".nc")]
-            data = z.read(member)
-    target.write_bytes(data)
-    tmp.unlink()
+def daily_extremes(t2m: xr.DataArray) -> xr.Dataset:
+    """Daily max and min (K) of hourly ``t2m`` over UTC days; only days with all 24 hours."""
+    time = _dims(t2m.to_dataset(name="t2m"))[0]
+    steps = pd.Series(1, index=pd.DatetimeIndex(t2m[time].values))
+    per_day = steps.groupby(steps.index.floor("D")).sum()
+    full = per_day.index[per_day == 24]
+    daily = t2m.resample({time: "1D"})
+    return xr.Dataset({"tmax": daily.max(), "tmin": daily.min()}).sel({time: full})
+
+
+def fetch_temperature(end: date | None = None) -> Path:
+    """Daily Tmax/Tmin of Catalonia from the Earth Data Hub hourly Zarr, one year at a time."""
+    s, w, n, e = bbox()
+    if w < 0:
+        raise ValueError(
+            "the Zarr uses 0–360° longitudes; a western margin below 0° is unsupported"
+        )
+    ds = _open_hourly()
+    time, lat, lon = _dims(ds)
+    lat_slice = slice(n, s) if ds[lat][0] > ds[lat][-1] else slice(s, n)
+    t2m = ds["t2m"].sel({lat: lat_slice, lon: slice(w, e)})
+    last = end or pd.Timestamp(ds[time].values[-1]).date()
+    years = []
+    for y in range(START.year, last.year + 1):
+        first_day, last_day = max(START, date(y, 1, 1)), min(last, date(y, 12, 31))
+        hourly = t2m.sel({time: slice(str(first_day), str(last_day))}).load()
+        years.append(daily_extremes(hourly))
+    out = paths.raw("era5land") / "edh_t2m_daily.nc"
+    tmp = out.with_suffix(".part")
+    xr.concat(years, dim=time).assign_attrs(
+        source=EDH_HOURLY_URL,
+        retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
+        licence="CC-BY-4.0",
+        method="daily max/min of hourly t2m over UTC days; EDH stores t2m in 0.25 K steps",
+    ).to_netcdf(tmp, engine="h5netcdf")
+    tmp.replace(out)
+    return out
 
 
 def point_id(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
@@ -205,14 +151,12 @@ def load_daily() -> tuple[pl.DataFrame, dict]:
     raw = paths.raw("era5land")
     tp_ds = xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf")
     p = _to_long(tp_ds["tp"], "p_mm").with_columns((pl.col("p_mm") * 1000).clip(lower_bound=0))
-    temps = []
-    for short in STATISTICS:
-        months = []
-        for f in sorted((raw / "cds_t2m").glob(f"{short}_*.nc")):
-            with xr.open_dataset(f, engine="h5netcdf") as ds:
-                (var,) = list(ds.data_vars)
-                months.append(_to_long(ds[var].load(), f"{short}_c"))
-        temps.append(pl.concat(months).with_columns(pl.col(f"{short}_c") - 273.15))
+    with xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as t_ds:
+        t_attrs = dict(t_ds.attrs)
+        temps = [
+            _to_long(t_ds[short].load(), f"{short}_c").with_columns(pl.col(f"{short}_c") - 273.15)
+            for short in ("tmax", "tmin")
+        ]
     df = p.join(temps[0], on=["date", "lat", "lon"], how="inner").join(
         temps[1], on=["date", "lat", "lon"], how="inner"
     )
@@ -229,7 +173,7 @@ def load_daily() -> tuple[pl.DataFrame, dict]:
     ).select("point_id", "lat", "lon", "date", "p_mm", "tmax_c", "tmin_c")
     provenance = {
         "precip": dict(tp_ds.attrs),
-        "temperature": json.loads((raw / "cds_t2m" / "manifest.json").read_text()),
+        "temperature": t_attrs,
         "first_day": str(df["date"].min()),
         "last_day": str(df["date"].max()),
         "points": df["point_id"].n_unique(),

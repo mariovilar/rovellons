@@ -15,7 +15,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | GBIF *Deliciosi* (DOI download) | `rovellons ingest gbif deliciosi` | `data/raw/gbif/deliciosi/<key>/` | `.env` (see `.env.example`), run with `uv run --env-file .env` |
 | GBIF all Fungi (target-group background) | `rovellons ingest gbif fungi` | `data/raw/gbif/fungi/<key>/` | same |
 | ERA5-Land daily precipitation (Earth Data Hub) | `rovellons ingest era5-precip` | `data/raw/era5land/` | `~/.netrc` entry for `api.earthdatahub.destine.eu` (standard API key) |
-| ERA5-Land daily Tmax/Tmin (CDS) | `rovellons ingest era5-temp` | `data/raw/era5land/cds_t2m/` | `~/.cdsapirc` |
+| ERA5-Land daily Tmax/Tmin (Earth Data Hub hourly) | `rovellons ingest era5-temp` | `data/raw/era5land/edh_t2m_daily.nc` | same `~/.netrc` entry as precipitation |
 | Meteocat XEMA daily rain, Tmax, Tmin (open-data portal) | `rovellons ingest xema` | `data/raw/xema/` | none |
 | AEMET daily climatology, Catalan provinces (OpenData) | `rovellons ingest aemet --end YYYY-MM-DD` | `data/raw/aemet/` (daily windows as `daily/<start>_<end>.parquet`, all-string columns; `stations.json`) | `.env` `AEMET_API_KEY`, run with `uv run --env-file .env` |
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |

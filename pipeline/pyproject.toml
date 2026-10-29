@@ -8,7 +8,6 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
-    "cdsapi",
     "fsspec[http]",
     "h3>=4",
     "h5netcdf",
