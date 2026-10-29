@@ -63,6 +63,25 @@ def test_assemble_fills_every_cell_week():
     ]
 
 
+def test_assemble_sorts_by_point_week_cell():
+    cell_points = pl.DataFrame({"cell": [9, 2, 5], "point_id": [8, 7, 7]}).with_columns(
+        pl.col("cell").cast(pl.UInt64)
+    )
+    point_weeks = pl.DataFrame(
+        {"point_id": [8, 7, 8, 7], "week_start": [W2, W2, W1, W1], "p_7d": [1.0, 2.0, 3.0, 4.0]}
+    )
+    pres = table.weekly_counts(recs([(9, W1, "ana", W1)]), "pres")
+    out = table.assemble(cell_points, point_weeks, {"pres": pres})
+    assert out.collect().select("point_id", "week_start", "cell").rows() == [
+        (7, W1, 2),
+        (7, W1, 5),
+        (7, W2, 2),
+        (7, W2, 5),
+        (8, W1, 9),
+        (8, W2, 9),
+    ]
+
+
 def test_gbif_predicate():
     p = gbif.predicate([5248629, 5248648], "POLYGON ((0 0, 1 0, 1 1, 0 0))")
     keys = {q.get("key"): q for q in p["predicates"]}

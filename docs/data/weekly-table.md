@@ -3,7 +3,7 @@
 Definition of `data/processed/h3r7_week.parquet`, built by `rovellons build table` in `pipeline/`. Rules not fixed by an ADR were chosen by the owner on 2026-10-24; they are listed here so that code and docs can be checked against one place.
 
 !!! note "Status"
-    First built from real data on 2026-10-29 `[DATA]`: 6,455 cells × 1,555 weeks (1997-W01 to the week of 2026-10-12) = 10,037,525 rows, 583 MB; weather to 2026-10-11 on 622 ERA5-Land land points (cell–point distance ≤ 13.5 km), no nulls in `p_7d` or `tmax_7d`. GBIF downloads doi:10.15468/dl.sv2w8y (*Deliciosi*) and doi:10.15468/dl.dgudhp (Fungi). Presences: 600 records, 371 observer-days, 352 cell-weeks in 221 cells, 309 of them (88%) in weeks starting September–November; 291 of the 352 cell-weeks fall in 2010 or later. Background: 40,144 records, 12,841 observer-days, 10,818 cell-weeks.
+    First built from real data on 2026-10-29 `[DATA]`: 6,455 cells × 1,555 weeks (1997-W01 to the week of 2026-10-12) = 10,037,525 rows, 47 MB (583 MB before the rows were sorted, same rows); weather to 2026-10-11 on 622 ERA5-Land land points (cell–point distance ≤ 13.5 km), no nulls in `p_7d` or `tmax_7d`. GBIF downloads doi:10.15468/dl.sv2w8y (*Deliciosi*) and doi:10.15468/dl.dgudhp (Fungi). Presences: 600 records, 371 observer-days, 352 cell-weeks in 221 cells, 309 of them (88%) in weeks starting September–November; 291 of the 352 cell-weeks fall in 2010 or later. Background: 40,144 records, 12,841 observer-days, 10,818 cell-weeks.
 
 ## Grain and size
 
@@ -13,6 +13,7 @@ Definition of `data/processed/h3r7_week.parquet`, built by `rovellons build tabl
 | Cells | Centroid inside the ICGC Catalonia polygon (1:50,000, v2r2 2026-01-20): **6,453 cells**; plus cells of kept presences in the 1 km buffer | ICGC boundary `[DATA]`; owner |
 | Time unit | ISO week (Monday–Sunday), from **1997-W01** (Mon 1996-12-30) to the last week that has ended, has weather to its cutoff, and ended before both GBIF downloads were created | [ADR-0007](../adr/0007-target-and-resolution.md); owner |
 | Rows | ≈6,450 cells × ≈1,550 weeks ≈ **10 M** `[INF]` | — |
+| Row order | Sorted by grid point, week, cell: the weather columns of the cells sharing a point sit together and compress ≈12× better than join order, losslessly `[DATA]` | owner, 2026-10-29 |
 | Engine | Polars (lazy) and Parquet; weather features computed per ERA5-Land grid point, then joined through the cell → point map | owner; [ADR-0013](../adr/0013-weather-base-source.md) |
 
 ## Response columns

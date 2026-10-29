@@ -27,7 +27,12 @@ def weekly_counts(records: pl.DataFrame, prefix: str) -> pl.DataFrame:
 def assemble(
     cell_points: pl.DataFrame, point_weeks: pl.DataFrame, counts: dict[str, pl.DataFrame]
 ) -> pl.LazyFrame:
-    """Every cell × every week of its grid point, with zero-filled counts."""
+    """Every cell × every week of its grid point, with zero-filled counts.
+
+    Rows are sorted by grid point, week and cell, so the weather features of the ≈18 cells sharing
+    a point sit together: the Parquet file shrinks from 583 MB (join order) to 46 MB, same rows
+    `[DATA: 2026-10-29 build]`.
+    """
     lf = cell_points.lazy().select("cell", "point_id").join(point_weeks.lazy(), on="point_id")
     count_cols = []
     for prefix, c in counts.items():
@@ -41,7 +46,7 @@ def assemble(
         (pl.col("n_pres_records").fill_null(0) > 0).alias("pres"),
         *[pl.col(c).fill_null(0) for c in count_cols],
         *feature_cols,
-    )
+    ).sort("point_id", "week_start", "cell")
 
 
 def _clean(query: str, area, last_day: date):

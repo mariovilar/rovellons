@@ -109,3 +109,86 @@ def test_fetch_temperature_default_end_is_last_complete_day(tmp_path, monkeypatc
     out = era5land.fetch_temperature()
     with xr.open_dataset(out, engine="h5netcdf") as ds:
         assert list(ds.valid_time.values) == list(pd.date_range("2000-01-01", "2000-01-02"))
+
+
+def _temperature_setup(tmp_path, monkeypatch, start, store):
+    monkeypatch.setattr(era5land, "START", start)
+    monkeypatch.setattr(era5land, "bbox", lambda: (41.0, 0.1, 42.0, 2.0))
+    monkeypatch.setattr(era5land.paths, "raw", lambda name: tmp_path / name)
+    (tmp_path / "era5land").mkdir()
+    monkeypatch.setattr(era5land, "_open_hourly", lambda: store)
+
+
+def test_fetch_temperature_is_compressed_and_cleans_parts(tmp_path, monkeypatch):
+    _temperature_setup(
+        tmp_path,
+        monkeypatch,
+        date(2000, 1, 1),
+        hourly("2000-01-01T00", "2000-01-03T23").to_dataset(),
+    )
+    out = era5land.fetch_temperature(end=date(2000, 1, 3))
+    assert not (out.parent / "edh_t2m_parts").exists()
+    with xr.open_dataset(out, engine="h5netcdf") as ds:
+        assert ds.tmax.encoding["zlib"] and ds.tmax.encoding["shuffle"]
+        assert ds.tmax.dtype == np.float32
+
+
+def test_fetch_temperature_resumes_from_saved_years(tmp_path, monkeypatch):
+    store = hourly("1999-12-01T00", "2000-01-03T23").to_dataset()
+    _temperature_setup(tmp_path, monkeypatch, date(1999, 12, 30), store)
+    # A previous run with the same period saved 1999, with a marker value, then died.
+    parts = tmp_path / "era5land" / "edh_t2m_parts" / "1999-12-30_2000-01-02"
+    parts.mkdir(parents=True)
+    saved = era5land.daily_extremes(store.t2m.sel(valid_time=slice("1999-12-30", "1999-12-31")))
+    saved["tmax"][:] = -1.0
+    saved.to_netcdf(parts / "1999.nc", engine="h5netcdf")
+    years = []
+    real = era5land.daily_extremes
+
+    def spy(t2m):
+        years.append(sorted({int(y) for y in t2m["valid_time"].dt.year}))
+        return real(t2m)
+
+    monkeypatch.setattr(era5land, "daily_extremes", spy)
+    out = era5land.fetch_temperature(end=date(2000, 1, 2))
+    assert years == [[2000]]  # 1999 was not downloaded again
+    with xr.open_dataset(out, engine="h5netcdf") as ds:
+        assert (ds.tmax.sel(valid_time="1999-12-31").values == -1.0).all()
+        assert (ds.tmax.sel(valid_time="2000-01-01").values > 0).all()
+
+
+class Flaky:
+    """A lazy array whose ``compute`` raises the given errors, then returns ``"data"``."""
+
+    def __init__(self, *errors):
+        self.errors = list(errors)
+        self.calls = 0
+
+    def compute(self):
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return "data"
+
+
+def test_load_retries_after_timeouts(monkeypatch):
+    waits = []
+    monkeypatch.setattr(era5land, "sleep", waits.append)
+    lazy = Flaky(TimeoutError(), era5land.aiohttp.ServerDisconnectedError())
+    assert era5land._load_with_retries(lazy) == "data"
+    assert waits == [30, 60]
+
+
+def test_load_gives_up_after_the_last_retry(monkeypatch):
+    waits = []
+    monkeypatch.setattr(era5land, "sleep", waits.append)
+    lazy = Flaky(*[TimeoutError()] * 4)
+    with pytest.raises(TimeoutError):
+        era5land._load_with_retries(lazy)
+    assert waits == [30, 60, 120] and lazy.calls == 4
+
+
+def test_load_does_not_retry_missing_data(monkeypatch):
+    monkeypatch.setattr(era5land, "sleep", lambda s: pytest.fail("retried"))
+    with pytest.raises(FileNotFoundError):
+        era5land._load_with_retries(Flaky(FileNotFoundError()))

@@ -3,14 +3,21 @@
 - Precipitation: Earth Data Hub daily Zarr v3 (``tp``, daily total in m). Standard API key in
   ``~/.netrc`` for ``api.earthdatahub.destine.eu`` (the old ``data.`` host takes only classic keys).
 - Tmax / Tmin: Earth Data Hub hourly Zarr v3 (``t2m`` in K), reduced to the daily max / min over
-  UTC days, one year at a time. Same ``~/.netrc`` key as precipitation.
+  UTC days, one year at a time. Same ``~/.netrc`` key as precipitation. Each finished year is
+  saved under ``edh_t2m_parts/`` and a failed year is retried, so a dropped connection costs one
+  year; rerunning with the same ``end`` resumes. The parts are removed once the file is written.
 
-Both are written under data/raw/era5land/ and read back as one long table by ``load_daily``.
+Both are written under data/raw/era5land/ (NetCDF, zlib + shuffle: lossless, ≈8× smaller for
+Tmax/Tmin and ≈4× for rain `[DATA: 2026-10-29]`) and read back as one long table by
+``load_daily``.
 """
 
+import shutil
 from datetime import UTC, date, datetime
 from pathlib import Path
+from time import sleep
 
+import aiohttp
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -23,6 +30,8 @@ START = date(1996, 8, 1)  # 35-day windows and Aug–Jul season of 1997-W01 (ADR
 EDH_URL = "https://api.earthdatahub.destine.eu/era5/era5-land-daily-utc-v1.zarr"
 EDH_HOURLY_URL = "https://api.earthdatahub.destine.eu/era5/era5-land-v0.zarr"
 GRID_STEP = 0.1
+NC_ENCODING = {"zlib": True, "complevel": 4, "shuffle": True}  # lossless
+RETRY_WAIT = (30, 60, 120)  # seconds before each retry of a year that failed to download
 
 
 def bbox(margin: float = 0.2) -> tuple[float, float, float, float]:
@@ -61,11 +70,16 @@ def fetch_precip(end: date | None = None) -> Path:
         {time: slice(str(START), str(end) if end else None), lat: lat_slice, lon: slice(w, e)}
     )
     out = paths.raw("era5land") / "edh_tp_daily.nc"
-    tp.load().to_dataset().assign_attrs(
-        source=EDH_URL,
-        retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
-        licence="CC-BY-4.0",
-    ).to_netcdf(out, engine="h5netcdf")
+    _write_nc(
+        tp.load()
+        .to_dataset()
+        .assign_attrs(
+            source=EDH_URL,
+            retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
+            licence="CC-BY-4.0",
+        ),
+        out,
+    )
     return out
 
 
@@ -104,21 +118,53 @@ def fetch_temperature(end: date | None = None) -> Path:
     lat_slice = slice(n, s) if ds[lat][0] > ds[lat][-1] else slice(s, n)
     t2m = ds["t2m"].sel({lat: lat_slice, lon: slice(w, e)})
     last = end or pd.Timestamp(ds[time].values[-1]).date()
+    raw = paths.raw("era5land")
+    parts_root = raw / "edh_t2m_parts"
+    parts = parts_root / f"{START}_{last}"  # a run with another period never reuses these
+    parts.mkdir(parents=True, exist_ok=True)
     years = []
     for y in range(START.year, last.year + 1):
-        first_day, last_day = max(START, date(y, 1, 1)), min(last, date(y, 12, 31))
-        hourly = t2m.sel({time: slice(str(first_day), str(last_day))}).load()
-        years.append(daily_extremes(hourly))
-    out = paths.raw("era5land") / "edh_t2m_daily.nc"
-    tmp = out.with_suffix(".part")
-    xr.concat(years, dim=time).assign_attrs(
-        source=EDH_HOURLY_URL,
-        retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
-        licence="CC-BY-4.0",
-        method="daily max/min of hourly t2m over UTC days; EDH stores t2m in 0.25 K steps",
-    ).to_netcdf(tmp, engine="h5netcdf")
-    tmp.replace(out)
+        part = parts / f"{y}.nc"
+        if not part.exists():
+            days = slice(str(max(START, date(y, 1, 1))), str(min(last, date(y, 12, 31))))
+            _write_nc(daily_extremes(_load_with_retries(t2m.sel({time: days}))), part)
+        with xr.open_dataset(part, engine="h5netcdf") as ds_year:
+            years.append(ds_year.load())
+    out = raw / "edh_t2m_daily.nc"
+    _write_nc(
+        xr.concat(years, dim=time).assign_attrs(
+            source=EDH_HOURLY_URL,
+            retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
+            licence="CC-BY-4.0",
+            method="daily max/min of hourly t2m over UTC days; EDH stores t2m in 0.25 K steps",
+        ),
+        out,
+    )
+    shutil.rmtree(parts_root)
     return out
+
+
+def _load_with_retries(lazy: xr.DataArray) -> xr.DataArray:
+    """Load a lazy subset; retry after a dropped connection or a timeout, waiting ``RETRY_WAIT``."""
+    for wait in (*RETRY_WAIT, None):
+        try:
+            return lazy.compute()  # a new array each try; ``lazy`` stays lazy
+        except FileNotFoundError, PermissionError:
+            raise
+        except OSError, aiohttp.ClientConnectionError, aiohttp.ClientPayloadError:
+            # TimeoutError is an OSError; the first full run died on one after 65 min.
+            if wait is None:
+                raise
+            sleep(wait)
+
+
+def _write_nc(ds: xr.Dataset, out: Path) -> None:
+    """Write ``ds`` losslessly compressed; atomic through a ``.part`` file."""
+    tmp = out.with_suffix(".part")
+    ds.drop_encoding().to_netcdf(
+        tmp, engine="h5netcdf", encoding={v: NC_ENCODING for v in ds.data_vars}
+    )
+    tmp.replace(out)
 
 
 def point_id(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
