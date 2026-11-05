@@ -197,3 +197,40 @@ def test_h2_finds_a_simulated_benefit_of_spread_rain():
     out = ht.run_h2(data, 100.0)
     assert out["spread_contrast"]["estimate"] > 0.3
     assert out["decision"] == "supported"
+
+
+@pytest.mark.parametrize(
+    ("cold", "warm", "delta", "expected"),
+    [
+        ((0.4, 0.1, 0.7), (-0.4, -0.7, -0.1), (-0.8, -1.2, -0.4), "supported"),
+        ((0.1, -0.2, 0.4), (-0.4, -0.7, -0.1), (-0.5, -0.9, -0.3), "inconclusive"),  # gradient
+        ((0.1, -0.2, 0.4), (0.1, -0.2, 0.4), (0.0, -0.15, 0.15), "not-supported"),
+        ((-0.3, -0.6, 0.0), (0.4, 0.1, 0.7), (0.7, 0.3, 1.1), "not-supported"),  # opposite
+        ((0.1, -0.3, 0.5), (-0.1, -0.5, 0.3), (-0.2, -0.6, 0.2), "inconclusive"),
+    ],
+)
+def test_h4_decision(cold, warm, delta, expected):
+    assert ht.h4_decision(c("c", *cold), c("w", *warm), c("d", *delta)) == expected
+
+
+def test_h4_recovers_a_simulated_sign_switch():
+    rng = np.random.default_rng(109)  # not 9: rows(seed=9) draws the same uniforms
+    n = 6000
+    df = rows(n, seed=9, effect=False)
+    clim = rng.uniform(16, 24, n)
+    anom = rng.normal(0, 1.3, n)
+    logit = -3.0 - 0.25 * anom * (clim - ht.H4_CLIM_MID)  # + in cold cells, − in warm ones
+    hits = rng.binomial(df["n_bg_obsdays"].to_numpy(), 1 / (1 + np.exp(-logit)))
+    months = rng.choice([10, 11, 12], n)
+    weeks = [date(2005 + k % 15, int(months[k]), 3 + k % 20) for k in range(n)]
+    data = df.with_columns(
+        pl.Series("clim_tmax", clim),
+        pl.Series("tmax_octnov", 18.0 + anom),
+        pl.Series("octnov_norm", np.full(n, 18.0)),
+        pl.Series("n_pres_obsdays", hits),
+        pl.Series("pres", hits > 0),
+        pl.Series("week_start", weeks),
+    )
+    out = ht.run_h4(data, 100.0)
+    assert out["slope_cold"]["lo"] > 0 and out["slope_warm"]["hi"] < 0
+    assert out["decision"] == "supported"

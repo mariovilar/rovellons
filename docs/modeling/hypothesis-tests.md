@@ -280,6 +280,29 @@ Spatial CV, 10 folds, deviance per observer-day for weeks starting September–D
 - **One possible reading of the U within the estimand (ADR-0015):** after a dry October few other fungi fruit, so the *share* of rovellons rises even if rovellons themselves are scarce. This cannot be checked with presence-only data.
 - **October rain still improves late-season prediction,** so it stays in M1 for prediction.
 
+### H4 `[DATA]`
+
+Run 3 (current M1). 3,306 cell-weeks starting October–December, 187 with a presence. Observed s.d. of the anomaly: 1.3 K, as pre-registered.
+
+| Effect of a +1 s.d. (1.3 K) warmer autumn than usual (logit) | Estimate [95% interval] |
+|---|---|
+| Cold cells (`clim_tmax` 17.5 °C) | −0.07 [−0.28, +0.14] |
+| Median cells (21.3 °C) | −0.02 [−0.27, +0.23] |
+| Warm cells (22.6 °C) | −0.00 [−0.29, +0.29] |
+| Difference, warm − cold | +0.06 [−0.20, +0.32] |
+| Spatial-CV deviance, Oct–Dec, M1-H4 vs M1 | 0.3556 vs 0.3541 (M1-H4 wins 2 of 10 folds) |
+
+- **Pre-registered rule: not supported.** The difference's lower bound (−0.20) is above −0.223, so a practically relevant decline of the temperature effect from cold to warm cells is excluded. The exclusion is narrow: the bound clears the margin by 0.03.
+
+**Reading `[INF]`:**
+
+- **A warmer-than-usual autumn has no detectable effect on the share in any climate:** all three slopes are close to 0, with intervals within ±0.3 logit per s.d. The data rule out the region-dependent sign switch at the size we defined as relevant.
+- **Adding the anomaly worsens prediction.**
+- **Differences from the evidence behind H4,** so this does not refute [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md):
+    - Their effect is on annual yield; ours is the share of fungal records. A temperature effect common to all fungi would cancel.
+    - They use absolute October Tmax by bioclimatic region; we use an anomaly against each cell's normal.
+    - Our coldest decile (`clim_tmax` < 17.5 °C), where they find the positive effect in montane and subalpine pine, is outside the range where the slopes were evaluated.
+
 ### H14 `[DATA]`
 
 - **Data:** 3,345 cell-weeks starting October–December, 188 of them with a presence.
@@ -315,5 +338,6 @@ Spatial CV, 10 folds, deviance per observer-day for weeks starting September–D
 - **"The largest" between noisy estimates:** require the target to beat the others by a stated margin, or by non-overlapping intervals. Otherwise the verdict flips with small model changes, as H1 did between the two runs.
 - **Lags:** require the target blocks to beat the neighbouring blocks, not only the first one.
 - **Every decision path needs a margin, including "not supported".** H3b's run-2 verdict turned on a lower bound of +0.03, and flipped to inconclusive in run 3.
+- **A margin makes an informative null possible.** H4's "not supported" rests on a difference whose interval excludes a relevant decline. Without a margin, the only verdicts would have been "supported" or "inconclusive".
 - **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report every run's verdict and the stable part (the shape, the broad lag), not only the latest verdict.
 - **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.
