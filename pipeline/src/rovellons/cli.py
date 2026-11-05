@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("what", choices=["table", "folds"])
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
-    e.add_argument("what", choices=["baselines", "m1"])
+    e.add_argument("what", choices=["baselines", "m1", "effects"])
 
     args = parser.parse_args(argv)
     if args.command == "ingest":
@@ -80,10 +80,14 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import baselines
 
         print(json.dumps(baselines.run(), indent=2))
-    elif args.command == "evaluate":
+    elif args.command == "evaluate" and args.what == "m1":
         from rovellons import models
 
         print(json.dumps(models.run(), indent=2))
+    elif args.command == "evaluate":
+        from rovellons import effects
+
+        print(json.dumps(effects.run(), indent=2))
 
 
 if __name__ == "__main__":

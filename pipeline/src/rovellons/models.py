@@ -52,13 +52,19 @@ def features(rows: pl.DataFrame) -> np.ndarray:
     return with_phase(rows).select(FEATURES).to_numpy().astype(float)
 
 
-def gam(lam: float) -> LogisticGAM:
+def gam_terms(lam: float):
+    """M1 terms, each with its own ``lam``, so extra terms can carry a different penalty."""
     week, clim = len(SMOOTH), len(SMOOTH) + 1
-    terms = s(0)
+    terms = s(0, lam=lam)
     for i in range(1, len(SMOOTH)):
-        terms += s(i)
-    terms += te(week, clim, basis=["cp", "ps"], edge_knots=[[0, 1], None], n_splines=[10, 6])
-    return LogisticGAM(terms, lam=lam)
+        terms += s(i, lam=lam)
+    return terms + te(
+        week, clim, basis=["cp", "ps"], edge_knots=[[0, 1], None], n_splines=[10, 6], lam=lam
+    )
+
+
+def gam(lam: float) -> LogisticGAM:
+    return LogisticGAM(gam_terms(lam))
 
 
 def gam_predictor(lam: float):
