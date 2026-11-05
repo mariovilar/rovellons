@@ -110,12 +110,18 @@ SCHEMES = {
 }
 
 
-def out_of_fold(rows: pl.DataFrame, fold_col: str, names: list[str]) -> pl.DataFrame:
-    """Out-of-fold predictions of each baseline: one column ``pred_<name>`` per baseline."""
+def out_of_fold(
+    rows: pl.DataFrame, fold_col: str, names: list[str], predictors: dict | None = None
+) -> pl.DataFrame:
+    """Out-of-fold predictions: one column ``pred_<name>`` per predictor.
+
+    A predictor is ``f(train, test) -> shares``; ``predictors`` defaults to the baselines.
+    """
+    predictors = predictors or BASELINES
     parts = []
     for f in sorted(rows[fold_col].unique()):
         train, test = rows.filter(pl.col(fold_col) != f), rows.filter(pl.col(fold_col) == f)
-        preds = {f"pred_{name}": BASELINES[name](train, test) for name in names}
+        preds = {f"pred_{name}": predictors[name](train, test) for name in names}
         parts.append(test.with_columns(**{k: pl.Series(v) for k, v in preds.items()}))
     return pl.concat(parts)
 
@@ -178,20 +184,20 @@ def evaluate(oof: pl.DataFrame, fold_col: str, names: list[str]) -> list[dict]:
     return rows
 
 
-def training_rows() -> pl.DataFrame:
+def training_rows(columns: list[str] = COLUMNS) -> pl.DataFrame:
     """Training cell-weeks with effort, joined to their folds. Test seasons never load here."""
     out_dir = paths.processed()
     folds = pl.read_parquet(out_dir / "h3r7_folds.parquet")
     rows = (
         splits.effort_rows(pl.scan_parquet(out_dir / "h3r7_week.parquet"))
         .filter(pl.col("split") == "train")
-        .select(COLUMNS)
+        .select(columns)
         .collect()
     )
-    nulls = {c: n for c, n in zip(COLUMNS, rows.null_count().row(0), strict=True) if n}
+    nulls = {c: n for c, n in zip(columns, rows.null_count().row(0), strict=True) if n}
     if nulls:  # a null rain window would silently count as "dry" in the rain rule
         raise ValueError(f"missing values in training rows: {nulls}")
-    return rows.join(folds.select("cell", "spatial_fold", "env_fold"), on="cell")
+    return rows.join(folds.select("cell", "spatial_fold", "env_fold", "clim_tmax"), on="cell")
 
 
 def _report(results: dict) -> str:

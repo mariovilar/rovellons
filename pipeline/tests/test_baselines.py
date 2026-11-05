@@ -77,7 +77,12 @@ def test_training_rows_never_load_test_seasons(tmp_path, monkeypatch):
     (tmp_path / "processed").mkdir()
     table.write_parquet(tmp_path / "processed" / "h3r7_week.parquet")
     pl.DataFrame(
-        {"cell": pl.Series([1], dtype=pl.UInt64), "spatial_fold": [0], "env_fold": [0]}
+        {
+            "cell": pl.Series([1], dtype=pl.UInt64),
+            "spatial_fold": [0],
+            "env_fold": [0],
+            "clim_tmax": [20.0],
+        }
     ).write_parquet(tmp_path / "processed" / "h3r7_folds.parquet")
     out = baselines.training_rows()
     assert out["week_start"].to_list() == [date(2022, 10, 3), date(2023, 7, 31)]

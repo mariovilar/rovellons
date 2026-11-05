@@ -104,6 +104,12 @@ def climate_clusters(climate: pl.DataFrame, k: int = N_FOLDS) -> pl.DataFrame:
     return climate.select("point_id").with_columns(pl.Series("env_fold", labels, dtype=pl.Int8))
 
 
+def clim_tmax() -> pl.Expr:
+    """Mean of the August–November monthly mean Tmax (ADR-0016), from ``point_climate``."""
+    months = [f"tmax_{m}" for m in CLIMATE_MONTHS]
+    return pl.mean_horizontal(months).alias("clim_tmax")
+
+
 def effort_rows(table: pl.LazyFrame) -> pl.LazyFrame:
     """Cell-weeks with fungal effort, the rows of the main model (ADR-0015)."""
     return table.filter(pl.col("n_bg_obsdays") > 0).with_columns(season(), split())
@@ -120,7 +126,8 @@ def build() -> dict:
         spatial_folds(cell_points["cell"], train)
         .join(cell_points.select("cell", "point_id"), on="cell")
         .join(climate_clusters(climate), on="point_id")
-        .select("cell", "point_id", "block", "spatial_fold", "env_fold")
+        .join(climate.select("point_id", clim_tmax()), on="point_id")
+        .select("cell", "point_id", "block", "spatial_fold", "env_fold", "clim_tmax")
         .sort("cell")
     )
     if folds.height != cell_points.height:
