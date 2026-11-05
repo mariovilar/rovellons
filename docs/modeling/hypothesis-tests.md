@@ -86,6 +86,35 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
     - **Inconclusive:** any other outcome, including no clear curvature.
 - **Also reported, not used in the decisions:** spatial-CV deviance (November–December) of the H3b model vs M1 on the same rows. The decision does not use it, because a hump can be real without improving prediction at this sample size `[INF]`.
 
+## H2: spread rain beats concentrated rain, for equal totals
+
+### Specification (pre-registered 2026-11-05)
+
+**What had been seen before this was written:**
+
+- M1's rain-day contrast (`wet_28d`, no detectable effect).
+- Correlations between the predictors on the training rows: `wet_28d` with `p_28d_maxshare` −0.67, `wet_28d` with `p_28d` +0.74, `p_28d_maxshare` with `p_28d` −0.36.
+- Their quartiles: `wet_28d` 7 / 11 / 14 days, `p_28d_maxshare` 0.208 / 0.274 / 0.372.
+- Nothing about `p_28d_maxshare` and the response together.
+
+**Specification:**
+
+- **Rows:** training cell-weeks with effort and a defined `p_28d_maxshare`. 8,126 rows: the 17 dry windows (< 1 mm in 28 days) have no maximum share. Scored on weeks starting September–December.
+- **Model M1-H2:** M1 as defined when the test is run, plus `s(p_28d_maxshare)`. M1 already holds the 28-day total and `s(wet_28d)`, so both spread terms are conditional on the total.
+- **Primary quantity: a joint "spread" contrast** at the median 28-day total, logit scale with a 95% interval.
+    - From *concentrated*: `wet_28d` at its 25th percentile (7 days) and `p_28d_maxshare` at its 75th (0.372).
+    - To *spread*: `wet_28d` at its 75th percentile (14 days) and `p_28d_maxshare` at its 25th (0.208).
+    - Because the two inputs are correlated (r = −0.67), the joint move stays inside the data, which moving each alone would not (lesson from Tmax/Tmin).
+- **Practical margin:** an odds ratio of 1.25 (0.223 logit), as for H14.
+- **Decision:**
+    - **Supported:** the interval's lower bound is > 0 and the estimate ≥ 0.223.
+    - **Not supported:** the interval's upper bound is < 0.223, i.e. a practically relevant benefit of spread rain is excluded.
+    - **Inconclusive:** any other outcome.
+- **Also reported, not used in the decision:**
+    - the single 5th → 95th contrasts of `wet_28d` and `p_28d_maxshare`;
+    - spatial-CV deviance (September–December) of M1-H2 vs M1, with folds won.
+- **Reruns:** if M1 changes, the test is rerun on the new M1 with the same rules, and the current result replaces the old one in the text.
+
 ## H14 confirmatory test on the frozen test seasons
 
 ### Specification (pre-registered 2026-11-05)
