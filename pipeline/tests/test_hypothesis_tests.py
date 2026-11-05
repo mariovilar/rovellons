@@ -107,3 +107,61 @@ def test_h14_profile_finds_the_simulated_breakpoint():
     assert out["profile_interval_mm"][0] <= 90 <= out["profile_interval_mm"][1]
     assert out["best"]["lo"] > 0
     assert out["decision"] == "not-supported as stated"  # 90 mm: interval misses 60–80
+
+
+def test_h3a_decision_needs_eight_of_ten_folds():
+    folds = range(10)
+    clear = {
+        "linear": {f: 0.40 for f in folds},
+        "log": {f: 0.39 for f in folds},
+        "hump": {f: 0.41 for f in folds},
+        "spline": {f: 0.395 for f in folds},
+    }
+    decision, detail = ht.h3a_decision(clear)
+    assert decision == "supported: log" and detail["beats_spline"] is True
+    # log better than linear in only 7 folds: no single winner
+    close = dict(clear, linear={f: 0.39 - 0.001 * (f < 3) + 0.001 * (f >= 3) for f in folds})
+    close["log"] = {f: 0.39 for f in folds}
+    assert ht.h3a_decision(close)[0] == "inconclusive"
+
+
+@pytest.mark.parametrize(
+    ("b1", "b2", "opt", "beyond", "expected"),
+    [
+        ((-0.03, -0.05, -0.01), (0.6, 0.3, 0.9), (110, 70, 160), (-0.5, -1, 0), "supported"),
+        ((-0.03, -0.05, -0.01), (0.6, 0.3, 0.9), (110, 20, 260), (-0.5, -1, 0), "inconclusive"),
+        (
+            (-0.03, -0.05, -0.01),
+            (0.9, 0.5, 1.3),
+            (200, 180, 215),
+            (-0.1, -1, 0),
+            "not-supported as stated",
+        ),
+        ((0.01, 0.002, 0.02), (0.1, -0.2, 0.4), None, (0.8, 0.2, 1.4), "not-supported"),
+        ((-0.01, -0.03, 0.01), (0.2, -0.1, 0.5), None, (0.1, -0.4, 0.6), "inconclusive"),
+    ],
+)
+def test_h3b_decision(b1, b2, opt, beyond, expected):
+    optimum = c("opt", *opt) if opt else None
+    out = ht.h3b_decision(c("b1", *b1), c("b2", *b2), optimum, c("d", *beyond), (39.0, 220.0))
+    assert out == expected
+
+
+def test_h3b_recovers_a_simulated_october_hump():
+    rng = np.random.default_rng(7)
+    n = 6000
+    df = rows(n, seed=7, effect=False)
+    p_oct = rng.uniform(0, 300, n)
+    logit = -3.0 - 0.03 * p_oct + 0.6 * np.sqrt(p_oct)  # optimum (0.6 / 0.06)² = 100 mm
+    hits = rng.binomial(df["n_bg_obsdays"].to_numpy(), 1 / (1 + np.exp(-logit)))
+    months = rng.choice([11, 12], n)
+    weeks = [date(2005 + k % 15, int(months[k]), 3 + k % 20) for k in range(n)]
+    data = df.with_columns(
+        pl.Series("p_oct", p_oct),
+        pl.Series("n_pres_obsdays", hits),
+        pl.Series("pres", hits > 0),
+        pl.Series("week_start", weeks),
+    )
+    out = ht.run_h3b(data, 100.0)
+    assert out["optimum_mm"]["lo"] <= 100 <= out["optimum_mm"]["hi"]
+    assert out["decision"] == "supported"

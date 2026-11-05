@@ -4,6 +4,8 @@ Methodological lessons learned while building and testing the models, newest fir
 
 | Date | Lesson | Where |
 |---|---|---|
+| 2026-11-05 | **Every decision path needs a margin.** H3b's "not supported" turned on a lower bound of +0.03 | [H3b](hypothesis-tests.md#h3b-data) |
+| 2026-11-05 | **Inspect the fitted shape before naming it.** P + √P is monotone, a hump or a U depending on the signs. H3a's "hump" saturates within the data; H3b's is a U | [H3](hypothesis-tests.md#h3a-data) |
 | 2026-11-05 | **Polars date parts are small integers.** `dt.month()` is Int8, so `month * 100` overflows silently: the heuristic's season gate would have scored every week 0. A unit test with known scores caught it. Cast before arithmetic, and test every rule against hand-computed values | [Heuristic](heuristic.md), `baselines.heuristic_score` |
 | 2026-11-05 | **Literature rules rank new climates as well as a fitted model.** The untrained heuristic beats M1's environmental-CV AUC (0.577 vs 0.565), while M1 calibrates far better | [Heuristic](heuristic.md#reading-inf) |
 | 2026-11-05 | **One shared smoothing penalty is too crude.** With λ = 100 for all terms, the week × climate tensor got 4.7 effective degrees of freedom (`mgcv` REML: 13.9), and the rain and temperature effects moved. Separate penalties for the single smooths and the tensor (λ = 100 / 1) improved CV deviance and raised the `pygam`–`mgcv` logit correlation from 0.962 to 0.985. Check every GAM against `mgcv` | [M1 cross-check](m1.md#cross-check-with-mgcv-adr-0010), [ADR-0016](../adr/0016-first-model.md#amendment-2026-11-05-two-smoothing-penalties) |

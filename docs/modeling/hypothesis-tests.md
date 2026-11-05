@@ -118,7 +118,7 @@ The training-season test of H14 is `inconclusive` (owner, 2026-11-05) and those 
 
 ## Results
 
-To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons evaluate hypotheses`. Full output goes to `data/processed/hypothesis_tests.json`.
+To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons evaluate hypotheses`. H3 was run 2026-11-05 with the two tuned penalties only. Full output goes to `data/processed/hypothesis_tests.json`.
 
 !!! note "History"
     First run 2026-11-05 with one shared λ = 100. Rerun the same day with the two tuned penalties of the ADR-0016 amendment. The tables give the current run. Where the first run differs, that is said explicitly.
@@ -141,6 +141,50 @@ To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons eva
     - A sharp 15–20-day lag is neither shown nor excluded.
 - **Owner's decision (2026-11-05): H1 is `inconclusive`**, overriding the flipping rule (same reasoning as H14). Evidence recorded: a broad 1–4-week lag.
 - **A sharper test** needs daily dates at record level, as the [weekly table](../data/weekly-table.md#known-limitations-inf) already notes. Its rule must require the 15–20-day lags to beat their neighbours by a margin.
+
+### H3a `[DATA]`
+
+Spatial CV, 10 folds, deviance per observer-day for weeks starting September–December.
+
+| Form of the 28-day rain effect | Pooled deviance | Folds won against linear | against log | against hump | against spline |
+|---|---|---|---|---|---|
+| linear | 0.3686 | — | 3 | 2 | 2 |
+| log | 0.3673 | 7 | — | 1 | 3 |
+| **hump** | **0.3656** | **8** | **9** | — | 5 |
+| spline (M1) | 0.3658 | 8 | 7 | 5 | — |
+
+- **Pre-registered rule: supported — hump.** The hump beats linear in 8 of 10 folds and log in 9 of 10. It does not beat the spline (5 of 10).
+- **Fitted on all training rows,** the hump is β_P = −0.025 (s.e. 0.009) and β_√P = +0.58 (s.e. 0.18). Its optimum is ≈136 mm in 28 days.
+- **Fitted effect relative to 14 mm** (logit): +1.04 at 50 mm, +1.50 at 100 mm, +1.52 at 172 mm (95th percentile), +1.15 at 250 mm (beyond the 99th percentile, 223 mm).
+
+**Reading `[INF]`:**
+
+- **The share rises steeply up to ≈100 mm of rain in 28 days, then levels off.** The decline past the optimum lies in the top 5% of rows, so the curve is mostly *saturating*. A real decline above ≈170 mm is weakly supported.
+- **The hump ties with the spline:** both describe the same shape, and the parametric form costs nothing in prediction.
+- **Linear in mm** (the analogue of Bonet's exponential yield model) **and log fit worse.** The linear form misses the saturation. The log form saturates too slowly at the low end and never declines.
+- **The ≈136 mm optimum is not a replication of Karavani's ≈125 mm,** despite the similar number. Theirs is monthly October rain against yield; ours is 28-day rain against the share.
+
+### H3b `[DATA]`
+
+- **Data:** 1,632 cell-weeks starting November–December, 81 with a presence. `p_oct` 10th–90th percentile: 39–220 mm.
+
+| Quantity | Estimate [95% interval] |
+|---|---|
+| β, `p_oct` | +0.039 [+0.011, +0.066] |
+| β, √`p_oct` | −0.79 [−1.35, −0.24] |
+| Optimum P* | none: the signs are those of a U, not a hump |
+| f(220 mm) − f(125 mm) | **+0.76 [+0.03, +1.49]** |
+
+- **Fitted effect relative to 125 mm** (logit): +0.60 at 39 mm, +0.22 at 60 mm, −0.01 at 90 mm, +0.18 at 160 mm, +0.76 at 220 mm. The minimum is at ≈106 mm.
+- **Spatial-CV deviance, November–December** (not used in the decision): 0.3490 for the H3b model and 0.3532 for M1, a 1.2% improvement.
+- **Pre-registered rule: not supported.** The share still rises beyond 125 mm: the interval of the 220 − 125 mm contrast excludes 0.
+
+**Reading `[INF]`:**
+
+- **In November–December, the share is lowest after an October of ≈100 mm, and higher after both dry and very wet Octobers.** That is the opposite of Karavani's hump for yield.
+- **The verdict is borderline:** the contrast's lower bound is +0.03. The rule had no margin on this path (a lesson below).
+- **One possible reading within the estimand (ADR-0015):** after a dry October few other fungi fruit, so the *share* of rovellons rises even if rovellons themselves are scarce. This cannot be checked with presence-only data.
+- **The H3b terms improve prediction (−1.2% deviance),** so October rain carries information for the late season that M1's rolling windows miss.
 
 ### H14 `[DATA]`
 
@@ -174,3 +218,5 @@ To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons eva
 - **"Not worse":** state a margin, not a bare inequality.
 - **"The largest" between noisy estimates:** require the target to beat the others by a stated margin, or by non-overlapping intervals. Otherwise the verdict flips with small model changes, as H1 did between the two runs.
 - **Lags:** require the target blocks to beat the neighbouring blocks, not only the first one.
+- **Every decision path needs a margin, including "not supported".** H3b turned on a lower bound of +0.03.
+- **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.

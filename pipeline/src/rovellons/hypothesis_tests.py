@@ -1,4 +1,4 @@
-"""Hypothesis tests nested on M1: H1 (rain lag) and H14 (September threshold).
+"""Hypothesis tests nested on M1: H1 (rain lag), H3 (rain form) and H14 (September threshold).
 
 Specifications and decision rules are pre-registered in docs/modeling/hypothesis-tests.md; this
 module implements them as written. Training seasons only.
@@ -19,7 +19,14 @@ H14_MONTHS = (10, 11, 12)  # September has closed
 H14_BREAKPOINTS = tuple(range(20, 210, 10))  # mm
 H14_PRESET_MM = 70  # literature midpoint, for the untuned CV comparison
 CHI2_1_95 = 3.841459
-COLUMNS = list(dict.fromkeys([*models.COLUMNS, *LAG_BLOCKS[1:], "p_sep"]))
+H3A_FORMS = {"linear": ("p_28d",), "log": ("log1p_p_28d",), "hump": ("p_28d", "sqrt_p_28d")}
+H3A_WINS = 8  # of 10 spatial folds: one-sided sign test p ≈ 0.055
+H3B_MONTHS = (11, 12)  # October has closed
+H3B_OPTIMUM_BAND = (75.0, 175.0)  # Karavani et al. 2018 optimum ≈125 mm ± 50 [INF]
+H3B_MAX_WIDTH = 150.0  # mm, widest acceptable interval for the optimum
+H3B_FAR, H3B_NEAR = 220.0, 125.0  # mm, contrast beyond the claimed optimum
+H3B_MIN_PRESENCES = 30
+COLUMNS = list(dict.fromkeys([*models.COLUMNS, *LAG_BLOCKS[1:], "p_sep", "p_oct"]))
 
 
 def h1_decision(contrasts: list[dict]) -> str:
@@ -130,6 +137,124 @@ def run_h14(rows: pl.DataFrame, lam: models.Lams) -> dict:
     }
 
 
+def _with_rain_forms(rows: pl.DataFrame) -> pl.DataFrame:
+    return rows.with_columns(
+        pl.col("p_28d").log1p().alias("log1p_p_28d"),
+        pl.col("p_28d").sqrt().alias("sqrt_p_28d"),
+        pl.col("p_oct").sqrt().alias("sqrt_p_oct"),
+    )
+
+
+def _fold_deviances(oof: pl.DataFrame, name: str, months: tuple[int, ...]) -> dict[int, float]:
+    sub = oof.filter(pl.col("week_start").dt.month().is_in(months))
+    return {
+        int(f): metrics.binomial_deviance(
+            g["n_pres_obsdays"].to_numpy(), g["n_bg_obsdays"].to_numpy(), g[f"pred_{name}"]
+        )
+        for (f,), g in sub.group_by("spatial_fold")
+    }
+
+
+def h3a_decision(fold_dev: dict[str, dict[int, float]]) -> tuple[str, dict]:
+    """Pre-registered H3a rule: a form wins only if it beats both other forms in ≥ 8/10 folds."""
+
+    def wins(a: str, b: str) -> int:
+        return sum(fold_dev[a][f] < fold_dev[b][f] for f in fold_dev[a])
+
+    forms = list(H3A_FORMS)
+    beats = {f"{a}>{b}": wins(a, b) for a in fold_dev for b in fold_dev if a != b}
+    winners = [a for a in forms if all(wins(a, b) >= H3A_WINS for b in forms if b != a)]
+    if len(winners) == 1:
+        w = winners[0]
+        return f"supported: {w}", {"beats": beats, "beats_spline": wins(w, "spline") >= H3A_WINS}
+    return "inconclusive", {"beats": beats}
+
+
+def run_h3a(rows: pl.DataFrame, lam: models.Lams) -> dict:
+    data = _with_rain_forms(rows)
+    rest = models.SMOOTH[1:]  # M1 smooths without p_28d
+    predictors = {
+        name: models.gam_predictor(lam, rest, cols) for name, cols in H3A_FORMS.items()
+    } | {"spline": models.gam_predictor(lam)}
+    oof = baselines.out_of_fold(data, "spatial_fold", list(predictors), predictors)
+    fold_dev = {n: _fold_deviances(oof, n, baselines.PRIMARY_MONTHS) for n in predictors}
+    decision, detail = h3a_decision(fold_dev)
+    sub = oof.filter(pl.col("week_start").dt.month().is_in(baselines.PRIMARY_MONTHS))
+    pooled = {
+        n: metrics.binomial_deviance(
+            sub["n_pres_obsdays"].to_numpy(), sub["n_bg_obsdays"].to_numpy(), sub[f"pred_{n}"]
+        )
+        for n in predictors
+    }
+    return {
+        "decision": decision,
+        **detail,
+        "pooled_deviance_sep_dec": pooled,
+        "fold_deviance_sep_dec": fold_dev,
+    }
+
+
+def h3b_decision(b1: dict, b2: dict, optimum: dict | None, beyond: dict, p10_p90) -> str:
+    """Pre-registered H3b rule."""
+    if beyond["lo"] > 0:
+        return "not-supported"
+    hump = b1["hi"] < 0 and b2["lo"] > 0 and optimum is not None
+    if hump and p10_p90[0] <= optimum["estimate"] <= p10_p90[1]:
+        lo, hi = H3B_OPTIMUM_BAND
+        if optimum["hi"] < lo or optimum["lo"] > hi:
+            return "not-supported as stated"
+        if optimum["hi"] - optimum["lo"] <= H3B_MAX_WIDTH:
+            return "supported"
+    return "inconclusive"
+
+
+def run_h3b(rows: pl.DataFrame, lam: models.Lams) -> dict:
+    sub = _with_rain_forms(rows.filter(pl.col("week_start").dt.month().is_in(H3B_MONTHS)))
+    p10_p90 = (float(sub["p_oct"].quantile(0.1)), float(sub["p_oct"].quantile(0.9)))
+    presences = int(sub["pres"].sum())
+    if presences < H3B_MIN_PRESENCES or p10_p90[1] < H3B_OPTIMUM_BAND[1]:
+        return {
+            "decision": "inconclusive (not testable)",
+            "presence_cell_weeks": presences,
+            "p_oct_p10_p90": p10_p90,
+        }
+    linear = ("p_oct", "sqrt_p_oct")
+    X, y, w = models.expand(sub, models.SMOOTH, linear)
+    gam = models.gam(lam, n_linear=2).fit(X, y, weights=w)
+    first = len(models.SMOOTH) + 1  # after the smooths and the tensor
+    idx = [gam.terms.get_coef_indices(first + j)[0] for j in range(2)]
+    beta = gam.coef_[idx]
+    cov = gam.statistics_["cov"][np.ix_(idx, idx)]
+
+    def interval(est: float, var: float) -> dict:
+        se = float(np.sqrt(var))
+        return {"estimate": float(est), "lo": est - effects.Z95 * se, "hi": est + effects.Z95 * se}
+
+    b1, b2 = interval(beta[0], cov[0, 0]), interval(beta[1], cov[1, 1])
+    optimum = None
+    if beta[0] < 0 < beta[1]:
+        g = beta[1] ** 2 / (4 * beta[0] ** 2)  # P* = (β₂ / 2|β₁|)²
+        jac = np.array([-(beta[1] ** 2) / (2 * beta[0] ** 3), beta[1] / (2 * beta[0] ** 2)])
+        optimum = interval(g, jac @ cov @ jac)
+    d = np.array([H3B_FAR - H3B_NEAR, np.sqrt(H3B_FAR) - np.sqrt(H3B_NEAR)])
+    beyond = interval(d @ beta, d @ cov @ d)
+    cv = {
+        "h3b": _cv_deviance(sub, models.gam_predictor(lam, models.SMOOTH, linear), H3B_MONTHS),
+        "m1": _cv_deviance(sub, models.gam_predictor(lam), H3B_MONTHS),
+    }
+    return {
+        "decision": h3b_decision(b1, b2, optimum, beyond, p10_p90),
+        "rows": sub.height,
+        "presence_cell_weeks": presences,
+        "p_oct_p10_p90": p10_p90,
+        "beta_p_oct": b1,
+        "beta_sqrt_p_oct": b2,
+        "optimum_mm": optimum,
+        "contrast_220_minus_125": beyond,
+        "spatial_cv_deviance_nov_dec": cv,
+    }
+
+
 def run() -> dict:
     rows = baselines.training_rows(COLUMNS)
     lam = models.tuned_lams()
@@ -137,10 +262,14 @@ def run() -> dict:
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "lams": list(lam),
         "H1": run_h1(rows, lam),
+        "H3a": run_h3a(rows, lam),
+        "H3b": run_h3b(rows, lam),
         "H14": run_h14(rows, lam),
     }
     (paths.processed() / "hypothesis_tests.json").write_text(json.dumps(results, indent=2))
     return {
         "H1": {k: v for k, v in results["H1"].items() if k != "curves"},
+        "H3a": {k: v for k, v in results["H3a"].items() if k != "fold_deviance_sep_dec"},
+        "H3b": results["H3b"],
         "H14": {k: v for k, v in results["H14"].items() if k != "profile"},
     }
