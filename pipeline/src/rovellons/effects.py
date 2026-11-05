@@ -73,11 +73,13 @@ def direction(c: dict) -> str:
     return "+" if c["lo"] > 0 else "−" if c["hi"] < 0 else "0"
 
 
-def smooth_summary(gam: LogisticGAM, X: np.ndarray) -> list[dict]:
+def smooth_summary(
+    gam: LogisticGAM, X: np.ndarray, smooth: list[str] = models.SMOOTH
+) -> list[dict]:
     """Per smooth: 5th→95th percentile contrast and the curve over that range."""
     out = []
     centre = np.median(X, axis=0)
-    for i, name in enumerate(models.SMOOTH):
+    for i, name in enumerate(smooth):
         lo_v, hi_v = np.quantile(X[:, i], QUANTILES)
         x_lo, x_hi = centre.copy(), centre.copy()
         x_lo[i], x_hi[i] = lo_v, hi_v

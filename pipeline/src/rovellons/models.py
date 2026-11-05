@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import numpy as np
 import polars as pl
-from pygam import LogisticGAM, s, te
+from pygam import LogisticGAM, l, s, te
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from rovellons import baselines, metrics, paths
@@ -36,9 +36,19 @@ def with_phase(rows: pl.DataFrame) -> pl.DataFrame:
     return rows.with_columns(((d.dt.ordinal_day() - 1) / days).alias("week_phase"))
 
 
-def expand(rows: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def features(
+    rows: pl.DataFrame, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()
+) -> np.ndarray:
+    """Columns in model order: smooths, ``week_phase``, ``clim_tmax``, then linear terms."""
+    cols = [*smooth, "week_phase", "clim_tmax", *linear]
+    return with_phase(rows).select(cols).to_numpy().astype(float)
+
+
+def expand(
+    rows: pl.DataFrame, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Weighted Bernoulli rows (X, y, weight) of the binomial share; zero weights dropped."""
-    x = with_phase(rows).select(FEATURES).to_numpy().astype(float)
+    x = features(rows, smooth, linear)
     hits = rows["n_pres_obsdays"].to_numpy().astype(float)
     misses = rows["n_bg_obsdays"].to_numpy().astype(float) - hits
     X = np.vstack([x, x])
@@ -48,29 +58,32 @@ def expand(rows: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return X[keep], y[keep], w[keep]
 
 
-def features(rows: pl.DataFrame) -> np.ndarray:
-    return with_phase(rows).select(FEATURES).to_numpy().astype(float)
+def gam_terms(lam: float, n_smooth: int = len(SMOOTH), n_linear: int = 0):
+    """M1-shaped terms: one smooth per column, the week × climate tensor, unpenalised linears.
 
-
-def gam_terms(lam: float):
-    """M1 terms, each with its own ``lam``, so extra terms can carry a different penalty."""
-    week, clim = len(SMOOTH), len(SMOOTH) + 1
+    Each term carries its own ``lam``, so extra terms can have a different penalty.
+    """
+    week, clim = n_smooth, n_smooth + 1
     terms = s(0, lam=lam)
-    for i in range(1, len(SMOOTH)):
+    for i in range(1, n_smooth):
         terms += s(i, lam=lam)
-    return terms + te(
+    terms += te(
         week, clim, basis=["cp", "ps"], edge_knots=[[0, 1], None], n_splines=[10, 6], lam=lam
     )
+    for j in range(n_linear):
+        terms += l(n_smooth + 2 + j, penalties=None)
+    return terms
 
 
-def gam(lam: float) -> LogisticGAM:
-    return LogisticGAM(gam_terms(lam))
+def gam(lam: float, n_smooth: int = len(SMOOTH), n_linear: int = 0) -> LogisticGAM:
+    return LogisticGAM(gam_terms(lam, n_smooth, n_linear))
 
 
-def gam_predictor(lam: float):
+def gam_predictor(lam: float, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()):
     def predict(train: pl.DataFrame, test: pl.DataFrame) -> np.ndarray:
-        X, y, w = expand(train)
-        return gam(lam).fit(X, y, weights=w).predict_proba(features(test))
+        X, y, w = expand(train, smooth, linear)
+        model = gam(lam, len(smooth), len(linear)).fit(X, y, weights=w)
+        return model.predict_proba(features(test, smooth, linear))
 
     return predict
 
