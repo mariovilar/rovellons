@@ -48,6 +48,7 @@ nav:
       - Hypotheses: modeling/hypotheses.md
       - Validation: modeling/validation.md
       - Baselines: modeling/baselines.md
+      - Heuristic score (draft): modeling/heuristic.md
   - Study track:
       - study/index.md
       - "00 Simulation sandbox": study/00-simulation-sandbox.md
@@ -82,6 +83,7 @@ nav:
       - "0013 Weather base source": adr/0013-weather-base-source.md
       - "0014 Pipeline layout": adr/0014-pipeline-project-layout.md
       - "0015 Presence-only validation": adr/0015-presence-only-validation.md
+      - "0016 First model": adr/0016-first-model.md
 
 not_in_nav: |
   /literature/notes/*.md

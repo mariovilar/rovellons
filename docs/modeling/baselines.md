@@ -47,4 +47,4 @@ These are not fixed by ADR-0015.
 | Rank metrics | AUC and Boyce are computed within each fold, then averaged. Pooled across folds, they would rank one fold's model against another's: a constant scored AUC 0.31 that way. Folds with fewer than 5 presence cell-weeks are left out of the mean |
 | Boyce | Undefined for fewer than 3 distinct scores, so it is undefined for the constant and the rain rule |
 | Calibration | Bins of ≈equal observer-days, by predicted share. Tied predictions always share a bin |
-| Heuristic score | Not implemented yet: being drafted from [predictors](predictors.md) for the owner's review |
+| Heuristic score | Not implemented yet: [draft](heuristic.md) awaiting the owner's review |
