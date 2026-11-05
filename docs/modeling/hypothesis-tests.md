@@ -115,6 +115,36 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
     - spatial-CV deviance (September–December) of M1-H2 vs M1, with folds won.
 - **Reruns:** if M1 changes, the test is rerun on the new M1 with the same rules, and the current result replaces the old one in the text.
 
+## H4: autumn temperature helps in cold regions and hurts in warm ones
+
+### Specification (pre-registered 2026-11-06)
+
+**What had been seen before this was written:**
+
+- M1's 14-day temperature contrasts.
+- On the H4 rows, the predictors only, not the response:
+    - the anomaly `A` (defined below) has an s.d. of 1.3 K, with 5th / 50th / 95th percentiles of −1.98 / −0.04 / +2.18 K;
+    - `clim_tmax` has 10th / 50th / 90th percentiles of 17.52 / 21.32 / 22.60 °C;
+    - `A` correlates at 0.16 with `tmax_14d` and at 0.02 with `clim_tmax`.
+
+**Specification:**
+
+- **Rows:** training cell-weeks with effort, weeks starting October–December, with a defined `tmax_octnov` (mean daily Tmax since 1 October, up to the cutoff). 3,306 rows, 187 with a presence.
+- **Temperature quantity: the anomaly `A`** = `tmax_octnov` minus the cell's mean `tmax_octnov` for the same ISO week over the training seasons (weather only). An anomaly separates "a warmer autumn than usual here" from "a warm place". `clim_tmax` already carries the latter.
+- **Model M1-H4:** M1 plus unpenalised β_a·A + β_b·A·(`clim_tmax` − 21.32).
+- **Slopes:** s(c) = 1.3·(β_a + β_b·(c − 21.32)) is the effect of a +1 s.d. (1.3 K) warmer autumn in cells with climate c, logit scale, with a 95% interval.
+    - Cold cells: s_cold at c = 17.52 °C.
+    - Warm cells: s_warm at c = 22.60 °C.
+    - Their difference: Δ = s_warm − s_cold.
+- **Practical margin:** 0.223 logit (odds ratio 1.25) per s.d., as for H2 and H14.
+- **Decision:**
+    - **Supported:** s_cold's lower bound > 0, s_warm's upper bound < 0, and Δ's upper bound < −0.223. That is the sign switch the hypothesis states, with a practically relevant difference.
+    - **Not supported:** Δ's lower bound > −0.223. A practically relevant decline of the temperature effect from cold to warm cells is then excluded; this covers an opposite gradient.
+    - **Inconclusive:** any other outcome.
+- **Descriptive note:** if Δ's upper bound < −0.223 but one end is not clear, it is reported as "gradient without a clear sign switch". This is not a separate verdict.
+- **Also reported, not used in the decision:** spatial-CV deviance (October–December) of M1-H4 vs M1 on the same rows, with folds won.
+- **Limits `[INF]`:** the 10th–90th range of `clim_tmax` (17.5–22.6 °C) excludes the coldest montane and subalpine cells, where the literature places the positive effect. The cold end is extrapolated thinly.
+
 ## H14 confirmatory test on the frozen test seasons
 
 ### Specification (pre-registered 2026-11-05)

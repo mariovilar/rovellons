@@ -30,8 +30,8 @@ COLUMNS = [
     *[f"p_{n}d" for n in RAIN_WINDOWS],
     *HEURISTIC_INPUTS,
 ]
-# Null by definition (weekly-table.md): before 1 August; dry 28-day windows.
-NULLABLE = {"tmax_augsep", "p_28d_maxshare"}
+# Null by definition (weekly-table.md): before 1 August / 1 October; dry 28-day windows.
+NULLABLE = {"tmax_augsep", "tmax_octnov", "p_28d_maxshare"}
 
 
 def _shrunk(y: pl.Expr, n: pl.Expr, prior: pl.Expr | float) -> pl.Expr:
