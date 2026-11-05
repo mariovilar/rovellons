@@ -12,7 +12,6 @@ import polars as pl
 
 from rovellons import baselines, effects, metrics, models, paths
 
-LAM = effects.LAM
 LAG_BLOCKS = ["p_7d", "p_d8_14", "p_d15_21", "p_d22_28", "p_d29_35"]
 H1_SMOOTH = [*LAG_BLOCKS, *models.SMOOTH[1:]]  # lag blocks replace p_28d
 H1_SUPPORT_BLOCKS = ("p_d8_14", "p_d15_21")
@@ -63,9 +62,9 @@ def _cv_deviance(rows: pl.DataFrame, predictor, months: tuple[int, ...]) -> floa
     )
 
 
-def run_h1(rows: pl.DataFrame) -> dict:
+def run_h1(rows: pl.DataFrame, lam: models.Lams) -> dict:
     X, y, w = models.expand(rows, H1_SMOOTH)
-    gam = models.gam(LAM, len(H1_SMOOTH)).fit(X, y, weights=w)
+    gam = models.gam(lam, len(H1_SMOOTH)).fit(X, y, weights=w)
     summary = effects.smooth_summary(gam, models.features(rows, H1_SMOOTH), H1_SMOOTH)
     blocks = [
         {k: v for k, v in t.items() if k != "curve"} for t in summary if t["term"] in LAG_BLOCKS
@@ -76,8 +75,8 @@ def run_h1(rows: pl.DataFrame) -> dict:
         "curves": {t["term"]: t["curve"] for t in summary if t["term"] in LAG_BLOCKS},
         "decision": h1_decision(blocks),
         "spatial_cv_deviance_sep_dec": {
-            "m1_h1": _cv_deviance(rows, models.gam_predictor(LAM, H1_SMOOTH), sep_dec),
-            "m1": _cv_deviance(rows, models.gam_predictor(LAM), sep_dec),
+            "m1_h1": _cv_deviance(rows, models.gam_predictor(lam, H1_SMOOTH), sep_dec),
+            "m1": _cv_deviance(rows, models.gam_predictor(lam), sep_dec),
         },
     }
 
@@ -86,7 +85,7 @@ def _with_step(rows: pl.DataFrame, b: float) -> pl.DataFrame:
     return rows.with_columns((pl.col("p_sep") >= b).cast(pl.Float64).alias("sep_step"))
 
 
-def run_h14(rows: pl.DataFrame) -> dict:
+def run_h14(rows: pl.DataFrame, lam: models.Lams) -> dict:
     sub = rows.filter(pl.col("week_start").dt.month().is_in(H14_MONTHS))
     profile = []
     for b in H14_BREAKPOINTS:
@@ -95,7 +94,7 @@ def run_h14(rows: pl.DataFrame) -> dict:
         if share_above in (0.0, 1.0):  # no contrast at this breakpoint
             continue
         X, y, w = models.expand(data, models.SMOOTH, ("sep_step",))
-        gam = models.gam(LAM, n_linear=1).fit(X, y, weights=w)
+        gam = models.gam(lam, n_linear=1).fit(X, y, weights=w)
         p = gam.predict_proba(models.features(data, models.SMOOTH, ("sep_step",)))
         idx = gam.terms.get_coef_indices(len(models.SMOOTH) + 1)[0]
         beta = float(gam.coef_[idx])
@@ -118,8 +117,8 @@ def run_h14(rows: pl.DataFrame) -> dict:
     interval = (min(inside), max(inside))
     preset = _with_step(sub, H14_PRESET_MM)
     months = H14_MONTHS
-    cv_step = _cv_deviance(preset, models.gam_predictor(LAM, models.SMOOTH, ("sep_step",)), months)
-    cv_m1 = _cv_deviance(sub, models.gam_predictor(LAM), months)
+    cv_step = _cv_deviance(preset, models.gam_predictor(lam, models.SMOOTH, ("sep_step",)), months)
+    cv_m1 = _cv_deviance(sub, models.gam_predictor(lam), months)
     return {
         "rows": sub.height,
         "presence_cell_weeks": int(sub["pres"].sum()),
@@ -133,11 +132,12 @@ def run_h14(rows: pl.DataFrame) -> dict:
 
 def run() -> dict:
     rows = baselines.training_rows(COLUMNS)
+    lam = models.tuned_lams()
     results = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
-        "lam": LAM,
-        "H1": run_h1(rows),
-        "H14": run_h14(rows),
+        "lams": list(lam),
+        "H1": run_h1(rows, lam),
+        "H14": run_h14(rows, lam),
     }
     (paths.processed() / "hypothesis_tests.json").write_text(json.dumps(results, indent=2))
     return {

@@ -23,15 +23,15 @@ from pygam import LogisticGAM, l
 
 from rovellons import baselines, metrics, models, paths
 
-LAM = 100.0  # chosen by environmental CV for M1 (docs/modeling/m1.md)
 QUANTILES = (0.05, 0.95)
 GRID_POINTS = 25
 Z95 = 1.959964
 
 
-def fit_main(rows: pl.DataFrame, lam: float = LAM) -> LogisticGAM:
+def fit_main(rows: pl.DataFrame, lam: models.Lams | None = None) -> LogisticGAM:
+    """Main model with the tuned penalties (``models.tuned_lams``) unless ``lam`` is given."""
     X, y, w = models.expand(rows)
-    return models.gam(lam).fit(X, y, weights=w)
+    return models.gam(lam or models.tuned_lams()).fit(X, y, weights=w)
 
 
 def effort_matrix(rows: pl.DataFrame) -> np.ndarray:
@@ -40,9 +40,9 @@ def effort_matrix(rows: pl.DataFrame) -> np.ndarray:
     return np.column_stack([models.features(rows), log_effort])
 
 
-def fit_effort(rows: pl.DataFrame, lam: float = LAM) -> LogisticGAM:
+def fit_effort(rows: pl.DataFrame, lam: models.Lams | None = None) -> LogisticGAM:
     """Sensitivity model; the effort coefficient is unpenalised (estimated freely)."""
-    terms = models.gam_terms(lam) + l(len(models.FEATURES), penalties=None)
+    terms = models.gam_terms(lam or models.tuned_lams()) + l(len(models.FEATURES), penalties=None)
     return LogisticGAM(terms).fit(effort_matrix(rows), rows["pres"].to_numpy().astype(float))
 
 
@@ -195,7 +195,7 @@ def run() -> dict:
     e_idx = sens.terms.get_coef_indices(effort_idx)
     results = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
-        "lam": LAM,
+        "lams": list(models.tuned_lams()),
         "training_cell_weeks": rows.height,
         "main": {
             "contrasts": main_c,

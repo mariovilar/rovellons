@@ -3,7 +3,9 @@
 Both fit the binomial share of ADR-0015 as weighted Bernoulli rows: each cell-week gives a
 success row (weight ``n_pres_obsdays``) and a failure row (``n_bg_obsdays - n_pres_obsdays``).
 Hyperparameters are chosen by environmental-CV deviance, September–December; scores are then
-reported under spatial and environmental CV, next to the baselines.
+reported under spatial and environmental CV, next to the baselines. The GAM has two penalties
+(ADR-0016 amendment of 2026-11-05): one for the single smooths, one for the week × climate
+tensor. Later steps read the chosen pair from ``m1.json`` through ``tuned_lams``.
 """
 
 import json
@@ -19,7 +21,8 @@ from rovellons import baselines, metrics, paths
 SMOOTH = ["p_28d", "wet_28d", "p_season", "tmax_14d", "tmin_14d"]
 FEATURES = [*SMOOTH, "week_phase", "clim_tmax"]
 COLUMNS = [*baselines.COLUMNS, "wet_28d", "p_season", "tmax_14d", "tmin_14d"]
-GAM_LAMBDAS = (0.1, 1.0, 10.0, 100.0, 1000.0)
+GAM_LAM_SMOOTH = (10.0, 100.0, 1000.0, 10000.0)
+GAM_LAM_TENSOR = (0.1, 1.0, 10.0, 100.0)
 BOOST_GRID = [
     {"learning_rate": lr, "max_depth": depth, "max_iter": iters}
     for lr in (0.01, 0.03, 0.1)
@@ -58,28 +61,37 @@ def expand(
     return X[keep], y[keep], w[keep]
 
 
-def gam_terms(lam: float, n_smooth: int = len(SMOOTH), n_linear: int = 0):
+Lams = float | tuple[float, float]
+
+
+def _pair(lam: Lams) -> tuple[float, float]:
+    """(single smooths, tensor); a single number sets both."""
+    return (lam, lam) if isinstance(lam, int | float) else (float(lam[0]), float(lam[1]))
+
+
+def gam_terms(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = 0):
     """M1-shaped terms: one smooth per column, the week × climate tensor, unpenalised linears.
 
-    Each term carries its own ``lam``, so extra terms can have a different penalty.
+    Each term carries its own ``lam``: ``lam = (smooths, tensor)``.
     """
+    lam_s, lam_te = _pair(lam)
     week, clim = n_smooth, n_smooth + 1
-    terms = s(0, lam=lam)
+    terms = s(0, lam=lam_s)
     for i in range(1, n_smooth):
-        terms += s(i, lam=lam)
+        terms += s(i, lam=lam_s)
     terms += te(
-        week, clim, basis=["cp", "ps"], edge_knots=[[0, 1], None], n_splines=[10, 6], lam=lam
+        week, clim, basis=["cp", "ps"], edge_knots=[[0, 1], None], n_splines=[10, 6], lam=lam_te
     )
     for j in range(n_linear):
         terms += l(n_smooth + 2 + j, penalties=None)
     return terms
 
 
-def gam(lam: float, n_smooth: int = len(SMOOTH), n_linear: int = 0) -> LogisticGAM:
+def gam(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = 0) -> LogisticGAM:
     return LogisticGAM(gam_terms(lam, n_smooth, n_linear))
 
 
-def gam_predictor(lam: float, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()):
+def gam_predictor(lam: Lams, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()):
     def predict(train: pl.DataFrame, test: pl.DataFrame) -> np.ndarray:
         X, y, w = expand(train, smooth, linear)
         model = gam(lam, len(smooth), len(linear)).fit(X, y, weights=w)
@@ -113,9 +125,19 @@ def tune(rows: pl.DataFrame, candidates: dict) -> tuple[str, list[dict]]:
     return min(scores, key=lambda r: r["deviance"])["candidate"], scores
 
 
+def tuned_lams() -> tuple[float, float]:
+    """The (smooths, tensor) penalties chosen by ``rovellons evaluate m1``."""
+    path = paths.processed() / "m1.json"
+    if not path.exists():
+        raise FileNotFoundError("run `rovellons evaluate m1` first: it tunes the GAM penalties")
+    lam_s, lam_te = json.loads(path.read_text())["tuning"]["gam"]["chosen_lams"]
+    return float(lam_s), float(lam_te)
+
+
 def run() -> dict:
     rows = baselines.training_rows(COLUMNS)
-    gam_candidates = {f"gam_lam{lam:g}": gam_predictor(lam) for lam in GAM_LAMBDAS}
+    grid = {f"gam_s{a:g}_te{b:g}": (a, b) for a in GAM_LAM_SMOOTH for b in GAM_LAM_TENSOR}
+    gam_candidates = {name: gam_predictor(lams) for name, lams in grid.items()}
     boost_candidates = {
         "boost_lr{learning_rate}_d{max_depth}_n{max_iter}".format(**p): boost_predictor(p)
         for p in BOOST_GRID
@@ -130,7 +152,11 @@ def run() -> dict:
     results = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "tuning": {
-            "gam": {"chosen": best_gam, "env_cv_sep_dec": gam_scores},
+            "gam": {
+                "chosen": best_gam,
+                "chosen_lams": list(grid[best_gam]),
+                "env_cv_sep_dec": gam_scores,
+            },
             "boost": {"chosen": best_boost, "env_cv_sep_dec": boost_scores},
         },
         "schemes": {},

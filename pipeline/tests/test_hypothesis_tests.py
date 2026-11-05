@@ -95,14 +95,14 @@ def h_rows(n, seed, lag_block=None, sep_threshold=None):
 
 
 def test_h1_finds_the_simulated_lag_block():
-    out = ht.run_h1(h_rows(3000, seed=5, lag_block="p_d15_21"))
+    out = ht.run_h1(h_rows(3000, seed=5, lag_block="p_d15_21"), 100.0)
     top = max(out["contrasts"], key=lambda r: r["estimate"])
     assert top["term"] == "p_d15_21" and top["lo"] > 0
     assert out["decision"] == "supported"
 
 
 def test_h14_profile_finds_the_simulated_breakpoint():
-    out = ht.run_h14(h_rows(3000, seed=6, sep_threshold=90))
+    out = ht.run_h14(h_rows(3000, seed=6, sep_threshold=90), 100.0)
     assert abs(out["best"]["breakpoint_mm"] - 90) <= 10
     assert out["profile_interval_mm"][0] <= 90 <= out["profile_interval_mm"][1]
     assert out["best"]["lo"] > 0

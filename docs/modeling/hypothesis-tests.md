@@ -4,7 +4,7 @@ Tests of register entries ([hypotheses](hypotheses.md)) built as models nested o
 
 - **Pre-registration:** each test's specification and decision rules were committed **before** the test was run. The results sections were added afterwards. The specification is our own design `[INF]`: ADR-0005 asks for a test plan, not for these thresholds.
 - **Data:** training seasons only (≤ 2022), cell-weeks with fungal effort, the binomial share of ADR-0015.
-- **Settings:** λ = 100 (M1's tuned value) for every smooth.
+- **Settings:** M1's tuned penalties, read from `m1.json`. Since the ADR-0016 amendment of 2026-11-05 these are λ_smooth = 100 and λ_tensor = 1. The first run used λ = 100 for every term.
 - **Intervals:** 95% model-based intervals from `pygam`'s covariance, conditional on λ.
 - **Effect sizes:** a smooth's effect is its 5th → 95th training-percentile contrast on the logit scale, other inputs at their medians, as in [M1](m1.md#partial-effects-and-the-effort-sensitivity-model).
 
@@ -40,59 +40,61 @@ Tests of register entries ([hypotheses](hypotheses.md)) built as models nested o
     - **Not supported:** β's interval at b̂ includes 0. If β > 0 is clear but the profile interval excludes 60–80 mm, the result is "not supported as stated", and the location is reported.
     - **Inconclusive:** any other outcome.
 
-## Results (run 2026-11-05)
+## Results
 
-To reproduce: `rovellons build folds`, then `rovellons evaluate hypotheses`. Full output goes to `data/processed/hypothesis_tests.json`.
+To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons evaluate hypotheses`. Full output goes to `data/processed/hypothesis_tests.json`.
+
+!!! note "History"
+    First run 2026-11-05 with one shared λ = 100. Rerun the same day with the two tuned penalties of the ADR-0016 amendment. The tables give the current run. Where the first run differs, that is said explicitly.
 
 ### H1 `[DATA]`
 
-| Lag block (days before the cutoff) | Lags covered | Contrast, 5th → 95th percentile (≈0 → ≈62 mm) |
-|---|---|---|
-| 1–7 | 2–14 days | +0.17 [−0.27, +0.62] |
-| 8–14 | 9–21 days | **+0.71 [+0.25, +1.16]** |
-| 15–21 | 16–28 days | +0.56 [+0.14, +0.97] |
-| 22–28 | 23–35 days | +0.70 [+0.28, +1.12] |
-| 29–35 | 30–42 days | +0.25 [−0.12, +0.62] |
+| Lag block (days before the cutoff) | Lags covered | Contrast, 5th → 95th percentile (≈0 → ≈62 mm) | First run (λ = 100) |
+|---|---|---|---|
+| 1–7 | 2–14 days | +0.10 [−0.34, +0.55] | +0.17 |
+| 8–14 | 9–21 days | **+0.61 [+0.16, +1.07]** | +0.71 |
+| 15–21 | 16–28 days | +0.53 [+0.11, +0.94] | +0.56 |
+| 22–28 | 23–35 days | **+0.68 [+0.26, +1.10]** | +0.70 |
+| 29–35 | 30–42 days | +0.18 [−0.19, +0.55] | +0.25 |
 
-- **Pre-registered rule: supported.** The largest positive contrast is block 8–14, its interval excludes 0, and block 1–7 is smaller.
-- **Also reported:** spatial-CV deviance, September–December. M1-H1 scores 0.3674 and M1 scores 0.3684, so splitting the 28 days into blocks improves prediction by 0.3%.
-- **Caveat `[INF]`:** blocks 8–14, 15–21 and 22–28 are indistinguishable (+0.71, +0.56, +0.70, with overlapping intervals).
-    - The data support a **broad lag**: rain 1–4 weeks before the response week matters, and rain in the last week does not detectably matter.
-    - They do not support a sharp 15–20-day lag.
-    - The rule was too weak: it did not require the 15–20-day blocks to beat the later blocks. A sharper test needs daily dates at record level, as the [weekly table](../data/weekly-table.md#known-limitations-inf) already notes.
+- **Pre-registered rule: not-supported** in the current run. The largest positive contrast with an interval excluding 0 is block 22–28 (+0.68), which beats block 8–14 (+0.61) by 0.07. In the first run, block 8–14 led by 0.01, and the same rule said **supported**.
+- **Also reported:** spatial-CV deviance, September–December. M1-H1 scores 0.3651 and M1 scores 0.3658, so splitting the 28 days into blocks improves prediction by 0.2%.
+- **Reading `[INF]`:**
+    - Blocks 8–14, 15–21 and 22–28 are indistinguishable: their differences, 0.01 to 0.15, are far inside their intervals of about ±0.43.
+    - The rule's verdict flips between runs on noise. What the data show is stable across both runs: a **broad lag**, where rain 1–4 weeks before the response week raises the share and rain in the last week does not detectably do so.
+    - A sharp 15–20-day lag is neither shown nor excluded.
+- **Status:** pending the owner. This is the same kind of degenerate outcome as H14 (see the register).
+- **A sharper test** needs daily dates at record level, as the [weekly table](../data/weekly-table.md#known-limitations-inf) already notes. Its rule must require the 15–20-day lags to beat their neighbours by a margin.
 
 ### H14 `[DATA]`
 
 - **Data:** 3,345 cell-weeks starting October–December, 188 of them with a presence.
 
-| Breakpoint *b* | Rows above *b* | Step β (logit) |
+| Breakpoint *b* | Rows above *b* | Step β (logit), current run |
 |---|---|---|
-| 20 mm | 97.5% (the 85 rows below have no presence) | 16.6 [−4,121, +4,154]: separation, meaningless |
+| 20 mm (b̂ in the current run) | 97.5% (the 85 rows below have no presence) | 16.5 [−4,057, +4,090]: separation, meaningless |
 | **70 mm** (literature midpoint) | 63.2% | **−0.21 [−0.58, +0.15]** |
-| 190 mm (b̂, lowest deviance) | 1.6% (54 rows, 7 with a presence) | +0.89 [+0.12, +1.67] |
+| 190 mm (b̂ in the first run) | 1.6% (54 rows, 7 with a presence) | +0.89 in the first run [+0.12, +1.67] |
 
-- **Profile:** the deviance profile is flat. Every breakpoint lies within 5 deviance units of the minimum. The set within 3.84 is not contiguous: 20, 40, 50, 70, 80, 90, 110, 120, 160–200 mm.
-- **Spatial-CV deviance, October–December:** M1-H14 at 70 mm scores 0.351290, and M1 scores 0.351293.
-- **Pre-registered rule: supported.** β > 0 is clear at b̂; the "interval" 20–200 mm overlaps 60–80 mm; the CV deviance at 70 mm is not worse than M1's.
+- **Profile:** the deviance profile is flat. Every breakpoint lies within 4.6 deviance units of the minimum. The set within 3.84 is not contiguous: 20, 40, 50, 70, 80, 90, 110, 120, 160–200 mm.
+- **Spatial-CV deviance, October–December:** M1-H14 at 70 mm scores 0.351233, and M1 scores 0.351227.
+- **Pre-registered rule, current run: not-supported.** b̂ = 20 mm, where the step's interval includes 0.
+- **Pre-registered rule, first run: supported.** b̂ = 190 mm, the "interval" 20–200 mm, and a CV tie.
+- **Why both verdicts are degenerate:**
+    1. b̂ falls on a separation artefact (20 mm) or on 1.6% of rows (190 mm).
+    2. The profile interval spans the whole grid, so its overlap with 60–80 mm says nothing.
+    3. "Not worse" is decided by a tie in the sixth decimal.
 
-**Deviation from the pre-registration: we report H14 as `inconclusive`, not `supported`.** Each condition of the rule holds only in a degenerate way:
-
-1. b̂ = 190 mm rests on 54 cell-weeks (1.6% of rows) in the tail.
-2. The profile interval spans the whole grid, so its overlap with 60–80 mm says nothing.
-3. "Not worse" holds through a tie in the sixth decimal.
-
-At the literature threshold itself (70 mm), the step is null: −0.21 [−0.58, +0.15]. This is a defect of our rule, found after seeing the result, and we state it as such. The owner decides the final status.
+**Owner's decision (2026-11-05): H14 is `inconclusive`** (option A), overriding the pre-registered rule. A confirmatory test of a corrected rule is possible only on data not yet seen. The frozen test seasons 2023–2025 qualify, if the corrected rule is pre-registered before they are opened.
 
 **Reading `[INF]`:**
 
-- **No evidence of a 60–80 mm September step in this estimand.** It does not contradict [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md): their step is in annual yield, while ours is the share of fungal records. A threshold in rain that is common to all fungi would cancel in the share (ADR-0015).
-
-### Smoothing caveat (added after the `mgcv` cross-check) `[INF]`
-
-Both tests use `pygam` with one shared λ = 100. The [`mgcv` cross-check of M1](m1.md#cross-check-with-mgcv-adr-0010) shows that this λ over-smooths the week × climate term, and that the M1 rain effect weakens with per-term REML smoothing. The H1 block contrasts may shrink in the same way. A rerun is due once the smoothing of M1 is settled.
+- **No evidence of a 60–80 mm September step in this estimand.** At 70 mm the step is −0.21 [−0.58, +0.15].
+- **This does not contradict [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md):** their step is in annual yield, while ours is the share of fungal records. A threshold in rain that is common to all fungi would cancel in the share (ADR-0015).
 
 ### Lessons for later pre-registrations `[INF]`
 
 - **Breakpoints:** require a minimum share of rows on each side of *b* (e.g. ≥ 10%), and a contiguous profile interval narrower than a stated width.
 - **"Not worse":** state a margin, not a bare inequality.
+- **"The largest" between noisy estimates:** require the target to beat the others by a stated margin, or by non-overlapping intervals. Otherwise the verdict flips with small model changes, as H1 did between the two runs.
 - **Lags:** require the target blocks to beat the neighbouring blocks, not only the first one.

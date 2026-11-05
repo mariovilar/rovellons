@@ -82,3 +82,22 @@ def test_tune_picks_the_lowest_deviance():
     candidates = {"good": good, "bad": lambda train, test: np.full(test.height, 0.9)}
     best, scores = models.tune(data, candidates)
     assert best == "good" and {s["candidate"] for s in scores} == {"good", "bad"}
+
+
+def test_gam_has_separate_penalties_for_smooths_and_tensor():
+    gam = models.gam((1000.0, 0.1))
+    lams = [t.lam for t in gam.terms if not t.isintercept]
+    assert lams[: len(models.SMOOTH)] == [[1000.0]] * len(models.SMOOTH)
+    assert lams[len(models.SMOOTH)] == [[0.1], [0.1]]  # tensor: one per margin
+    assert models._pair(5.0) == (5.0, 5.0)
+
+
+def test_tuned_lams_come_from_the_m1_tuning(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    with pytest.raises(FileNotFoundError):
+        models.tuned_lams()
+    (tmp_path / "processed").mkdir(exist_ok=True)  # tuned_lams already made it
+    (tmp_path / "processed" / "m1.json").write_text(
+        '{"tuning": {"gam": {"chosen_lams": [1000, 1]}}}'
+    )
+    assert models.tuned_lams() == (1000.0, 1.0)

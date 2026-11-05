@@ -33,8 +33,8 @@
 | Tensor smooth | ISO week of year (cyclic basis) × `clim_tmax`. `clim_tmax` is the cell's mean daily Tmax for August–November over the training seasons, from its ERA5-Land point: a continuous stand-in for region and altitude |
 
 4. **Later terms:** every other variable enters later, through the hypothesis that names it, as a nested comparison against M1. Examples: the lagged blocks for H1, `p_sep` for H14.
-5. **Tuning:**
-    - GAM: one smoothing multiplier, shared by all terms, picked from a log grid.
+5. **Tuning** (amended 2026-11-05, see [Amendment](#amendment-2026-11-05-two-smoothing-penalties)):
+    - GAM: two smoothing penalties, one shared by the single smooths and one for the week × climate tensor, picked from a 2-D log grid. Originally: one multiplier shared by all terms.
     - Boosting: learning rate, depth and number of iterations, from a small grid.
     - Both are chosen by mean binomial deviance under environmental CV (ADR-0008, ADR-0015).
     - Scores are then reported under spatial and environmental CV. The primary window is September–December, and models are compared with the baselines.
@@ -52,3 +52,14 @@
 - **Boosting as the main model:** more flexible, but its rain curves can be read only through partial dependence (owner's choice).
 - **All ~30 weather variables, penalised:** correlated inputs make the terms hard to read.
 - **Week × climate cluster as a factor:** undefined under environmental CV.
+
+## Amendment 2026-11-05: two smoothing penalties
+
+The owner approved replacing the single shared penalty after the `mgcv` cross-check ([M1](../modeling/m1.md#cross-check-with-mgcv-adr-0010)). Status stays Proposed.
+
+| Fact (2026-11-05) | Evidence |
+|---|---|
+| With λ = 100 for all terms, `pygam` gives the week × climate tensor 4.7 effective degrees of freedom. `mgcv` REML, with one penalty per term and the same bases, gives it 13.9, and shrinks `wet_28d`, `p_season` and `tmax_14d` to straight lines | `reference/m1/m1_crosscheck.R` `[DATA]` |
+| The M1 conclusions moved with the smoothing. The 28-day rain contrast fell from +1.15 to +0.79 (interval reaching 0), and warmer fortnights turned from −0.65 (not clear) to −1.88 (clear) | same `[DATA]` |
+
+Decision: tune λ_smooth ∈ {10, 100, 1000, 10000} × λ_tensor ∈ {0.1, 1, 10, 100} under environmental CV. Result `[DATA]`: λ_smooth = 100, λ_tensor = 1. The tensor gets 6.4 effective degrees of freedom, environmental-CV deviance falls from 0.3760 to 0.3725, and the `pygam`–`mgcv` fitted logits correlate at 0.985 (from 0.962) ([M1](../modeling/m1.md)). Effects and hypothesis tests read the chosen pair from the tuning output, so they cannot drift from it. One penalty per term would be finer but needs a 6-D search; it stays an option if the `mgcv` check still disagrees.
