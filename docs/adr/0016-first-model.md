@@ -22,11 +22,12 @@
 2. **Reference model: gradient boosting.**
     - **Library:** scikit-learn `HistGradientBoostingClassifier`, on the same weighted rows and with the same inputs.
     - **Purpose:** it shows how much signal the GAM's smooth additive form leaves out. It is not a candidate for hypothesis tests.
-3. **Terms of the first model (M1):**
+3. **Terms of the first model (M1)** (rain terms amended 2026-11-05, see [Amendment 2](#amendment-2-2026-11-05-parametric-rain-terms)):
 
 | Term | Variables (from the [weekly table](../data/weekly-table.md)) |
 |---|---|
-| Smooth | `p_28d` (rain, 28 days) |
+| Unpenalised linear | `p_28d` + √`p_28d` (rain, 28 days; hump form from H3a). Originally a smooth of `p_28d` |
+| Unpenalised linear | `p_oct` + √`p_oct` in weeks starting November–December, 0 otherwise (October rain; from H3b). Originally absent |
 | Smooth | `wet_28d` (rain days, 28 days) |
 | Smooth | `p_season` (rain since 1 August) |
 | Smooth | `tmax_14d`, `tmin_14d` (one smooth each) |
@@ -63,3 +64,32 @@ The owner approved replacing the single shared penalty after the `mgcv` cross-ch
 | The M1 conclusions moved with the smoothing. The 28-day rain contrast fell from +1.15 to +0.79 (interval reaching 0), and warmer fortnights turned from −0.65 (not clear) to −1.88 (clear) | same `[DATA]` |
 
 Decision: tune λ_smooth ∈ {10, 100, 1000, 10000} × λ_tensor ∈ {0.1, 1, 10, 100} under environmental CV. Result `[DATA]`: λ_smooth = 100, λ_tensor = 1. The tensor gets 6.4 effective degrees of freedom, environmental-CV deviance falls from 0.3760 to 0.3725, and the `pygam`–`mgcv` fitted logits correlate at 0.985 (from 0.962) ([M1](../modeling/m1.md)). Effects and hypothesis tests read the chosen pair from the tuning output, so they cannot drift from it. One penalty per term would be finer but needs a 6-D search; it stays an option if the `mgcv` check still disagrees.
+
+## Amendment 2 (2026-11-05): parametric rain terms
+
+The owner approved two changes to M1's terms after the pre-registered H3 tests ([hypothesis tests](../modeling/hypothesis-tests.md#h3a-data)). Status stays Proposed.
+
+| Fact (2026-11-05, training seasons) | Evidence |
+|---|---|
+| The hump form P + √P of the 28-day rain beats the linear and log forms (8 and 9 of 10 spatial folds) and ties the spline (5 of 10). Within the data it is mostly saturating, with an optimum of ≈136 mm | H3a `[DATA]` |
+| In weeks starting November–December, October rain as P + √P improves spatial-CV deviance by 1.2% (0.3532 → 0.3490). Its shape is a U with a minimum at ≈106 mm, not the published hump | H3b `[DATA]` |
+
+Decision:
+
+1. Replace `s(p_28d)` with unpenalised `p_28d` + √`p_28d`.
+2. Add unpenalised `p_oct` + √`p_oct`, active in weeks starting November–December and 0 otherwise.
+
+The penalties are retuned with the same grid. Every test nested on M1 (H1, H2, H3, H14) and the `mgcv` check are rerun on the new definition. Their texts state the current results.
+
+Consequences:
+
+- **Two rain terms share information early in November.** In the first week of November, `p_28d` and `p_oct` correlate at 0.89, against 0.36 over all November–December rows `[DATA]`. Their separate effects are poorly identified there.
+- **The October term follows a shape found on the same training data,** so its CV gain is optimistic until the test seasons are scored.
+
+Result `[DATA]` ([M1](../modeling/m1.md)):
+
+- **Retuned penalties:** λ_smooth = 1000, λ_tensor = 1.
+- **Spatial-CV deviance:** unchanged (0.3658).
+- **Environmental-CV deviance:** 0.3725 → 0.3713.
+- **`pygam` vs `mgcv`:** they now agree on the rain effect (+1.41 vs +1.25). Fitted logits correlate at 0.986.
+- **October term:** inside M1 it is nearly monotone, not the U seen on November–December rows alone, so it is kept for prediction and its shape is not interpreted.

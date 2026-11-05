@@ -4,6 +4,10 @@ Methodological lessons learned while building and testing the models, newest fir
 
 | Date | Lesson | Where |
 |---|---|---|
+| 2026-11-05 | **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report each run's verdict and the stable part (the shape, the broad lag) | [Hypothesis tests](hypothesis-tests.md#results) |
+| 2026-11-05 | **A shape fitted on a subset need not hold in the full model.** October rain is a U on November–December rows (H3b) but nearly monotone inside M1 on all weeks. Keep such terms for prediction; don't interpret the shape | [M1](m1.md), [H3b](hypothesis-tests.md#h3b-data) |
+| 2026-11-05 | **Synthetic tests must not reuse a generator's seed.** Two `default_rng(7)` streams made the simulated `p_oct` exactly 2 × `p_28d`. A penalised smooth hid it; unpenalised parametric terms exposed it as biased estimates. Give each simulated input its own seed | `tests/test_hypothesis_tests.py` |
+| 2026-11-05 | **A parametric term removes smoothing sensitivity.** The 28-day rain effect, which depended on the smoothing method as a spline (`pygam` +1.15 vs `mgcv` +0.79), agrees as P + √P (+1.41 vs +1.25) | [M1 cross-check](m1.md#cross-check-with-mgcv-adr-0010) |
 | 2026-11-05 | **Every decision path needs a margin.** H3b's "not supported" turned on a lower bound of +0.03 | [H3b](hypothesis-tests.md#h3b-data) |
 | 2026-11-05 | **Inspect the fitted shape before naming it.** P + √P is monotone, a hump or a U depending on the signs. H3a's "hump" saturates within the data; H3b's is a U | [H3](hypothesis-tests.md#h3a-data) |
 | 2026-11-05 | **Polars date parts are small integers.** `dt.month()` is Int8, so `month * 100` overflows silently: the heuristic's season gate would have scored every week 0. A unit test with known scores caught it. Cast before arithmetic, and test every rule against hand-computed values | [Heuristic](heuristic.md), `baselines.heuristic_score` |

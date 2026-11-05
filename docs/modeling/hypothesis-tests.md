@@ -147,98 +147,135 @@ The training-season test of H14 is `inconclusive` (owner, 2026-11-05) and those 
 
 ## Results
 
-To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons evaluate hypotheses`. H3 was run 2026-11-05 with the two tuned penalties only. Full output goes to `data/processed/hypothesis_tests.json`.
+To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons evaluate hypotheses`. Full output goes to `data/processed/hypothesis_tests.json`.
 
-!!! note "History"
-    First run 2026-11-05 with one shared λ = 100. Rerun the same day with the two tuned penalties of the ADR-0016 amendment. The tables give the current run. Where the first run differs, that is said explicitly.
+!!! note "History (2026-11-05)"
+    All tests are nested on M1 and were rerun each time M1 changed:
+
+    - **Run 1:** v1, one penalty λ = 100.
+    - **Run 2:** amendment 1, two penalties.
+    - **Run 3 (current):** amendment 2, parametric rain terms, λ_smooth = 1000, λ_tensor = 1.
+
+    H3 was first run with run 2's model, and H2 first with run 2's model too. The tables give run 3. Verdicts of earlier runs are listed where they differ.
 
 ### H1 `[DATA]`
 
-| Lag block (days before the cutoff) | Lags covered | Contrast, 5th → 95th percentile (≈0 → ≈62 mm) | First run (λ = 100) |
-|---|---|---|---|
-| 1–7 | 2–14 days | +0.10 [−0.34, +0.55] | +0.17 |
-| 8–14 | 9–21 days | **+0.61 [+0.16, +1.07]** | +0.71 |
-| 15–21 | 16–28 days | +0.53 [+0.11, +0.94] | +0.56 |
-| 22–28 | 23–35 days | **+0.68 [+0.26, +1.10]** | +0.70 |
-| 29–35 | 30–42 days | +0.18 [−0.19, +0.55] | +0.25 |
+| Lag block (days before the cutoff) | Lags covered | Contrast, 5th → 95th percentile (≈0 → ≈62 mm) |
+|---|---|---|
+| 1–7 | 2–14 days | −0.01 [−0.40, +0.38] |
+| 8–14 | 9–21 days | +0.38 [−0.03, +0.79] |
+| 15–21 | 16–28 days | **+0.43 [+0.07, +0.79]** |
+| 22–28 | 23–35 days | +0.38 [+0.00, +0.76] |
+| 29–35 | 30–42 days | +0.21 [−0.13, +0.55] |
 
-- **Pre-registered rule: not-supported** in the current run. The largest positive contrast with an interval excluding 0 is block 22–28 (+0.68), which beats block 8–14 (+0.61) by 0.07. In the first run, block 8–14 led by 0.01, and the same rule said **supported**.
-- **Also reported:** spatial-CV deviance, September–December. M1-H1 scores 0.3651 and M1 scores 0.3658, so splitting the 28 days into blocks improves prediction by 0.2%.
+- **Pre-registered rule, run 3: supported.** Block 15–21 is the largest positive contrast, its interval excludes 0, and block 1–7 is smaller.
+- **Earlier runs:**
+    - Run 1: supported, with block 8–14 largest.
+    - Run 2: not supported, with block 22–28 largest.
+    - The verdict has flipped in each of the three runs.
+- **Also reported:** spatial-CV deviance, September–December. M1-H1 scores 0.3676 and M1 scores 0.3658. With the parametric 28-day term, lag blocks no longer improve prediction (−0.5%).
 - **Reading `[INF]`:**
-    - Blocks 8–14, 15–21 and 22–28 are indistinguishable: their differences, 0.01 to 0.15, are far inside their intervals of about ±0.43.
-    - The rule's verdict flips between runs on noise. What the data show is stable across both runs: a **broad lag**, where rain 1–4 weeks before the response week raises the share and rain in the last week does not detectably do so.
+    - Blocks 8–14, 15–21 and 22–28 are indistinguishable in every run, with differences far inside their intervals.
+    - What stays stable across all runs is a **broad lag**: rain 1–4 weeks before the response week raises the share, and rain in the last week does not detectably do so.
     - A sharp 15–20-day lag is neither shown nor excluded.
-- **Owner's decision (2026-11-05): H1 is `inconclusive`**, overriding the flipping rule (same reasoning as H14). Evidence recorded: a broad 1–4-week lag.
+- **Owner's decision (2026-11-05): H1 is `inconclusive`**, overriding the flipping rule. Run 3 confirms why.
 - **A sharper test** needs daily dates at record level, as the [weekly table](../data/weekly-table.md#known-limitations-inf) already notes. Its rule must require the 15–20-day lags to beat their neighbours by a margin.
+
+### H2 `[DATA]`
+
+- **Data:** 8,126 training cell-weeks (the 17 dry windows excluded), scored on weeks starting September–December.
+
+| Quantity | Run 3 | Run 2 |
+|---|---|---|
+| Spread contrast: (7 days, max share 0.372) → (14 days, max share 0.208) at the median total | +0.12 [−0.21, +0.44] | +0.11 [−0.27, +0.50] |
+| `wet_28d` alone, 3 → 19 days | −0.01 [−0.90, +0.89] | −0.22 [−1.17, +0.73] |
+| `p_28d_maxshare` alone, 0.145 → 0.572 | −0.26 [−0.85, +0.33] | −0.37 [−0.98, +0.25] |
+| Spatial-CV deviance, M1-H2 vs M1 | 0.36635 vs 0.36609 | 0.36636 vs 0.36607 |
+| Folds won by M1-H2 | 4 of 10 | 6 of 10 |
+
+- **Pre-registered rule: inconclusive in both runs.** The interval includes 0 and also reaches above the 0.223 margin.
+
+**Reading `[INF]`:**
+
+- **For equal 28-day totals, spreading the rain over more days shows no detectable benefit for the share.** The point estimate is small and positive (+0.12, an odds ratio of 1.13). The data cannot exclude a benefit of practical size (up to +0.44) or a small harm.
+- **Adding the concentration term does not improve prediction.**
+- **H2 was formulated for fruiting.** As with H14, a pattern common to all fungi would cancel in the share.
 
 ### H3a `[DATA]`
 
-Spatial CV, 10 folds, deviance per observer-day for weeks starting September–December.
+Spatial CV, 10 folds, deviance per observer-day for weeks starting September–December. Every form also carries M1's October term.
 
 | Form of the 28-day rain effect | Pooled deviance | Folds won against linear | against log | against hump | against spline |
 |---|---|---|---|---|---|
-| linear | 0.3686 | — | 3 | 2 | 2 |
-| log | 0.3673 | 7 | — | 1 | 3 |
-| **hump** | **0.3656** | **8** | **9** | — | 5 |
-| spline (M1) | 0.3658 | 8 | 7 | 5 | — |
+| linear | 0.3692 | — | 2 | 2 | 1 |
+| log | 0.3677 | 8 | — | 2 | 5 |
+| **hump** | **0.3658** | **8** | **8** | — | **8** |
+| spline | 0.3674 | 9 | 5 | 2 | — |
 
-- **Pre-registered rule: supported — hump.** The hump beats linear in 8 of 10 folds and log in 9 of 10. It does not beat the spline (5 of 10).
-- **Fitted on all training rows,** the hump is β_P = −0.025 (s.e. 0.009) and β_√P = +0.58 (s.e. 0.18). Its optimum is ≈136 mm in 28 days.
-- **Fitted effect relative to 14 mm** (logit): +1.04 at 50 mm, +1.50 at 100 mm, +1.52 at 172 mm (95th percentile), +1.15 at 250 mm (beyond the 99th percentile, 223 mm).
+- **Pre-registered rule: supported — hump**, in both runs.
+    - Run 3: it beats linear (8 of 10 folds), log (8) and the spline (8).
+    - Run 2: it beat linear (8) and log (9) but tied the spline (5).
+    - Run 3's spline uses λ_smooth = 1000, tuned for the parametric M1, so it is smoother than run 2's. That probably explains why the spline now loses `[INF]`.
+- **Fitted in M1 on all training rows,** the hump is β_P = −0.024 (s.e. 0.008) and β_√P = +0.56 (s.e. 0.17). Its optimum is ≈133 mm in 28 days.
+- **Fitted effect relative to 14 mm** (logit): +1.00 at 50 mm, +1.43 at 100 mm, +1.42 at 172 mm (95th percentile), +1.04 at 250 mm (beyond the 99th percentile, 223 mm).
 
 **Reading `[INF]`:**
 
 - **The share rises steeply up to ≈100 mm of rain in 28 days, then levels off.** The decline past the optimum lies in the top 5% of rows, so the curve is mostly *saturating*. A real decline above ≈170 mm is weakly supported.
-- **The hump ties with the spline:** both describe the same shape, and the parametric form costs nothing in prediction.
 - **Linear in mm** (the analogue of Bonet's exponential yield model) **and log fit worse.** The linear form misses the saturation. The log form saturates too slowly at the low end and never declines.
-- **The ≈136 mm optimum is not a replication of Karavani's ≈125 mm,** despite the similar number. Theirs is monthly October rain against yield; ours is 28-day rain against the share.
+- **The ≈133 mm optimum is not a replication of Karavani's ≈125 mm,** despite the similar number. Theirs is monthly October rain against yield; ours is 28-day rain against the share.
+- **Consequence:** the hump form is now M1's rain term (ADR-0016 amendment 2).
 
 ### H3b `[DATA]`
 
 - **Data:** 1,632 cell-weeks starting November–December, 81 with a presence. `p_oct` 10th–90th percentile: 39–220 mm.
+- **Model:** M1 fitted on these rows, so its October terms are p_oct and √p_oct.
 
-| Quantity | Estimate [95% interval] |
-|---|---|
-| β, `p_oct` | +0.039 [+0.011, +0.066] |
-| β, √`p_oct` | −0.79 [−1.35, −0.24] |
-| Optimum P* | none: the signs are those of a U, not a hump |
-| f(220 mm) − f(125 mm) | **+0.76 [+0.03, +1.49]** |
+| Quantity | Run 3 | Run 2 |
+|---|---|---|
+| β, `p_oct` | +0.027 [+0.002, +0.052] | +0.039 [+0.011, +0.066] |
+| β, √`p_oct` | −0.57 [−1.09, −0.06] | −0.79 [−1.35, −0.24] |
+| Optimum P* | none: U, with a minimum at ≈112 mm | none: U, with a minimum at ≈106 mm |
+| f(220 mm) − f(125 mm) | +0.48 [−0.19, +1.15] | **+0.76 [+0.03, +1.49]** |
+| Spatial-CV deviance, Nov–Dec, with vs without the October terms | 0.3480 vs 0.3502 (−0.6%) | 0.3490 vs 0.3532 (−1.2%) |
+| Pre-registered rule | **inconclusive** | not supported |
 
-- **Fitted effect relative to 125 mm** (logit): +0.60 at 39 mm, +0.22 at 60 mm, −0.01 at 90 mm, +0.18 at 160 mm, +0.76 at 220 mm. The minimum is at ≈106 mm.
-- **Spatial-CV deviance, November–December** (not used in the decision): 0.3490 for the H3b model and 0.3532 for M1, a 1.2% improvement.
-- **Pre-registered rule: not supported.** The share still rises beyond 125 mm: the interval of the 220 − 125 mm contrast excludes 0.
+- **Fitted effect relative to 125 mm, run 3** (logit): +0.50 at 39 mm, +0.21 at 60 mm, +0.02 at 90 mm, +0.11 at 160 mm, +0.48 at 220 mm.
 
 **Reading `[INF]`:**
 
-- **In November–December, the share is lowest after an October of ≈100 mm, and higher after both dry and very wet Octobers.** That is the opposite of Karavani's hump for yield.
-- **The verdict is borderline:** the contrast's lower bound is +0.03. The rule had no margin on this path (a lesson below).
-- **One possible reading within the estimand (ADR-0015):** after a dry October few other fungi fruit, so the *share* of rovellons rises even if rovellons themselves are scarce. This cannot be checked with presence-only data.
-- **The H3b terms improve prediction (−1.2% deviance),** so October rain carries information for the late season that M1's rolling windows miss.
+- **No sign of the published October hump (optimum ≈125 mm) in this estimand.** Fitted on November–December rows, the shape is a U in both runs, the opposite of Karavani's hump for yield.
+- **The verdict moved from "not supported" to "inconclusive"** once M1's rain term changed, because the lower bound crossed 0. The run-2 verdict was already flagged as borderline. The shape itself is stable, but whether the share still rises beyond 125 mm is not.
+- **The shape depends on the rows used.** Fitted inside M1 on all weeks, the October term is nearly monotone increasing (minimum ≈44 mm; see [M1](m1.md)).
+- **One possible reading of the U within the estimand (ADR-0015):** after a dry October few other fungi fruit, so the *share* of rovellons rises even if rovellons themselves are scarce. This cannot be checked with presence-only data.
+- **October rain still improves late-season prediction,** so it stays in M1 for prediction.
 
 ### H14 `[DATA]`
 
 - **Data:** 3,345 cell-weeks starting October–December, 188 of them with a presence.
 
-| Breakpoint *b* | Rows above *b* | Step β (logit), current run |
+| Breakpoint *b* | Rows above *b* | Step β (logit), run 3 |
 |---|---|---|
-| 20 mm (b̂ in the current run) | 97.5% (the 85 rows below have no presence) | 16.5 [−4,057, +4,090]: separation, meaningless |
-| **70 mm** (literature midpoint) | 63.2% | **−0.21 [−0.58, +0.15]** |
-| 190 mm (b̂ in the first run) | 1.6% (54 rows, 7 with a presence) | +0.89 in the first run [+0.12, +1.67] |
+| 20 mm | 97.5% (the 85 rows below have no presence) | 16.1 [−3,501, +3,533]: separation, meaningless |
+| **70 mm** (literature midpoint) | 63.2% | **−0.12 [−0.49, +0.24]** |
+| 190 mm (b̂ in runs 1 and 3) | 1.6% (54 rows, 7 with a presence) | +1.10 [+0.30, +1.90] |
 
-- **Profile:** the deviance profile is flat. Every breakpoint lies within 4.6 deviance units of the minimum. The set within 3.84 is not contiguous: 20, 40, 50, 70, 80, 90, 110, 120, 160–200 mm.
-- **Spatial-CV deviance, October–December:** M1-H14 at 70 mm scores 0.351233, and M1 scores 0.351227.
-- **Pre-registered rule, current run: not-supported.** b̂ = 20 mm, where the step's interval includes 0.
-- **Pre-registered rule, first run: supported.** b̂ = 190 mm, the "interval" 20–200 mm, and a CV tie.
-- **Why both verdicts are degenerate:**
+- **Profile:** the deviance profile is flat: every breakpoint lies within 6.0 deviance units of the minimum. The set within 3.84 is not contiguous: 20, 120, 170–200 mm.
+- **Spatial-CV deviance, October–December:** M1-H14 at 70 mm scores 0.352846, worse than M1's 0.352453.
+- **Pre-registered rule, by run:**
+    - Run 3: inconclusive (clear β at b̂ = 190 mm, "interval" 20–200 mm, CV worse).
+    - Run 2: not supported (b̂ = 20 mm, the separation artefact).
+    - Run 1: supported (b̂ = 190 mm and a CV tie).
+- **Why every verdict is degenerate:**
     1. b̂ falls on a separation artefact (20 mm) or on 1.6% of rows (190 mm).
     2. The profile interval spans the whole grid, so its overlap with 60–80 mm says nothing.
-    3. "Not worse" is decided by a tie in the sixth decimal.
+    3. "Not worse" has been decided by ties.
 
-**Owner's decision (2026-11-05): H14 is `inconclusive`** (option A), overriding the pre-registered rule. A confirmatory test of a corrected rule is possible only on data not yet seen. The frozen test seasons 2023–2025 qualify, if the corrected rule is pre-registered before they are opened.
+**Owner's decision (2026-11-05): H14 is `inconclusive`** (option A), overriding the pre-registered rule. A confirmatory test of a corrected rule is possible only on data not yet seen. The frozen test seasons 2023–2025 qualify, and the corrected rule is pre-registered [above](#h14-confirmatory-test-on-the-frozen-test-seasons).
 
 **Reading `[INF]`:**
 
-- **No evidence of a 60–80 mm September step in this estimand.** At 70 mm the step is −0.21 [−0.58, +0.15].
+- **No evidence of a 60–80 mm September step in this estimand.** At 70 mm the step is −0.12 [−0.49, +0.24] (run 3) and −0.21 [−0.58, +0.15] (run 2).
 - **This does not contradict [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md):** their step is in annual yield, while ours is the share of fungal records. A threshold in rain that is common to all fungi would cancel in the share (ADR-0015).
 
 ### Lessons for later pre-registrations `[INF]`
@@ -247,5 +284,6 @@ Spatial CV, 10 folds, deviance per observer-day for weeks starting September–D
 - **"Not worse":** state a margin, not a bare inequality.
 - **"The largest" between noisy estimates:** require the target to beat the others by a stated margin, or by non-overlapping intervals. Otherwise the verdict flips with small model changes, as H1 did between the two runs.
 - **Lags:** require the target blocks to beat the neighbouring blocks, not only the first one.
-- **Every decision path needs a margin, including "not supported".** H3b turned on a lower bound of +0.03.
+- **Every decision path needs a margin, including "not supported".** H3b's run-2 verdict turned on a lower bound of +0.03, and flipped to inconclusive in run 3.
+- **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report every run's verdict and the stable part (the shape, the broad lag), not only the latest verdict.
 - **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.

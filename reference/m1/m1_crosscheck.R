@@ -6,9 +6,11 @@
 # Output:
 #   data/reference/m1_mgcv_compare.csv  contrast estimates and 95% intervals, pygam vs mgcv
 #
-# Same bases as pygam (P-splines, k = 20; cyclic P-spline x P-spline tensor, k = 10 x 6), but
-# smoothing chosen by mgcv's REML instead of pygam's fixed lambda = 100: an independent check of
-# the smoothing, which is pygam's weak point (ADR-0010).
+# Same terms and bases as pygam: P-splines (k = 20) for the single smooths, a cyclic P-spline x
+# P-spline tensor (k = 10 x 6), and the parametric rain terms of the ADR-0016 amendment 2
+# (28-day rain as P + sqrt P; October rain as P + sqrt P in weeks starting November-December).
+# Smoothing is chosen by mgcv's REML instead of pygam's CV-tuned penalties: an independent check
+# of the smoothing, which is pygam's weak point (ADR-0010).
 #
 # Run from reference/:  Rscript m1/m1_crosscheck.R
 
@@ -20,9 +22,9 @@ con <- read.csv(file.path(data_dir, "m1_contrasts.csv"))
 rows$n_miss <- rows$n_bg_obsdays - rows$n_pres_obsdays
 
 form <- cbind(n_pres_obsdays, n_miss) ~
-  s(p_28d, bs = "ps", k = 20) + s(wet_28d, bs = "ps", k = 20) +
-  s(p_season, bs = "ps", k = 20) + s(tmax_14d, bs = "ps", k = 20) +
-  s(tmin_14d, bs = "ps", k = 20) +
+  p_28d + sqrt_p_28d + oct_p + oct_sqrt_p +
+  s(wet_28d, bs = "ps", k = 20) + s(p_season, bs = "ps", k = 20) +
+  s(tmax_14d, bs = "ps", k = 20) + s(tmin_14d, bs = "ps", k = 20) +
   te(week_phase, clim_tmax, bs = c("cp", "ps"), k = c(10, 6))
 fit <- gam(form, family = binomial, data = rows, method = "REML",
            knots = list(week_phase = c(0, 1)))

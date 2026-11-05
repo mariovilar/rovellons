@@ -168,15 +168,47 @@ def phenology(gam: LogisticGAM, rows: pl.DataFrame) -> list[dict]:
     return out
 
 
+def linear_contrast(
+    gam: LogisticGAM, X: np.ndarray, name: str, terms: tuple[str, ...], rows_mask=None
+) -> dict:
+    """5th→95th contrast of a parametric P + √P pair (``terms`` = (P, √P) in ``LINEAR``).
+
+    ``rows_mask`` limits the percentiles to the rows where the pair is active.
+    """
+    n_s = len(models.SMOOTH)
+    j = [models.LINEAR.index(t) for t in terms]
+    col = n_s + 2 + j[0]  # X column of P; √P follows
+    values = X[rows_mask, col] if rows_mask is not None else X[:, col]
+    lo_v, hi_v = np.quantile(values, QUANTILES)
+    x_lo, x_hi = np.median(X, axis=0), np.median(X, axis=0)
+    x_lo[col], x_lo[col + 1] = lo_v, np.sqrt(lo_v)
+    x_hi[col], x_hi[col + 1] = hi_v, np.sqrt(hi_v)
+    term_idx = tuple(n_s + 1 + k for k in j)  # after the smooths and the tensor
+    return {
+        "term": name,
+        "x_lo": float(lo_v),
+        "x_hi": float(hi_v),
+        **contrast(gam, term_idx, x_lo, x_hi),
+        "row_lo": x_lo.tolist(),
+        "row_hi": x_hi.tolist(),
+    }
+
+
 def summary_contrasts(gam: LogisticGAM, X: np.ndarray) -> list[dict]:
-    """Contrasts that can be read alone: rain smooths, and the joint temperature contrasts.
+    """Contrasts that can be read alone: smooths, rain terms, joint temperature contrasts.
 
     The single Tmax and Tmin contrasts are left out: holding one at its median while moving the
     other leaves the range of the data.
     """
     readable = [t for t in smooth_summary(gam, X) if t["term"] not in ("tmax_14d", "tmin_14d")]
-    return [{k: v for k, v in t.items() if k != "curve"} for t in readable] + (
-        temperature_contrasts(gam, X)
+    late = X[:, len(models.SMOOTH) + 2 + models.LINEAR.index("oct_p")] > 0
+    return (
+        [{k: v for k, v in t.items() if k != "curve"} for t in readable]
+        + [
+            linear_contrast(gam, X, "28-day rain (P + √P)", models.RAIN),
+            linear_contrast(gam, X, "October rain, Nov–Dec weeks (P + √P)", models.OCTOBER, late),
+        ]
+        + temperature_contrasts(gam, X)
     )
 
 
@@ -191,7 +223,7 @@ def run() -> dict:
         comparison.append(
             {"term": a["term"], "main": da, "sensitivity": db, "robust": da == db and da != "0"}
         )
-    effort_idx = len(models.SMOOTH) + 1  # after the smooths and the tensor
+    effort_idx = len(models.SMOOTH) + 1 + len(models.LINEAR)  # after smooths, tensor, linears
     e_idx = sens.terms.get_coef_indices(effort_idx)
     results = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -228,7 +260,7 @@ def export_reference() -> dict:
     rows = baselines.training_rows(models.COLUMNS)
     main = fit_main(rows)
     X = models.features(rows)
-    cols = [*models.SMOOTH, "week_phase", "clim_tmax"]
+    cols = models.FEATURES
     out = paths.data_root() / "reference"
     out.mkdir(parents=True, exist_ok=True)
     pl.DataFrame(X, schema=cols, orient="row").with_columns(

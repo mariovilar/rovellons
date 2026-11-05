@@ -13,20 +13,24 @@ import polars as pl
 from rovellons import baselines, effects, metrics, models, paths
 
 LAG_BLOCKS = ["p_7d", "p_d8_14", "p_d15_21", "p_d22_28", "p_d29_35"]
-H1_SMOOTH = [*LAG_BLOCKS, *models.SMOOTH[1:]]  # lag blocks replace p_28d
+H1_SMOOTH = [*LAG_BLOCKS, *models.SMOOTH]  # lag blocks replace the 28-day rain terms
 H1_SUPPORT_BLOCKS = ("p_d8_14", "p_d15_21")
 H14_MONTHS = (10, 11, 12)  # September has closed
 H14_BREAKPOINTS = tuple(range(20, 210, 10))  # mm
 H14_PRESET_MM = 70  # literature midpoint, for the untuned CV comparison
+H14_LINEAR = (*models.LINEAR, "sep_step")  # M1 plus the step
 CHI2_1_95 = 3.841459
-H3A_FORMS = {"linear": ("p_28d",), "log": ("log1p_p_28d",), "hump": ("p_28d", "sqrt_p_28d")}
+H3A_FORMS = {"linear": ("p_28d",), "log": ("log1p_p_28d",), "hump": models.RAIN}
 H3A_WINS = 8  # of 10 spatial folds: one-sided sign test p ≈ 0.055
 H3B_MONTHS = (11, 12)  # October has closed
 H3B_OPTIMUM_BAND = (75.0, 175.0)  # Karavani et al. 2018 optimum ≈125 mm ± 50 [INF]
 H3B_MAX_WIDTH = 150.0  # mm, widest acceptable interval for the optimum
 H3B_FAR, H3B_NEAR = 220.0, 125.0  # mm, contrast beyond the claimed optimum
 H3B_MIN_PRESENCES = 30
-COLUMNS = list(dict.fromkeys([*models.COLUMNS, *LAG_BLOCKS[1:], "p_sep", "p_oct"]))
+H2_MARGIN = 0.223  # logit of an odds ratio of 1.25, the practical margin
+COLUMNS = list(
+    dict.fromkeys([*models.COLUMNS, *LAG_BLOCKS[1:], "p_sep", "p_oct", "p_28d_maxshare"])
+)
 
 
 def h1_decision(contrasts: list[dict]) -> str:
@@ -70,9 +74,11 @@ def _cv_deviance(rows: pl.DataFrame, predictor, months: tuple[int, ...]) -> floa
 
 
 def run_h1(rows: pl.DataFrame, lam: models.Lams) -> dict:
-    X, y, w = models.expand(rows, H1_SMOOTH)
-    gam = models.gam(lam, len(H1_SMOOTH)).fit(X, y, weights=w)
-    summary = effects.smooth_summary(gam, models.features(rows, H1_SMOOTH), H1_SMOOTH)
+    X, y, w = models.expand(rows, H1_SMOOTH, models.OCTOBER)
+    gam = models.gam(lam, len(H1_SMOOTH), len(models.OCTOBER)).fit(X, y, weights=w)
+    summary = effects.smooth_summary(
+        gam, models.features(rows, H1_SMOOTH, models.OCTOBER), H1_SMOOTH
+    )
     blocks = [
         {k: v for k, v in t.items() if k != "curve"} for t in summary if t["term"] in LAG_BLOCKS
     ]
@@ -82,7 +88,9 @@ def run_h1(rows: pl.DataFrame, lam: models.Lams) -> dict:
         "curves": {t["term"]: t["curve"] for t in summary if t["term"] in LAG_BLOCKS},
         "decision": h1_decision(blocks),
         "spatial_cv_deviance_sep_dec": {
-            "m1_h1": _cv_deviance(rows, models.gam_predictor(lam, H1_SMOOTH), sep_dec),
+            "m1_h1": _cv_deviance(
+                rows, models.gam_predictor(lam, H1_SMOOTH, models.OCTOBER), sep_dec
+            ),
             "m1": _cv_deviance(rows, models.gam_predictor(lam), sep_dec),
         },
     }
@@ -100,10 +108,10 @@ def run_h14(rows: pl.DataFrame, lam: models.Lams) -> dict:
         share_above = float(data["sep_step"].mean())
         if share_above in (0.0, 1.0):  # no contrast at this breakpoint
             continue
-        X, y, w = models.expand(data, models.SMOOTH, ("sep_step",))
-        gam = models.gam(lam, n_linear=1).fit(X, y, weights=w)
-        p = gam.predict_proba(models.features(data, models.SMOOTH, ("sep_step",)))
-        idx = gam.terms.get_coef_indices(len(models.SMOOTH) + 1)[0]
+        X, y, w = models.expand(data, models.SMOOTH, H14_LINEAR)
+        gam = models.gam(lam, n_linear=len(H14_LINEAR)).fit(X, y, weights=w)
+        p = gam.predict_proba(models.features(data, models.SMOOTH, H14_LINEAR))
+        idx = gam.terms.get_coef_indices(len(models.SMOOTH) + 1 + len(models.LINEAR))[0]
         beta = float(gam.coef_[idx])
         se = float(np.sqrt(gam.statistics_["cov"][idx, idx]))
         profile.append(
@@ -124,7 +132,7 @@ def run_h14(rows: pl.DataFrame, lam: models.Lams) -> dict:
     interval = (min(inside), max(inside))
     preset = _with_step(sub, H14_PRESET_MM)
     months = H14_MONTHS
-    cv_step = _cv_deviance(preset, models.gam_predictor(lam, models.SMOOTH, ("sep_step",)), months)
+    cv_step = _cv_deviance(preset, models.gam_predictor(lam, models.SMOOTH, H14_LINEAR), months)
     cv_m1 = _cv_deviance(sub, models.gam_predictor(lam), months)
     return {
         "rows": sub.height,
@@ -135,14 +143,6 @@ def run_h14(rows: pl.DataFrame, lam: models.Lams) -> dict:
         "spatial_cv_deviance_oct_dec": {"m1_h14_at_70mm": cv_step, "m1": cv_m1},
         "decision": h14_decision(best, interval, cv_step, cv_m1),
     }
-
-
-def _with_rain_forms(rows: pl.DataFrame) -> pl.DataFrame:
-    return rows.with_columns(
-        pl.col("p_28d").log1p().alias("log1p_p_28d"),
-        pl.col("p_28d").sqrt().alias("sqrt_p_28d"),
-        pl.col("p_oct").sqrt().alias("sqrt_p_oct"),
-    )
 
 
 def _fold_deviances(oof: pl.DataFrame, name: str, months: tuple[int, ...]) -> dict[int, float]:
@@ -171,12 +171,12 @@ def h3a_decision(fold_dev: dict[str, dict[int, float]]) -> tuple[str, dict]:
 
 
 def run_h3a(rows: pl.DataFrame, lam: models.Lams) -> dict:
-    data = _with_rain_forms(rows)
-    rest = models.SMOOTH[1:]  # M1 smooths without p_28d
+    oct_ = models.OCTOBER  # M1's other linear terms stay in every form
     predictors = {
-        name: models.gam_predictor(lam, rest, cols) for name, cols in H3A_FORMS.items()
-    } | {"spline": models.gam_predictor(lam)}
-    oof = baselines.out_of_fold(data, "spatial_fold", list(predictors), predictors)
+        name: models.gam_predictor(lam, models.SMOOTH, (*cols, *oct_))
+        for name, cols in H3A_FORMS.items()
+    } | {"spline": models.gam_predictor(lam, ["p_28d", *models.SMOOTH], oct_)}
+    oof = baselines.out_of_fold(rows, "spatial_fold", list(predictors), predictors)
     fold_dev = {n: _fold_deviances(oof, n, baselines.PRIMARY_MONTHS) for n in predictors}
     decision, detail = h3a_decision(fold_dev)
     sub = oof.filter(pl.col("week_start").dt.month().is_in(baselines.PRIMARY_MONTHS))
@@ -209,7 +209,7 @@ def h3b_decision(b1: dict, b2: dict, optimum: dict | None, beyond: dict, p10_p90
 
 
 def run_h3b(rows: pl.DataFrame, lam: models.Lams) -> dict:
-    sub = _with_rain_forms(rows.filter(pl.col("week_start").dt.month().is_in(H3B_MONTHS)))
+    sub = rows.filter(pl.col("week_start").dt.month().is_in(H3B_MONTHS))
     p10_p90 = (float(sub["p_oct"].quantile(0.1)), float(sub["p_oct"].quantile(0.9)))
     presences = int(sub["pres"].sum())
     if presences < H3B_MIN_PRESENCES or p10_p90[1] < H3B_OPTIMUM_BAND[1]:
@@ -218,10 +218,10 @@ def run_h3b(rows: pl.DataFrame, lam: models.Lams) -> dict:
             "presence_cell_weeks": presences,
             "p_oct_p10_p90": p10_p90,
         }
-    linear = ("p_oct", "sqrt_p_oct")
-    X, y, w = models.expand(sub, models.SMOOTH, linear)
-    gam = models.gam(lam, n_linear=2).fit(X, y, weights=w)
-    first = len(models.SMOOTH) + 1  # after the smooths and the tensor
+    # In these weeks M1's October terms are p_oct and √p_oct; the reference drops them.
+    X, y, w = models.expand(sub)
+    gam = models.gam(lam).fit(X, y, weights=w)
+    first = len(models.SMOOTH) + 1 + models.LINEAR.index(models.OCTOBER[0])
     idx = [gam.terms.get_coef_indices(first + j)[0] for j in range(2)]
     beta = gam.coef_[idx]
     cov = gam.statistics_["cov"][np.ix_(idx, idx)]
@@ -239,8 +239,10 @@ def run_h3b(rows: pl.DataFrame, lam: models.Lams) -> dict:
     d = np.array([H3B_FAR - H3B_NEAR, np.sqrt(H3B_FAR) - np.sqrt(H3B_NEAR)])
     beyond = interval(d @ beta, d @ cov @ d)
     cv = {
-        "h3b": _cv_deviance(sub, models.gam_predictor(lam, models.SMOOTH, linear), H3B_MONTHS),
-        "m1": _cv_deviance(sub, models.gam_predictor(lam), H3B_MONTHS),
+        "h3b": _cv_deviance(sub, models.gam_predictor(lam), H3B_MONTHS),
+        "m1_without_october": _cv_deviance(
+            sub, models.gam_predictor(lam, models.SMOOTH, models.RAIN), H3B_MONTHS
+        ),
     }
     return {
         "decision": h3b_decision(b1, b2, optimum, beyond, p10_p90),
@@ -248,10 +250,64 @@ def run_h3b(rows: pl.DataFrame, lam: models.Lams) -> dict:
         "presence_cell_weeks": presences,
         "p_oct_p10_p90": p10_p90,
         "beta_p_oct": b1,
-        "beta_sqrt_p_oct": b2,
+        "beta_sqrt_p_oct": b2,  # M1's oct_p and oct_sqrt_p in these weeks
         "optimum_mm": optimum,
         "contrast_220_minus_125": beyond,
         "spatial_cv_deviance_nov_dec": cv,
+    }
+
+
+def h2_decision(spread: dict) -> str:
+    """Pre-registered H2 rule on the joint spread contrast."""
+    if spread["lo"] > 0 and spread["estimate"] >= H2_MARGIN:
+        return "supported"
+    if spread["hi"] < H2_MARGIN:
+        return "not-supported"
+    return "inconclusive"
+
+
+def run_h2(rows: pl.DataFrame, lam: models.Lams) -> dict:
+    data = rows.drop_nulls("p_28d_maxshare")
+    smooth = [*models.SMOOTH, "p_28d_maxshare"]
+    X, y, w = models.expand(data, smooth)
+    gam = models.gam(lam, len(smooth)).fit(X, y, weights=w)
+    Xd = models.features(data, smooth)
+    wet, share = smooth.index("wet_28d"), smooth.index("p_28d_maxshare")
+    q = lambda col, p: float(np.quantile(Xd[:, col], p))  # noqa: E731
+    concentrated, spread = np.median(Xd, axis=0), np.median(Xd, axis=0)
+    concentrated[wet], concentrated[share] = q(wet, 0.25), q(share, 0.75)
+    spread[wet], spread[share] = q(wet, 0.75), q(share, 0.25)
+    joint = effects.contrast(gam, (wet, share), concentrated, spread)
+    singles = {
+        t["term"]: {k: t[k] for k in ("x_lo", "x_hi", "estimate", "lo", "hi")}
+        for t in effects.smooth_summary(gam, Xd, smooth)
+        if t["term"] in ("wet_28d", "p_28d_maxshare")
+    }
+    oof = baselines.out_of_fold(
+        data,
+        "spatial_fold",
+        ["m1_h2", "m1"],
+        {"m1_h2": models.gam_predictor(lam, smooth), "m1": models.gam_predictor(lam)},
+    )
+    months = baselines.PRIMARY_MONTHS
+    fold_dev = {n: _fold_deviances(oof, n, months) for n in ("m1_h2", "m1")}
+    sub = oof.filter(pl.col("week_start").dt.month().is_in(months))
+    return {
+        "decision": h2_decision(joint),
+        "rows": data.height,
+        "spread_contrast": joint
+        | {
+            "concentrated": {"wet_28d": concentrated[wet], "p_28d_maxshare": concentrated[share]},
+            "spread": {"wet_28d": spread[wet], "p_28d_maxshare": spread[share]},
+        },
+        "single_contrasts": singles,
+        "spatial_cv_deviance_sep_dec": {
+            n: metrics.binomial_deviance(
+                sub["n_pres_obsdays"].to_numpy(), sub["n_bg_obsdays"].to_numpy(), sub[f"pred_{n}"]
+            )
+            for n in ("m1_h2", "m1")
+        },
+        "folds_won_by_m1_h2": sum(fold_dev["m1_h2"][f] < fold_dev["m1"][f] for f in fold_dev["m1"]),
     }
 
 
@@ -262,6 +318,7 @@ def run() -> dict:
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "lams": list(lam),
         "H1": run_h1(rows, lam),
+        "H2": run_h2(rows, lam),
         "H3a": run_h3a(rows, lam),
         "H3b": run_h3b(rows, lam),
         "H14": run_h14(rows, lam),
@@ -269,6 +326,7 @@ def run() -> dict:
     (paths.processed() / "hypothesis_tests.json").write_text(json.dumps(results, indent=2))
     return {
         "H1": {k: v for k, v in results["H1"].items() if k != "curves"},
+        "H2": results["H2"],
         "H3a": {k: v for k, v in results["H3a"].items() if k != "fold_deviance_sep_dec"},
         "H3b": results["H3b"],
         "H14": {k: v for k, v in results["H14"].items() if k != "profile"},

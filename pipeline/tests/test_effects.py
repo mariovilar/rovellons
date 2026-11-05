@@ -27,22 +27,24 @@ def test_contrast_matches_partial_dependence(data):
 
 
 def test_rain_effect_is_positive_in_both_models(data):
-    main = effects.smooth_summary(effects.fit_main(data, 10.0), models.features(data))
-    sens_model = effects.fit_effort(data, 10.0)
-    sens = effects.smooth_summary(sens_model, effects.effort_matrix(data))
-    rain_main, rain_sens = main[0], sens[0]
-    assert rain_main["term"] == "p_28d" and effects.direction(rain_main) == "+"
-    assert effects.direction(rain_sens) == "+"
-    assert len(rain_main["curve"]["x"]) == effects.GRID_POINTS
+    main_gam = effects.fit_main(data, 10.0)
+    main = effects.summary_contrasts(main_gam, models.features(data))
+    sens = effects.summary_contrasts(effects.fit_effort(data, 10.0), effects.effort_matrix(data))
+    rain = "28-day rain (P + √P)"
+    by_term = {c["term"]: c for c in main}
+    assert effects.direction(by_term[rain]) == "+"
+    assert effects.direction(next(c for c in sens if c["term"] == rain)) == "+"
     # No effect was simulated for p_season.
-    assert effects.direction(main[2]) == "0"
+    assert effects.direction(by_term["p_season"]) == "0"
+    smooths = effects.smooth_summary(main_gam, models.features(data))
+    assert len(smooths[0]["curve"]["x"]) == effects.GRID_POINTS
 
 
 def test_effort_term_is_unpenalised_and_positive(data):
     sens = effects.fit_effort(data, lam=1000.0)
-    effort_term = sens.terms[len(models.SMOOTH) + 1]
-    assert effort_term.penalties == [None]
-    coef = sens.coef_[sens.terms.get_coef_indices(len(models.SMOOTH) + 1)][0]
+    effort_idx = len(models.SMOOTH) + 1 + len(models.LINEAR)
+    assert sens.terms[effort_idx].penalties == [None]
+    coef = sens.coef_[sens.terms.get_coef_indices(effort_idx)][0]
     assert coef > 0.3  # more fungal observer-days, more chance of a recorded presence
 
 
@@ -56,10 +58,11 @@ def test_joint_contrast_adds_estimates_and_uses_covariance(data):
     gam = effects.fit_main(data, lam=10.0)
     X = models.features(data)
     x_lo, x_hi = np.median(X, axis=0), np.median(X, axis=0)
-    x_hi[3] += 5.0
-    x_hi[4] += 5.0
-    a, b = effects.contrast(gam, 3, x_lo, x_hi), effects.contrast(gam, 4, x_lo, x_hi)
-    both = effects.contrast(gam, (3, 4), x_lo, x_hi)
+    tmax, tmin = models.SMOOTH.index("tmax_14d"), models.SMOOTH.index("tmin_14d")
+    x_hi[tmax] += 5.0
+    x_hi[tmin] += 5.0
+    a, b = effects.contrast(gam, tmax, x_lo, x_hi), effects.contrast(gam, tmin, x_lo, x_hi)
+    both = effects.contrast(gam, (tmax, tmin), x_lo, x_hi)
     assert both["estimate"] == pytest.approx(a["estimate"] + b["estimate"])
     assert both["hi"] - both["lo"] > 0
 
@@ -79,10 +82,14 @@ def test_phenology_reports_fitted_and_observed_by_month(data):
 def test_contrast_rows_differ_only_in_the_contrasted_inputs(data):
     gam = effects.fit_main(data, lam=10.0)
     X = models.features(data)
-    rain = effects.smooth_summary(gam, X)[0]
+    n_s = len(models.SMOOTH)
+    rain = effects.linear_contrast(gam, X, "rain", models.RAIN)
     lo, hi = np.array(rain["row_lo"]), np.array(rain["row_hi"])
-    assert np.flatnonzero(lo != hi).tolist() == [0]
+    p_col = n_s + 2 + models.LINEAR.index("p_28d")
+    assert np.flatnonzero(lo != hi).tolist() == [p_col, p_col + 1]  # P and √P together
+    assert hi[p_col + 1] == pytest.approx(np.sqrt(hi[p_col]))
     warm = effects.temperature_contrasts(gam, X)[0]
     lo, hi = np.array(warm["row_lo"]), np.array(warm["row_hi"])
-    assert np.flatnonzero(lo != hi).tolist() == [3, 4]  # tmax_14d, tmin_14d
-    assert (hi[3] - hi[4]) == pytest.approx(lo[3] - lo[4])  # same diurnal range
+    tmax, tmin = models.SMOOTH.index("tmax_14d"), models.SMOOTH.index("tmin_14d")
+    assert np.flatnonzero(lo != hi).tolist() == [tmax, tmin]
+    assert (hi[tmax] - hi[tmin]) == pytest.approx(lo[tmax] - lo[tmin])  # same diurnal range

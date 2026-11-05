@@ -6,6 +6,9 @@ Hyperparameters are chosen by environmental-CV deviance, September–December; s
 reported under spatial and environmental CV, next to the baselines. The GAM has two penalties
 (ADR-0016 amendment of 2026-11-05): one for the single smooths, one for the week × climate
 tensor. Later steps read the chosen pair from ``m1.json`` through ``tuned_lams``.
+
+Rain enters parametrically (ADR-0016 amendment 2, from the H3 tests): the 28-day total as
+P + √P, and October rain as P + √P in weeks starting November–December only.
 """
 
 import json
@@ -18,8 +21,11 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 from rovellons import baselines, metrics, paths
 
-SMOOTH = ["p_28d", "wet_28d", "p_season", "tmax_14d", "tmin_14d"]
-FEATURES = [*SMOOTH, "week_phase", "clim_tmax"]
+SMOOTH = ["wet_28d", "p_season", "tmax_14d", "tmin_14d"]
+RAIN = ("p_28d", "sqrt_p_28d")  # H3a: hump form of the 28-day total
+OCTOBER = ("oct_p", "oct_sqrt_p")  # H3b: October total, weeks starting November–December
+LINEAR = (*RAIN, *OCTOBER)  # unpenalised linear terms of M1
+FEATURES = [*SMOOTH, "week_phase", "clim_tmax", *LINEAR]
 COLUMNS = list(dict.fromkeys([*baselines.COLUMNS, *SMOOTH]))
 GAM_LAM_SMOOTH = (10.0, 100.0, 1000.0, 10000.0)
 GAM_LAM_TENSOR = (0.1, 1.0, 10.0, 100.0)
@@ -32,23 +38,35 @@ BOOST_GRID = [
 SEED = 0
 
 
+_d = pl.col("week_start")
+_late = _d.dt.month().is_in([11, 12])
+# Columns built from table columns; ``features`` adds the ones a model asks for.
+DERIVED = {
+    # position of the week's Monday in the year, in [0, 1), for the cyclic term
+    "week_phase": (_d.dt.ordinal_day() - 1)
+    / pl.when(_d.dt.is_leap_year()).then(366).otherwise(365),
+    "sqrt_p_28d": pl.col("p_28d").sqrt(),
+    "log1p_p_28d": pl.col("p_28d").log1p(),
+    "oct_p": pl.when(_late).then(pl.col("p_oct")).otherwise(0.0),
+    "oct_sqrt_p": pl.when(_late).then(pl.col("p_oct").sqrt()).otherwise(0.0),
+}
+
+
 def with_phase(rows: pl.DataFrame) -> pl.DataFrame:
-    """``week_phase``: position of the week's Monday in the year, in [0, 1), for a cyclic term."""
-    d = pl.col("week_start")
-    days = pl.when(d.dt.is_leap_year()).then(366).otherwise(365)
-    return rows.with_columns(((d.dt.ordinal_day() - 1) / days).alias("week_phase"))
+    return rows.with_columns(DERIVED["week_phase"].alias("week_phase"))
 
 
 def features(
-    rows: pl.DataFrame, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()
+    rows: pl.DataFrame, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = LINEAR
 ) -> np.ndarray:
     """Columns in model order: smooths, ``week_phase``, ``clim_tmax``, then linear terms."""
     cols = [*smooth, "week_phase", "clim_tmax", *linear]
-    return with_phase(rows).select(cols).to_numpy().astype(float)
+    derived = [DERIVED[c].alias(c) for c in cols if c in DERIVED and c not in rows.columns]
+    return rows.with_columns(derived).select(cols).to_numpy().astype(float)
 
 
 def expand(
-    rows: pl.DataFrame, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()
+    rows: pl.DataFrame, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = LINEAR
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Weighted Bernoulli rows (X, y, weight) of the binomial share; zero weights dropped."""
     x = features(rows, smooth, linear)
@@ -69,7 +87,7 @@ def _pair(lam: Lams) -> tuple[float, float]:
     return (lam, lam) if isinstance(lam, int | float) else (float(lam[0]), float(lam[1]))
 
 
-def gam_terms(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = 0):
+def gam_terms(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = len(LINEAR)):
     """M1-shaped terms: one smooth per column, the week × climate tensor, unpenalised linears.
 
     Each term carries its own ``lam``: ``lam = (smooths, tensor)``.
@@ -87,11 +105,11 @@ def gam_terms(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = 0):
     return terms
 
 
-def gam(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = 0) -> LogisticGAM:
+def gam(lam: Lams, n_smooth: int = len(SMOOTH), n_linear: int = len(LINEAR)) -> LogisticGAM:
     return LogisticGAM(gam_terms(lam, n_smooth, n_linear))
 
 
-def gam_predictor(lam: Lams, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = ()):
+def gam_predictor(lam: Lams, smooth: list[str] = SMOOTH, linear: tuple[str, ...] = LINEAR):
     def predict(train: pl.DataFrame, test: pl.DataFrame) -> np.ndarray:
         X, y, w = expand(train, smooth, linear)
         model = gam(lam, len(smooth), len(linear)).fit(X, y, weights=w)

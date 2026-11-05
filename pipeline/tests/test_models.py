@@ -26,6 +26,7 @@ def rows(n=400, seed=0, effect=True):
             "n_pres_obsdays": hits,
             "n_bg_obsdays": trials,
             "p_28d": rain,
+            "p_oct": rng.uniform(0, 250, n),
             "wet_28d": rng.integers(0, 15, n).astype(float),
             "p_season": rng.uniform(0, 600, n),
             "tmax_14d": rng.uniform(5, 25, n),

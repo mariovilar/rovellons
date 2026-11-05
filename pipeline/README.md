@@ -24,7 +24,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | Baselines, cross-validated on the training seasons | `rovellons evaluate baselines` | `data/processed/baselines.{md,json}` | none |
 | M1 (ADR-0016): binomial GAM and boosting reference, tuned and cross-validated on the training seasons | `rovellons evaluate m1` | `data/processed/m1.json` | none |
 | M1 partial effects and the effort-covariate sensitivity model (ADR-0015) | `rovellons evaluate effects` | `data/processed/m1_effects.json` | none |
-| Pre-registered hypothesis tests on M1 (H1 lag blocks, H3 rain form and October hump, H14 September step) | `rovellons evaluate hypotheses` | `data/processed/hypothesis_tests.json` | none |
+| Pre-registered hypothesis tests on M1 (H1 lag blocks, H2 spread rain, H3 rain form and October hump, H14 September step) | `rovellons evaluate hypotheses` | `data/processed/hypothesis_tests.json` | none |
 
 GBIF archives are converted once to `<key>.parquet` next to the zip (zstd, all columns as strings) and the extracted CSV is deleted.
 

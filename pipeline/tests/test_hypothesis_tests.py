@@ -148,7 +148,7 @@ def test_h3b_decision(b1, b2, opt, beyond, expected):
 
 
 def test_h3b_recovers_a_simulated_october_hump():
-    rng = np.random.default_rng(7)
+    rng = np.random.default_rng(107)  # not 7: rows(seed=7) draws the same uniforms
     n = 6000
     df = rows(n, seed=7, effect=False)
     p_oct = rng.uniform(0, 300, n)
@@ -164,4 +164,36 @@ def test_h3b_recovers_a_simulated_october_hump():
     )
     out = ht.run_h3b(data, 100.0)
     assert out["optimum_mm"]["lo"] <= 100 <= out["optimum_mm"]["hi"]
+    assert out["decision"] == "supported"
+
+
+@pytest.mark.parametrize(
+    ("spread", "expected"),
+    [
+        ((0.40, 0.10, 0.70), "supported"),
+        ((0.15, 0.02, 0.28), "inconclusive"),  # clear but below the margin
+        ((0.05, -0.10, 0.20), "not-supported"),  # excludes a practical benefit
+        ((0.20, -0.30, 0.70), "inconclusive"),
+    ],
+)
+def test_h2_decision(spread, expected):
+    assert ht.h2_decision(c("spread", *spread)) == expected
+
+
+def test_h2_finds_a_simulated_benefit_of_spread_rain():
+    rng = np.random.default_rng(108)  # not 8: rows(seed=8) draws the same uniforms
+    n = 4000
+    df = rows(n, seed=8, effect=False)
+    wet = rng.integers(2, 20, n).astype(float)
+    share = np.clip(1.2 / wet + rng.normal(0, 0.05, n), 0.05, 1.0)  # more days, lower share
+    logit = -3.0 + 0.12 * wet
+    hits = rng.binomial(df["n_bg_obsdays"].to_numpy(), 1 / (1 + np.exp(-logit)))
+    data = df.with_columns(
+        pl.Series("wet_28d", wet),
+        pl.Series("p_28d_maxshare", share),
+        pl.Series("n_pres_obsdays", hits),
+        pl.Series("pres", hits > 0),
+    )
+    out = ht.run_h2(data, 100.0)
+    assert out["spread_contrast"]["estimate"] > 0.3
     assert out["decision"] == "supported"
