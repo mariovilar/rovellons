@@ -40,6 +40,36 @@ Tests of register entries ([hypotheses](hypotheses.md)) built as models nested o
     - **Not supported:** β's interval at b̂ includes 0. If β > 0 is clear but the profile interval excludes 60–80 mm, the result is "not supported as stated", and the location is reported.
     - **Inconclusive:** any other outcome.
 
+## H14 confirmatory test on the frozen test seasons
+
+### Specification (pre-registered 2026-11-05)
+
+The training-season test of H14 is `inconclusive` (owner, 2026-11-05) and those data have now been seen. This test is the confirmatory one: it is run **once**, at the final evaluation, on the test seasons of ADR-0015 (weeks whose Monday falls 2023-08-01 … 2026-07-31). The rules below correct the defects found in the training run ([lessons](#lessons-for-later-pre-registrations-inf)). They were written before any test-season row was looked at; only the per-season presence totals were seen earlier (ADR-0015).
+
+- **Rows:** test-season cell-weeks with fungal effort, weeks starting October–December. September has closed, so `p_sep` is the full September total.
+- **Frozen reference model:** M1 as defined in ADR-0016 (its terms and the amended two-penalty tuning), fitted on the training seasons only. Its linear predictor for each test row enters as a fixed offset. Nothing is refitted on test data except β.
+- **Primary quantity:** β in logit P = offset + β · 1[`p_sep` ≥ 70 mm], estimated by binomial maximum likelihood on the test rows, with a Wald 95% interval.
+    - The breakpoint is fixed at **70 mm** (the literature midpoint of ≈60–80 mm, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-SUPP]`, visual reading Fig. S2). It is not estimated.
+- **Practical margin:** an odds ratio of 1.25 (β = log 1.25 ≈ 0.223) is the smallest step that counts as a threshold `[INF]`.
+- **Preconditions,** checked before β is looked at:
+    - at least 10% of test rows on each side of 70 mm;
+    - at least 20 presence cell-weeks among the test rows.
+    - If either fails, the outcome is `inconclusive (not testable)` and β is not reported as evidence.
+- **Decision:**
+    - **Supported:** the interval's lower bound is > 0 **and** β̂ ≥ 0.223.
+    - **Not supported:** the interval's upper bound is < 0.223, i.e. a step of practical size is excluded.
+    - **Inconclusive:** any other outcome.
+- **Secondary, descriptive only (no decision):**
+    - A profile of β over *b* ∈ {40, 50, …, 120} mm, keeping only breakpoints with ≥ 10% of rows on each side.
+    - b̂, and whether the set of breakpoints within 3.84 deviance units of the minimum is contiguous and at most 40 mm wide.
+- **Data versions:** the GBIF downloads and ERA5-Land files named in the table manifest when the test is run (ADR-0015). Their DOIs are recorded with the result.
+- **Implementation:** the code will be written and checked against this text **before** the test seasons are loaded. It will refuse to run without an explicit final-evaluation flag.
+- **Expected precision `[INF]`:**
+    - In training, β at 70 mm had a standard error of 0.19 with 188 presence cell-weeks.
+    - The test seasons hold 65 presence cell-weeks in all months, and fewer in October–December.
+    - That gives an expected interval half-width of about 0.6–0.9 logit. "Supported" would need β̂ ≳ 0.7, and "not supported" β̂ ≲ −0.5.
+    - So **`inconclusive` is the most likely outcome** unless the true step is large. We state this now so that the result is not read as a surprise.
+
 ## Results
 
 To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons evaluate hypotheses`. Full output goes to `data/processed/hypothesis_tests.json`.
