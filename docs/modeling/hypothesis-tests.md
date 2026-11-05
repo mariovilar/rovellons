@@ -63,7 +63,7 @@ To reproduce: `rovellons evaluate m1` (tunes the penalties), then `rovellons eva
     - Blocks 8–14, 15–21 and 22–28 are indistinguishable: their differences, 0.01 to 0.15, are far inside their intervals of about ±0.43.
     - The rule's verdict flips between runs on noise. What the data show is stable across both runs: a **broad lag**, where rain 1–4 weeks before the response week raises the share and rain in the last week does not detectably do so.
     - A sharp 15–20-day lag is neither shown nor excluded.
-- **Status:** pending the owner. This is the same kind of degenerate outcome as H14 (see the register).
+- **Owner's decision (2026-11-05): H1 is `inconclusive`**, overriding the flipping rule (same reasoning as H14). Evidence recorded: a broad 1–4-week lag.
 - **A sharper test** needs daily dates at record level, as the [weekly table](../data/weekly-table.md#known-limitations-inf) already notes. Its rule must require the 15–20-day lags to beat their neighbours by a margin.
 
 ### H14 `[DATA]`
