@@ -42,7 +42,7 @@ To claim we beat the benchmark (hypothesis H13):
 4. A weekly RMSE, or any RMSE from random k-fold, is **not** comparable with 30.03 and must not be presented as such.
 5. **Two references.** Report the error against the published 30.03 *and* against our replication of the benchmark with its original tools (`ranger`, `mlr3mbo`, `meteoland`) in `reference/` ([ADR-0010](../adr/0010-r-verification.md)). Until the replication exists, list the implementation differences (`scikit-learn`, `optuna`, our weather inputs) next to any comparison.
 
-Without CTFC plot data, H13 cannot be tested; the model is then evaluated on presence data only. The response, the estimand (recorded presence conditional on mycological activity, not ecological presence), the frozen test seasons and the block rules are in [ADR-0015](../adr/0015-presence-only-validation.md).
+Without CTFC plot data, H13 cannot be tested; the model is then evaluated on presence data only. The response, the estimand (recorded presence conditional on mycological activity, not ecological presence), the frozen test seasons and the block rules are in [ADR-0015](../adr/0015-presence-only-validation.md). Baseline results: [baselines](baselines.md).
 
 ## Protocol
 

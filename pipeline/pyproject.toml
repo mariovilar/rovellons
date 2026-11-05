@@ -16,6 +16,7 @@ dependencies = [
     "polars",
     "pyproj",
     "requests",
+    "scikit-learn>=1.9.1",
     "shapely>=2",
     "xarray",
     "zarr>=3",

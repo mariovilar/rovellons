@@ -47,6 +47,7 @@ nav:
       - Predictors: modeling/predictors.md
       - Hypotheses: modeling/hypotheses.md
       - Validation: modeling/validation.md
+      - Baselines: modeling/baselines.md
   - Study track:
       - study/index.md
       - "00 Simulation sandbox": study/00-simulation-sandbox.md

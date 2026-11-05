@@ -20,6 +20,8 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | AEMET daily climatology, Catalan provinces (OpenData) | `rovellons ingest aemet --end YYYY-MM-DD` | `data/raw/aemet/` (daily windows as `daily/<start>_<end>.parquet`, all-string columns; `stations.json`) | `.env` `AEMET_API_KEY`, run with `uv run --env-file .env` |
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |
 | H3 res 7 × ISO-week table | `rovellons build table` | `data/processed/h3r7_week.parquet` | none |
+| Validation folds (ADR-0015: test seasons, H3 res-5 spatial blocks, climate clusters) | `rovellons build folds` | `data/processed/h3r7_folds.parquet` | none |
+| Baselines, cross-validated on the training seasons | `rovellons evaluate baselines` | `data/processed/baselines.{md,json}` | none |
 
 GBIF archives are converted once to `<key>.parquet` next to the zip (zstd, all columns as strings) and the extracted CSV is deleted.
 
