@@ -1,6 +1,6 @@
 """Baselines and their cross-validation (ADR-0015)."""
 
-from datetime import date, timedelta
+from datetime import date
 
 import numpy as np
 import polars as pl
@@ -81,19 +81,31 @@ def test_training_rows_never_load_test_seasons(tmp_path, monkeypatch):
     ).write_parquet(tmp_path / "processed" / "h3r7_folds.parquet")
     out = baselines.training_rows()
     assert out["week_start"].to_list() == [date(2022, 10, 3), date(2023, 7, 31)]
-    assert weeks[1] + timedelta(days=1) == date(2023, 8, 1)  # last training Monday is July
 
 
 def test_rank_metrics_are_per_fold_so_a_constant_scores_one_half():
     # Fold 0 is presence-rich, fold 1 presence-poor: pooled, the constant would rank them.
-    spec = [(40, 1, 2, 0.0, 0, 0), (40, 0, 2, 0.0, 0, 0)] * 3 + [
+    spec = [(40, 1, 2, 0.0, 0, 0), (40, 0, 2, 0.0, 0, 0)] * 5 + [
         (40, 1, 10, 0.0, 0, 1),
         (40, 0, 10, 0.0, 0, 1),
         (40, 0, 10, 0.0, 0, 1),
-    ] * 3
+    ] * 5
     oof = baselines.out_of_fold(rows(spec), "spatial_fold", ["constant"])
     (sep_dec,) = [
         r for r in baselines.evaluate(oof, "spatial_fold", ["constant"]) if r["window"] == "sep_dec"
     ]
     assert [f["auc"] for f in sep_dec["folds"]] == [0.5, 0.5]
     assert sep_dec["auc_mean"] == 0.5
+
+
+def test_primary_window_keeps_only_weeks_starting_september_to_december():
+    data = rows([(40, 1, 2, 0.0, 0, 0)] * 3 + [(40, 0, 2, 0.0, 0, 1)] * 3).with_columns(
+        pl.Series(
+            "week_start",
+            [date(2010, 8, 30), date(2010, 9, 6), date(2011, 1, 3)] * 2,
+        )
+    )
+    oof = baselines.out_of_fold(data, "spatial_fold", ["constant"])
+    by_window = {r["window"]: r for r in baselines.evaluate(oof, "spatial_fold", ["constant"])}
+    assert by_window["sep_dec"]["presence_cell_weeks"] == 1  # only 2010-09-06
+    assert by_window["all_weeks"]["presence_cell_weeks"] == 3

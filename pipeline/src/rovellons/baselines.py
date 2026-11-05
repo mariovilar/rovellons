@@ -17,6 +17,7 @@ PRIOR_TRIALS = 1.0
 RAIN_WINDOWS = (7, 14, 21, 28, 35)
 RAIN_THRESHOLDS = tuple(range(0, 205, 5))  # mm
 PRIMARY_MONTHS = (9, 10, 11, 12)  # weeks starting September–December (ADR-0015)
+MIN_FOLD_PRESENCES = 5  # fewer presences give a fold AUC resting on a handful of points [INF]
 COLUMNS = ["cell", "week_start", "iso_week", "pres", "n_pres_obsdays", "n_bg_obsdays"] + [
     f"p_{n}d" for n in RAIN_WINDOWS
 ]
@@ -119,8 +120,15 @@ def out_of_fold(rows: pl.DataFrame, fold_col: str, names: list[str]) -> pl.DataF
     return pl.concat(parts)
 
 
-def _mean_sd(values: list[float]) -> tuple[float, float]:
-    v = np.array([x for x in values if np.isfinite(x)])
+def _mean_sd(per_fold: list[dict], key: str) -> tuple[float, float]:
+    """Mean and s.d. over folds with at least ``MIN_FOLD_PRESENCES`` presence cell-weeks."""
+    v = np.array(
+        [
+            m[key]
+            for m in per_fold
+            if np.isfinite(m[key]) and m["presence_cell_weeks"] >= MIN_FOLD_PRESENCES
+        ]
+    )
     return (float(v.mean()), float(v.std(ddof=1))) if len(v) > 1 else (float("nan"),) * 2
 
 
@@ -129,7 +137,8 @@ def evaluate(oof: pl.DataFrame, fold_col: str, names: list[str]) -> list[dict]:
 
     Deviance is pooled over the out-of-fold predictions. AUC and Boyce are computed within each
     fold and summarised by mean and s.d.: pooled across folds they would rank one fold's model
-    against another's (a constant then scores far from 0.5).
+    against another's (a constant then scores far from 0.5). Folds with fewer than
+    ``MIN_FOLD_PRESENCES`` presence cell-weeks are reported but left out of the mean.
     """
     windows = {
         "sep_dec": pl.col("week_start").dt.month().is_in(PRIMARY_MONTHS),
@@ -149,8 +158,9 @@ def evaluate(oof: pl.DataFrame, fold_col: str, names: list[str]) -> list[dict]:
                     g[f"pred_{name}"].to_numpy(),
                 )
                 per_fold.append({"fold": int(f), **m})
-            auc_mean, auc_sd = _mean_sd([m["auc"] for m in per_fold])
-            boyce_mean, boyce_sd = _mean_sd([m["boyce"] for m in per_fold])
+            auc_mean, auc_sd = _mean_sd(per_fold, "auc")
+            boyce_mean, boyce_sd = _mean_sd(per_fold, "boyce")
+            small = sum(m["presence_cell_weeks"] < MIN_FOLD_PRESENCES for m in per_fold)
             rows.append(
                 {
                     "window": window,
@@ -161,6 +171,7 @@ def evaluate(oof: pl.DataFrame, fold_col: str, names: list[str]) -> list[dict]:
                     "boyce_mean": boyce_mean,
                     "boyce_sd": boyce_sd,
                     "presence_cell_weeks": int((y > 0).sum()),
+                    "folds_left_out_of_mean": small,
                     "folds": per_fold,
                 }
             )
@@ -177,6 +188,9 @@ def training_rows() -> pl.DataFrame:
         .select(COLUMNS)
         .collect()
     )
+    nulls = {c: n for c, n in zip(COLUMNS, rows.null_count().row(0), strict=True) if n}
+    if nulls:  # a null rain window would silently count as "dry" in the rain rule
+        raise ValueError(f"missing values in training rows: {nulls}")
     return rows.join(folds.select("cell", "spatial_fold", "env_fold"), on="cell")
 
 
@@ -185,23 +199,26 @@ def _report(results: dict) -> str:
         "# Baselines (training seasons, cross-validated)",
         "",
         f"Generated {results['created']} by `rovellons evaluate baselines` (ADR-0015). "
-        f"Training seasons ≤ {splits.LAST_TRAIN_SEASON}; test seasons not loaded.",
+        f"Training seasons ≤ {splits.LAST_TRAIN_SEASON}; no test-season response enters any "
+        "fit or metric.",
         "",
     ]
     for scheme, res in results["schemes"].items():
         lines += [f"## {scheme.capitalize()} CV", ""]
         lines += [
-            "Deviance pooled over out-of-fold predictions; AUC and Boyce as mean ± s.d. over "
-            "folds.",
+            f"AUC and Boyce: mean ± s.d. over folds with ≥ {MIN_FOLD_PRESENCES} presence "
+            "cell-weeks.",
             "",
-            "| Window | Baseline | Deviance / obs-day | AUC | Boyce | Presence cell-weeks |",
-            "|---|---|---|---|---|---|",
+            "| Window | Baseline | Deviance / obs-day (pooled) | AUC (folds) | Boyce (folds) "
+            "| Presence cell-weeks | Folds left out |",
+            "|---|---|---|---|---|---|---|",
         ]
         for r in res["metrics"]:
             lines.append(
                 f"| {r['window']} | {r['baseline']} | {r['deviance']:.4f} "
                 f"| {r['auc_mean']:.3f} ± {r['auc_sd']:.3f} "
-                f"| {r['boyce_mean']:.2f} ± {r['boyce_sd']:.2f} | {r['presence_cell_weeks']} |"
+                f"| {r['boyce_mean']:.2f} ± {r['boyce_sd']:.2f} | {r['presence_cell_weeks']} "
+                f"| {r['folds_left_out_of_mean']} |"
             )
         rules = ", ".join(
             f"f{f}: ≥{r['threshold_mm']} mm/{r['window']} d" for f, r in res["rain_rules"].items()

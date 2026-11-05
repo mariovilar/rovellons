@@ -1,6 +1,6 @@
 """Validation splits (ADR-0015): seasons, spatial blocks, climate clusters."""
 
-from datetime import date, timedelta
+from datetime import date
 
 import numpy as np
 import polars as pl
@@ -88,10 +88,15 @@ def test_climate_clusters_separate_distinct_climates():
 def test_effort_rows_keep_only_cell_weeks_with_effort():
     t = pl.DataFrame(
         {
-            "week_start": [date(2010, 10, 4) + timedelta(weeks=i) for i in range(3)],
-            "n_bg_obsdays": [0, 2, 1],
+            "week_start": [
+                date(2010, 10, 4),
+                date(2010, 10, 11),
+                date(2024, 10, 7),
+                date(2026, 8, 3),
+            ],
+            "n_bg_obsdays": [0, 2, 1, 1],
         }
     ).lazy()
     out = splits.effort_rows(t).collect()
-    assert out["n_bg_obsdays"].to_list() == [2, 1]
-    assert set(out["split"]) == {"train"}
+    assert out["n_bg_obsdays"].to_list() == [2, 1, 1]
+    assert out["split"].to_list() == ["train", "test", "live"]

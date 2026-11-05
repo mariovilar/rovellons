@@ -67,17 +67,26 @@ def boyce(
 
 
 def calibration(y: np.ndarray, n: np.ndarray, p: np.ndarray, bins: int = 10) -> pl.DataFrame:
-    """Observed vs mean predicted share in ``bins`` groups of ≈equal observer-days, by ``p``."""
-    df = pl.DataFrame({"y": y, "n": n, "p": p}).sort("p")
-    cum = df["n"].cum_sum() / df["n"].sum()
+    """Observed vs mean predicted share in ``bins`` groups of ≈equal observer-days, by ``p``.
+
+    Rows with the same ``p`` always share a bin, so bins can be unequal (a constant: one bin).
+    """
+    df = (
+        pl.DataFrame({"y": y, "n": n, "p": p})
+        .group_by("p")
+        .agg(pl.col("y").sum(), pl.col("n").sum(), pl.len().alias("cell_weeks"))
+        .sort("p")
+    )
+    mid = (df["n"].cum_sum() - df["n"] / 2) / df["n"].sum()  # each group by its midpoint
+    bin_of = (mid * bins).floor().clip(0, bins - 1).cast(pl.Int32)
     return (
-        df.with_columns(((cum * bins).ceil().clip(1, bins) - 1).cast(pl.Int32).alias("bin"))
+        df.with_columns(bin_of.alias("bin"))
         .group_by("bin")
         .agg(
             ((pl.col("p") * pl.col("n")).sum() / pl.col("n").sum()).alias("predicted"),
             (pl.col("y").sum() / pl.col("n").sum()).alias("observed"),
             pl.col("n").sum().alias("observer_days"),
-            pl.len().alias("cell_weeks"),
+            pl.col("cell_weeks").sum(),
         )
         .sort("bin")
     )
