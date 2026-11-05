@@ -274,6 +274,23 @@ note = "docs/literature/notes/collado2021ecolindcorr.md"
 match = ["S1470160X2101092X"]
 
 [[entry]]
+key = "decaceres2018envsoft"
+kind = "article"
+title = "Estimating daily meteorological data and downscaling climate models over landscapes"
+authors = "De Cáceres M., Martin-StPaul N., Turco M., Cabon A., Granda V."
+year = 2018
+venue = "Environmental Modelling & Software 108:186–196"
+doi = "10.1016/j.envsoft.2018.08.003"
+url = "https://hal.inrae.fr/hal-02627732"
+in_corpus = false
+read = "metadata"
+evidence = "PR-ABS"
+scope = "mixed"
+access = "HAL record (automatic PDF download blocked on 2026-11-06); full text to be obtained by the owner"
+topics = ["climate", "data"]
+note = "docs/literature/notes/decaceres2018envsoft.md"
+
+[[entry]]
 key = "demay2025msc"
 kind = "thesis"
 title = "Climate change-induced shifts in Mediterranean fungal fruiting phenology and productivity"
@@ -691,6 +708,23 @@ topics = ["climate", "mycelium", "validation"]
 note = "docs/literature/notes/olano2020agrformet.md"
 
 [[entry]]
+key = "peral2017aemet"
+kind = "monograph"
+title = "Serie de precipitación diaria en rejilla con fines climáticos"
+authors = "Peral García C., Navascués Fernández-Victorio B., Ramos Calzado P."
+year = 2017
+venue = "Nota técnica 24, Agencia Estatal de Meteorología (AEMET), Madrid"
+doi = ""
+url = "https://repositorio.aemet.es/bitstream/20.500.11765/7573/5/NT-24_Serie%20precip%20rejilla_electro.pdf"
+in_corpus = true
+read = "full-text"
+evidence = "THESIS"
+scope = "mixed"
+access = "open (AEMET repository; reuse with attribution to AEMET per its data page)"
+topics = ["climate", "data"]
+note = "docs/literature/notes/peral2017aemet.md"
+
+[[entry]]
 key = "ponce2023foreco"
 kind = "article"
 title = "Fungal sporocarp productivity and diversity shaped by weather conditions in Pinus uncinata stands"
@@ -807,3 +841,20 @@ access = "subscription"
 topics = ["climate", "soil", "stand"]
 note = "docs/literature/notes/taye2016funeco.md"
 match = ["S1754504816300514"]
+
+[[entry]]
+key = "thornton1997jhydrol"
+kind = "article"
+title = "Generating surfaces of daily meteorological variables over large regions of complex terrain"
+authors = "Thornton P.E., Running S.W., White M.A."
+year = 1997
+venue = "Journal of Hydrology 190:214–251"
+doi = "10.1016/S0022-1694(96)03128-9"
+url = "https://scholarworks.umt.edu/ntsg_pubs/67"
+in_corpus = false
+read = "metadata"
+evidence = "PR-ABS"
+scope = "mixed"
+access = "ScholarWorks record (automatic PDF download blocked on 2026-11-06); full text to be obtained by the owner"
+topics = ["climate", "data"]
+note = "docs/literature/notes/thornton1997jhydrol.md"

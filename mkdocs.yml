@@ -87,6 +87,7 @@ nav:
       - "0014 Pipeline layout": adr/0014-pipeline-project-layout.md
       - "0015 Presence-only validation": adr/0015-presence-only-validation.md
       - "0016 First model": adr/0016-first-model.md
+      - "0017 H10 station rain": adr/0017-h10-station-rain.md
 
 not_in_nav: |
   /literature/notes/*.md

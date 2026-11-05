@@ -20,5 +20,6 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0014](0014-pipeline-project-layout.md) | `pipeline/` as a standalone uv project with src layout | Proposed |
 | [0015](0015-presence-only-validation.md) | Presence-only response (binomial share of fungal observer-days) and validation splits | Proposed |
 | [0016](0016-first-model.md) | First model: binomial GAM (pygam, week × cell-climate tensor) with a gradient-boosting reference; two smoothing penalties and parametric rain terms (amended 2026-11-05) | Proposed |
+| [0017](0017-h10-station-rain.md) | H10 station rain: own Daymet-method interpolation of XEMA + AEMET (checked against meteoland), ERA5 + station residuals, and ROCIO_IBEB, vs ERA5-Land | Proposed |
 
 Pending decisions (to become ADRs): hosting of static exports.
