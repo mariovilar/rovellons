@@ -40,6 +40,52 @@ Tests of register entries ([hypotheses](hypotheses.md)) built as models nested o
     - **Not supported:** β's interval at b̂ includes 0. If β > 0 is clear but the profile interval excludes 60–80 mm, the result is "not supported as stated", and the location is reported.
     - **Inconclusive:** any other outcome.
 
+## H3: functional form of the rain effect
+
+### Specification (pre-registered 2026-11-05)
+
+H3 asks which published form of the rain effect fits our data ([hypotheses](hypotheses.md)). We test it in two parts, on the training seasons, with M1's tuned penalties. The rules apply the [lessons](#lessons-for-later-pre-registrations-inf) of the H1/H14 tests: no "largest" without a margin, and preconditions before any verdict.
+
+**What had been seen before this was written:**
+
+- The M1 contrast of the 28-day rain smooth (5th → 95th percentile). Its curve shape was saved in `m1_effects.json` but not inspected.
+- The distribution of `p_oct` on the H3b rows. That is a predictor, not the response.
+- Nothing about `p_oct` and the response together.
+
+#### H3a: form of the 28-day rain effect
+
+- **Rows:** all training cell-weeks with effort, as in M1. Score on weeks starting September–December.
+- **Models:** M1 with `s(p_28d)` replaced by unpenalised parametric terms. Everything else is unchanged.
+
+| Form | Term(s) | Literature analogue |
+|---|---|---|
+| linear | `p_28d` | exponential in mm: yield ×1.33 per +10 mm Aug+Sep [@bonet2012foreco](../literature/notes/bonet2012foreco.md) `[PR-FT]` |
+| log | log(1 + `p_28d`) | ln P in occurrence [@taye2016funeco](../literature/notes/taye2016funeco.md), [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md) `[PR-FT]` |
+| hump | `p_28d` + √`p_28d` | −0.045·P + 1.006·√P for October rain [@karavani2018agrformet](../literature/notes/karavani2018agrformet.md) `[PR-SUPP]` |
+| spline | `s(p_28d)` (M1 itself) | flexible reference |
+
+- The literature forms concern seasonal sums (Aug–Sep, Aug–Oct, October). Applying them to the 28-day rolling sum is our analogue, not a replication `[INF]`.
+- **Score:** per-fold deviance per observer-day (September–December) under spatial CV, 10 folds.
+- **Comparison rule:** form A **beats** form B when A's fold deviance is lower in at least 8 of the 10 folds. A one-sided sign test gives p ≈ 0.055 for 8 of 10, so a single noisy fold cannot decide.
+- **Decision:**
+    - **Supported: *form*** — one parametric form beats both other parametric forms. The report also states whether it beats the spline.
+    - **Inconclusive** — no parametric form beats both others; the forms are not distinguishable.
+    - There is no "not supported": H3a asks *which* form, not *whether*.
+
+#### H3b: the October hump (optimum ≈125 mm)
+
+- **Rows:** training cell-weeks with effort, weeks starting November–December. October has closed, so `p_oct` is the full October total. 1,632 rows, 81 with a presence.
+- **Model:** M1 plus unpenalised β₁·`p_oct` + β₂·√`p_oct`. The hump's optimum is P* = (β₂ / (2·|β₁|))², with a delta-method 95% interval.
+- **Preconditions:**
+    - at least 30 presence cell-weeks (81: met);
+    - the 90th percentile of `p_oct` ≥ 175 mm, so there are data beyond the claimed optimum (220 mm: met).
+- **Decision:**
+    - **Supported:** β₁ < 0 and β₂ > 0, both intervals excluding 0; P* inside the 10th–90th percentile of `p_oct` (39–220 mm); and P*'s interval overlaps 75–175 mm and is at most 150 mm wide.
+    - **Not supported as stated:** a clear hump (as above), but P*'s interval excludes 75–175 mm. The location is reported.
+    - **Not supported:** the fitted effect still rises beyond 125 mm. That is, the contrast f(220 mm) − f(125 mm), with f = β₁·P + β₂·√P, has an interval whose lower bound is > 0.
+    - **Inconclusive:** any other outcome, including no clear curvature.
+- **Also reported, not used in the decisions:** spatial-CV deviance (November–December) of the H3b model vs M1 on the same rows. The decision does not use it, because a hump can be real without improving prediction at this sample size `[INF]`.
+
 ## H14 confirmatory test on the frozen test seasons
 
 ### Specification (pre-registered 2026-11-05)
