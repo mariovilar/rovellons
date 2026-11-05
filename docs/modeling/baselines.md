@@ -22,6 +22,7 @@ To reproduce: `rovellons build folds`, then `rovellons evaluate baselines`. Full
 | Climatology (ISO week) | **0.3912** | 0.48 ± 0.05 | 0.37 ± 0.25 | **0.3935** | 0.51 ± 0.06 |
 | Climatology by cluster × week | 0.4065 | 0.58 ± 0.05 | −0.06 ± 0.42 | — (not defined) | — |
 | Rain rule | 0.3927 | 0.55 ± 0.05 | — | 0.3956 | 0.57 ± 0.07 |
+| [Heuristic score](heuristic.md) (untrained rules) | 0.3918 | 0.55 ± 0.06 | 0.52 ± 0.43 | 0.3962 | **0.58 ± 0.09** |
 
 - **How the columns are computed:** deviance is pooled over all out-of-fold predictions. AUC and Boyce are the mean ± s.d. over folds with at least 5 presence cell-weeks: 10 of 10 spatial folds, 8 of 10 environmental folds.
 - **Rain rule:** in most folds it picks "≥ 60 mm in the last 28 days"; in the rest, "≥ 80 mm in 35 days".
@@ -30,7 +31,7 @@ To reproduce: `rovellons build folds`, then `rovellons evaluate baselines`. Full
 ## Reading `[INF]`
 
 - **Within autumn, the baselines barely beat a constant.** The best gain in deviance is 1.2% (climatology), and climatology does not rank cell-weeks within autumn (AUC ≈ 0.5). This fits the estimand: the other fungi in the denominator follow the same seasonal and rain rhythm, so most of the common signal cancels.
-- **Bar to beat:** the climatology deviance, 0.3912 under spatial CV and 0.3935 under environmental CV. AUC must also exceed the rain rule's (0.55 spatial, 0.57 environmental).
+- **Bar to beat:** the climatology deviance, 0.3912 under spatial CV and 0.3935 under environmental CV. AUC must also exceed the rain rule's under spatial CV (0.55, tied with the heuristic) and the heuristic's under environmental CV (0.58).
 - **The cluster × week climatology ranks better (AUC 0.58) but calibrates worse than the constant**, and its Boyce is ≈ 0. This points to a spatial signal, and to too little shrinkage for groups with few records. A fitted model with a smooth spatial or climatic term should capture it.
 - **The rain-rule threshold is not evidence for H14.** "≥ 60 mm / 28 days" is of the same order as the ≈60–80 mm September threshold, but it is a different quantity: a rolling window in any month, applied to the share rather than to fruiting.
 
@@ -47,4 +48,4 @@ These are not fixed by ADR-0015.
 | Rank metrics | AUC and Boyce are computed within each fold, then averaged. Pooled across folds, they would rank one fold's model against another's: a constant scored AUC 0.31 that way. Folds with fewer than 5 presence cell-weeks are left out of the mean |
 | Boyce | Undefined for fewer than 3 distinct scores, so it is undefined for the constant and the rain rule |
 | Calibration | Bins of ≈equal observer-days, by predicted share. Tied predictions always share a bin |
-| Heuristic score | Not implemented yet: [draft](heuristic.md) awaiting the owner's review |
+| Heuristic score | Rules of [heuristic](heuristic.md), approved by the owner. AUC and Boyce use the raw score. Deviance uses a share per score level, shrunk to the overall share and made monotone by isotonic regression on the training folds |

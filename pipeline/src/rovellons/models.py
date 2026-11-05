@@ -20,7 +20,7 @@ from rovellons import baselines, metrics, paths
 
 SMOOTH = ["p_28d", "wet_28d", "p_season", "tmax_14d", "tmin_14d"]
 FEATURES = [*SMOOTH, "week_phase", "clim_tmax"]
-COLUMNS = [*baselines.COLUMNS, "wet_28d", "p_season", "tmax_14d", "tmin_14d"]
+COLUMNS = list(dict.fromkeys([*baselines.COLUMNS, *SMOOTH]))
 GAM_LAM_SMOOTH = (10.0, 100.0, 1000.0, 10000.0)
 GAM_LAM_TENSOR = (0.1, 1.0, 10.0, 100.0)
 BOOST_GRID = [

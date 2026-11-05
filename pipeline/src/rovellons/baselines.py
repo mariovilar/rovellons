@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 import numpy as np
 import polars as pl
+from sklearn.isotonic import IsotonicRegression
 
 from rovellons import metrics, paths, splits
 
@@ -18,9 +19,18 @@ RAIN_WINDOWS = (7, 14, 21, 28, 35)
 RAIN_THRESHOLDS = tuple(range(0, 205, 5))  # mm
 PRIMARY_MONTHS = (9, 10, 11, 12)  # weeks starting September–December (ADR-0015)
 MIN_FOLD_PRESENCES = 5  # fewer presences give a fold AUC resting on a handful of points [INF]
-COLUMNS = ["cell", "week_start", "iso_week", "pres", "n_pres_obsdays", "n_bg_obsdays"] + [
-    f"p_{n}d" for n in RAIN_WINDOWS
+HEURISTIC_INPUTS = ["p_sep", "p_oct", "p_d15_21", "wet_28d", "tmax_augsep"]
+COLUMNS = [
+    "cell",
+    "week_start",
+    "iso_week",
+    "pres",
+    "n_pres_obsdays",
+    "n_bg_obsdays",
+    *[f"p_{n}d" for n in RAIN_WINDOWS],
+    *HEURISTIC_INPUTS,
 ]
+NULLABLE = {"tmax_augsep"}  # null before 1 August of the season year (weekly-table.md)
 
 
 def _shrunk(y: pl.Expr, n: pl.Expr, prior: pl.Expr | float) -> pl.Expr:
@@ -98,11 +108,54 @@ def rain_rule(train: pl.DataFrame, test: pl.DataFrame) -> np.ndarray:
     return np.where(wet, rule["wet"], rule["dry"])
 
 
+def heuristic_score(rows: pl.DataFrame) -> np.ndarray:
+    """Untrained score of docs/modeling/heuristic.md (approved by the owner 2026-11-05).
+
+    Needs ``augsep_mean``: the cell's mean ``tmax_augsep`` over the training seasons.
+    """
+    d = pl.col("week_start")
+    month_day = d.dt.month().cast(pl.Int32) * 100 + d.dt.day().cast(pl.Int32)  # Int8 overflows
+    gate = (month_day >= 815) & (month_day <= 1215)
+    points = (
+        (pl.col("p_sep") >= 70).cast(pl.Int8)
+        + (pl.col("p_d15_21") >= 20).cast(pl.Int8)
+        + (pl.col("wet_28d") >= 4).cast(pl.Int8)
+        + ((d.dt.month() >= 10) & pl.col("p_oct").is_between(75, 175)).cast(pl.Int8)
+        - (pl.col("tmax_augsep") > pl.col("augsep_mean")).fill_null(False).cast(pl.Int8)
+    )
+    score = pl.when(gate).then(points).otherwise(0).alias("score")
+    return rows.select(score)["score"].to_numpy().astype(float)
+
+
+def heuristic(train: pl.DataFrame, test: pl.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """Shares for deviance and the raw score for rank metrics.
+
+    The score is mapped to a share by the training share of each score level (shrunk to the
+    overall share) made non-decreasing by isotonic regression: the only fitted step.
+    """
+    p0 = _overall(train)
+    scored = train.with_columns(pl.Series("score", heuristic_score(train)))
+    levels = (
+        scored.group_by("score")
+        .agg(
+            _shrunk(pl.col("n_pres_obsdays").sum(), pl.col("n_bg_obsdays").sum(), p0).alias("p"),
+            pl.col("n_bg_obsdays").sum().alias("weight"),
+        )
+        .sort("score")
+    )
+    iso = IsotonicRegression(out_of_bounds="clip").fit(
+        levels["score"].to_numpy(), levels["p"].to_numpy(), sample_weight=levels["weight"]
+    )
+    score = heuristic_score(test)
+    return iso.predict(score), score
+
+
 BASELINES = {
     "constant": constant,
     "climatology": climatology,
     "climatology_by_cluster": climatology_by_cluster,
     "rain_rule": rain_rule,
+    "heuristic": heuristic,
 }
 SCHEMES = {
     "spatial": ("spatial_fold", list(BASELINES)),
@@ -115,15 +168,22 @@ def out_of_fold(
 ) -> pl.DataFrame:
     """Out-of-fold predictions: one column ``pred_<name>`` per predictor.
 
-    A predictor is ``f(train, test) -> shares``; ``predictors`` defaults to the baselines.
+    A predictor is ``f(train, test) -> shares``, or ``(shares, rank_scores)`` when its rank
+    metrics use another score (``rank_<name>``); ``predictors`` defaults to the baselines.
     """
     predictors = predictors or BASELINES
     parts = []
     for f in sorted(rows[fold_col].unique()):
         train, test = rows.filter(pl.col(fold_col) != f), rows.filter(pl.col(fold_col) == f)
-        preds = {f"pred_{name}": predictors[name](train, test) for name in names}
-        parts.append(test.with_columns(**{k: pl.Series(v) for k, v in preds.items()}))
-    return pl.concat(parts)
+        cols = {}
+        for name in names:
+            out = predictors[name](train, test)
+            if isinstance(out, tuple):
+                cols[f"pred_{name}"], cols[f"rank_{name}"] = out
+            else:
+                cols[f"pred_{name}"] = out
+        parts.append(test.with_columns(**{k: pl.Series(v) for k, v in cols.items()}))
+    return pl.concat(parts, how="diagonal")
 
 
 def _mean_sd(per_fold: list[dict], key: str) -> tuple[float, float]:
@@ -158,11 +218,11 @@ def evaluate(oof: pl.DataFrame, fold_col: str, names: list[str]) -> list[dict]:
             per_fold = []
             for f in sorted(sub[fold_col].unique()):
                 g = sub.filter(pl.col(fold_col) == f)
-                m = metrics.summary(
-                    g["n_pres_obsdays"].to_numpy(),
-                    g["n_bg_obsdays"].to_numpy(),
-                    g[f"pred_{name}"].to_numpy(),
-                )
+                gy, gn = g["n_pres_obsdays"].to_numpy(), g["n_bg_obsdays"].to_numpy()
+                m = metrics.summary(gy, gn, g[f"pred_{name}"].to_numpy())
+                if f"rank_{name}" in g.columns:  # rank metrics on the predictor's own score
+                    r = metrics.summary(gy, gn, g[f"rank_{name}"].to_numpy())
+                    m |= {"auc": r["auc"], "boyce": r["boyce"]}
                 per_fold.append({"fold": int(f), **m})
             auc_mean, auc_sd = _mean_sd(per_fold, "auc")
             boyce_mean, boyce_sd = _mean_sd(per_fold, "boyce")
@@ -194,10 +254,30 @@ def training_rows(columns: list[str] = COLUMNS) -> pl.DataFrame:
         .select(columns)
         .collect()
     )
-    nulls = {c: n for c, n in zip(columns, rows.null_count().row(0), strict=True) if n}
+    counts = zip(columns, rows.null_count().row(0), strict=True)
+    nulls = {c: n for c, n in counts if n and c not in NULLABLE}
     if nulls:  # a null rain window would silently count as "dry" in the rain rule
         raise ValueError(f"missing values in training rows: {nulls}")
-    return rows.join(folds.select("cell", "spatial_fold", "env_fold", "clim_tmax"), on="cell")
+    return rows.join(folds.select("cell", "spatial_fold", "env_fold", "clim_tmax"), on="cell").join(
+        augsep_means(), on="cell", how="left"
+    )
+
+
+def augsep_means() -> pl.DataFrame:
+    """Per cell: mean ``tmax_augsep`` over training-season weeks starting in October.
+
+    By October the August–September window has closed. Weather only, no records.
+    """
+    table = pl.scan_parquet(paths.processed() / "h3r7_week.parquet")
+    return (
+        table.with_columns(splits.season())
+        .filter(
+            (pl.col("season") <= splits.LAST_TRAIN_SEASON) & (pl.col("week_start").dt.month() == 10)
+        )
+        .group_by("cell")
+        .agg(pl.col("tmax_augsep").mean().alias("augsep_mean"))
+        .collect()
+    )
 
 
 def _report(results: dict) -> str:

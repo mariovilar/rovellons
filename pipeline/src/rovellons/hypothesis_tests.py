@@ -19,7 +19,7 @@ H14_MONTHS = (10, 11, 12)  # September has closed
 H14_BREAKPOINTS = tuple(range(20, 210, 10))  # mm
 H14_PRESET_MM = 70  # literature midpoint, for the untuned CV comparison
 CHI2_1_95 = 3.841459
-COLUMNS = [*models.COLUMNS, *LAG_BLOCKS[1:], "p_sep"]
+COLUMNS = list(dict.fromkeys([*models.COLUMNS, *LAG_BLOCKS[1:], "p_sep"]))
 
 
 def h1_decision(contrasts: list[dict]) -> str:

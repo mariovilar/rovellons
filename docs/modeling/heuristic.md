@@ -1,9 +1,9 @@
-# Heuristic score (draft for the owner's review)
+# Heuristic score
 
 The untrained baseline required by [ADR-0008](../adr/0008-validation-protocol.md): a score built from published rules, with fixed points and **no fitting to our records**.
 
-!!! warning "Draft"
-    Not implemented and not evaluated until the owner approves the rules below. Cut-offs marked `[INF]` are our choices where the literature gives no number.
+!!! note "Status"
+    The owner approved the rules below unchanged on 2026-11-05: equal points, no rule from the app that inspired the project. Implemented as the `heuristic` baseline in `pipeline/src/rovellons/baselines.py` and evaluated with the other baselines. Cut-offs marked `[INF]` are our choices where the literature gives no number.
 
 ## Rules
 
@@ -26,8 +26,27 @@ The score of a cell-week is the sum of the points. Every input is a column of th
 - **Rank metrics:** AUC and Boyce are computed on the raw score, which needs no fitting.
 - **Deviance:** it needs probabilities, so the score is mapped to a share by a monotone (isotonic) fit on each training fold. This is the only fitted step, and the result is reported with that caveat.
 
-## Open questions for the owner
+## Results (training seasons, cross-validated) `[DATA]`
 
-1. Are the cut-offs acceptable (70 mm, 20 mm, 4 days, 75–175 mm, the 15 Aug–15 Dec gate)?
-2. Should the score include a rule from the app that inspired the project?
-3. Equal points per rule, or weights?
+Weeks starting September–December. Full tables are in [baselines](baselines.md).
+
+| | Spatial CV: deviance / obs-day | Spatial CV: AUC | Environmental CV: deviance / obs-day | Environmental CV: AUC |
+|---|---|---|---|---|
+| Heuristic | 0.3918 | 0.55 ± 0.06 | 0.3962 | **0.58 ± 0.09** |
+| Best other baseline | 0.3912 (climatology) | 0.55 (rain rule) | 0.3935 (climatology) | 0.57 (rain rule) |
+| M1 GAM | **0.3658** | **0.62 ± 0.10** | **0.3725** | 0.565 ± 0.12 |
+
+Share of fungal observer-days by score, all training cell-weeks with effort:
+
+| Score | −1 | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|---|
+| Cell-weeks | 93 | 4,379 | 1,446 | 1,502 | 634 | 89 |
+| Presence cell-weeks | 3 | 56 | 80 | 101 | 44 | 3 |
+| Share | 0.030 | 0.011 | 0.048 | 0.062 | 0.060 | 0.024 |
+
+### Reading `[INF]`
+
+- **The untrained score is as good as the best fitted baselines.** It ranks like the rain rule under spatial CV, and best of all baselines under environmental CV (AUC 0.58).
+- **M1 calibrates far better** (lower deviance in both schemes) and ranks better under spatial CV. In unseen climates, its AUC (0.565) is slightly *below* the heuristic's. A model fitted on our records does not yet rank new climates better than literature rules.
+- **The share is not monotone in the score.** It rises from 0 to 2, levels off at 3, and drops at 4. Score 4 holds only 89 cell-weeks with 3 presences, so the drop is weakly supported. Adding rules is not the same as adding evidence.
+- **Score −1 (hot late summer, nothing else)** has a higher share than score 0, which pools out-of-season weeks with in-season weeks scoring nothing.

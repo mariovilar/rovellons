@@ -66,7 +66,7 @@ Without CTFC plot data, H13 cannot be tested; the model is then evaluated on pre
 
 1. **Climatology**: mean weekly productivity/occurrence by region and week of year (e.g. from the regional calendar in [@morera2024ecoinf] Fig. 2).
 2. **Simple rain rule**: "≥ X mm in the last N days" with X, N tuned on training data only.
-3. **Heuristic score**: a literature-weighted score without fitting (the approach of apps like the one that inspired this project).
+3. **Heuristic score**: a literature-weighted score without fitting (the approach of apps like the one that inspired this project). Defined in [heuristic](heuristic.md).
 
 Reporting a model that does not beat the rain rule is acceptable and will be published as such.
 

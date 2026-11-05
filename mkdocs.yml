@@ -48,7 +48,7 @@ nav:
       - Hypotheses: modeling/hypotheses.md
       - Validation: modeling/validation.md
       - Baselines: modeling/baselines.md
-      - Heuristic score (draft): modeling/heuristic.md
+      - Heuristic score: modeling/heuristic.md
       - "M1: first model": modeling/m1.md
       - Hypothesis tests: modeling/hypothesis-tests.md
       - Lessons: modeling/lessons.md
