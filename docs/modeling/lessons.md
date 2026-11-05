@@ -1,0 +1,16 @@
+# Lessons
+
+Methodological lessons learned while building and testing the models, newest first. Each links to the page where it arose and is our own reasoning `[INF]` unless labelled otherwise. Owner's rule (2026-11-05): every finding is written down as it happens.
+
+| Date | Lesson | Where |
+|---|---|---|
+| 2026-11-05 | **One shared smoothing penalty is too crude.** With λ = 100 for all terms, `pygam` over-smooths the week × climate tensor: 4.7 effective degrees of freedom, against 13.9 with `mgcv` REML. That moves the rain and temperature effects. Tune the penalties per term, or at least the tensor apart from the rest, and check against `mgcv` | [M1 cross-check](m1.md#cross-check-with-mgcv-adr-0010) |
+| 2026-11-05 | **Pre-registered rules can be satisfied degenerately.** A flat profile gives an interval covering the whole grid. A tail breakpoint rests on 1.6% of rows. "Not worse" can be met by a tie. Require a minimum share of rows on each side of a breakpoint, a narrow contiguous interval, and a stated margin. For lags, compare the target blocks with their neighbours | [Hypothesis tests](hypothesis-tests.md#lessons-for-later-pre-registrations-inf) |
+| 2026-11-05 | **A pre-registered rule that fails is reported, not quietly fixed.** We report the mechanical outcome, then the deviation and its reason, and the owner decides the status | [H14](hypothesis-tests.md#h14-data) |
+| 2026-11-05 | **Strongly correlated inputs need joint contrasts.** Tmax and Tmin correlate at r = 0.93, so moving one at the other's median leaves the data, and their single effects (+3.9 / −4.5 logit) are artefacts. Report "warmer" and "wider diurnal range" instead | [M1 partial effects](m1.md#partial-effects-and-the-effort-sensitivity-model) |
+| 2026-11-05 | **A single model term is not the phenology.** The week × climate term alone peaked in December for cold cells, against the data. Week and temperature share the seasonal signal, so the right quantity is the fitted share by month | [M1 phenology](m1.md#model-implied-phenology-share-of-fungal-observer-days-by-month-data) |
+| 2026-11-05 | **The effort-covariate model is a weak robustness check here.** Its effort coefficient is ≈ 1 (0.98 ± 0.15), so it estimates almost the same quantity as the share model | [M1 partial effects](m1.md#partial-effects-and-the-effort-sensitivity-model) |
+| 2026-11-05 | **Rank metrics must be computed per fold.** Pooled across folds, a constant scored AUC 0.31 and Boyce −0.97. Folds with fewer than 5 presences are left out of the means | [Baselines](baselines.md#implementation-choices-inf) |
+| 2026-11-05 | **Boyce is undefined for two-valued scores.** A step rule always correlates ±1 | [Baselines](baselines.md#implementation-choices-inf) |
+| 2026-11-05 | **A tuning choice at the edge of the grid means the grid is too small.** The boosting grid was widened twice. The simplest configurations keep winning, a sign of weak signal | [M1 tuning](m1.md#tuning-environmental-cv-deviance-septemberdecember-data) |
+| 2026-10-29 | **Row order is free compression.** Sorting the weekly table by grid point, week and cell shrank it from 583 to 47 MB with identical rows | [Weekly table](../data/weekly-table.md) |

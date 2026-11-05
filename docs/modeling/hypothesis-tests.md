@@ -87,6 +87,10 @@ At the literature threshold itself (70 mm), the step is null: −0.21 [−0.58, 
 
 - **No evidence of a 60–80 mm September step in this estimand.** It does not contradict [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md): their step is in annual yield, while ours is the share of fungal records. A threshold in rain that is common to all fungi would cancel in the share (ADR-0015).
 
+### Smoothing caveat (added after the `mgcv` cross-check) `[INF]`
+
+Both tests use `pygam` with one shared λ = 100. The [`mgcv` cross-check of M1](m1.md#cross-check-with-mgcv-adr-0010) shows that this λ over-smooths the week × climate term, and that the M1 rain effect weakens with per-term REML smoothing. The H1 block contrasts may shrink in the same way. A rerun is due once the smoothing of M1 is settled.
+
 ### Lessons for later pre-registrations `[INF]`
 
 - **Breakpoints:** require a minimum share of rows on each side of *b* (e.g. ≥ 10%), and a contiguous profile interval narrower than a stated width.

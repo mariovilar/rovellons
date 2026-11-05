@@ -35,6 +35,8 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
     e.add_argument("what", choices=["baselines", "m1", "effects", "hypotheses"])
+    x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
+    x.add_argument("what", choices=["m1-reference"])
 
     args = parser.parse_args(argv)
     if args.command == "ingest":
@@ -88,6 +90,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.run(), indent=2))
+    elif args.command == "export":
+        from rovellons import effects
+
+        print(json.dumps(effects.export_reference(), indent=2))
     elif args.command == "evaluate":
         from rovellons import hypothesis_tests
 

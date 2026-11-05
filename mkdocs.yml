@@ -51,6 +51,7 @@ nav:
       - Heuristic score (draft): modeling/heuristic.md
       - "M1: first model": modeling/m1.md
       - Hypothesis tests: modeling/hypothesis-tests.md
+      - Lessons: modeling/lessons.md
   - Study track:
       - study/index.md
       - "00 Simulation sandbox": study/00-simulation-sandbox.md

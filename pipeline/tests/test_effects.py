@@ -74,3 +74,15 @@ def test_phenology_reports_fitted_and_observed_by_month(data):
     out = effects.phenology(effects.fit_main(data, 10.0), data)
     assert {r["group"] for r in out} == {"coldest fifth", "warmest fifth"}
     assert all(0 < r["fitted"] < 1 and 1 <= r["month"] <= 12 for r in out)
+
+
+def test_contrast_rows_differ_only_in_the_contrasted_inputs(data):
+    gam = effects.fit_main(data, lam=10.0)
+    X = models.features(data)
+    rain = effects.smooth_summary(gam, X)[0]
+    lo, hi = np.array(rain["row_lo"]), np.array(rain["row_hi"])
+    assert np.flatnonzero(lo != hi).tolist() == [0]
+    warm = effects.temperature_contrasts(gam, X)[0]
+    lo, hi = np.array(warm["row_lo"]), np.array(warm["row_hi"])
+    assert np.flatnonzero(lo != hi).tolist() == [3, 4]  # tmax_14d, tmin_14d
+    assert (hi[3] - hi[4]) == pytest.approx(lo[3] - lo[4])  # same diurnal range

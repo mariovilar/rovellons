@@ -92,6 +92,8 @@ def smooth_summary(
                 "x_lo": float(lo_v),
                 "x_hi": float(hi_v),
                 **contrast(gam, i, x_lo, x_hi),
+                "row_lo": x_lo.tolist(),
+                "row_hi": x_hi.tolist(),
                 "curve": {
                     "x": grid[:, i].tolist(),
                     "effect": pdep.tolist(),
@@ -121,19 +123,20 @@ def temperature_contrasts(gam: LogisticGAM, X: np.ndarray) -> list[dict]:
     m_lo, m_hi = np.quantile(mean_t, QUANTILES)
     r_lo, r_hi = np.quantile(dtr, QUANTILES)
     m_mid, r_mid = np.median(mean_t), np.median(dtr)
+    pairs = {
+        "warmer (mean T)": (m_lo, m_hi, at(m_lo, r_mid), at(m_hi, r_mid)),
+        "wider diurnal range": (r_lo, r_hi, at(m_mid, r_lo), at(m_mid, r_hi)),
+    }
     return [
         {
-            "term": "warmer (mean T)",
-            "x_lo": float(m_lo),
-            "x_hi": float(m_hi),
-            **contrast(gam, (tmax, tmin), at(m_lo, r_mid), at(m_hi, r_mid)),
-        },
-        {
-            "term": "wider diurnal range",
-            "x_lo": float(r_lo),
-            "x_hi": float(r_hi),
-            **contrast(gam, (tmax, tmin), at(m_mid, r_lo), at(m_mid, r_hi)),
-        },
+            "term": term,
+            "x_lo": float(v_lo),
+            "x_hi": float(v_hi),
+            **contrast(gam, (tmax, tmin), x_lo, x_hi),
+            "row_lo": x_lo.tolist(),
+            "row_hi": x_hi.tolist(),
+        }
+        for term, (v_lo, v_hi, x_lo, x_hi) in pairs.items()
     ]
 
 
@@ -214,3 +217,34 @@ def run() -> dict:
         "main_contrasts": main_c,
         "phenology": results["main"]["phenology"],
     }
+
+
+def export_reference() -> dict:
+    """Training rows, pygam fits and contrast rows for the mgcv cross-check (ADR-0010).
+
+    Written as CSV under data/reference/; reference/m1/ reads them. The pipeline never reads
+    anything back from R.
+    """
+    rows = baselines.training_rows(models.COLUMNS)
+    main = fit_main(rows)
+    X = models.features(rows)
+    cols = [*models.SMOOTH, "week_phase", "clim_tmax"]
+    out = paths.data_root() / "reference"
+    out.mkdir(parents=True, exist_ok=True)
+    pl.DataFrame(X, schema=cols, orient="row").with_columns(
+        rows["n_pres_obsdays"], rows["n_bg_obsdays"], pl.Series("pygam_p", main.predict_proba(X))
+    ).write_csv(out / "m1_rows.csv")
+    records = [
+        {
+            "contrast": c["term"],
+            "side": side,
+            **dict(zip(cols, c[f"row_{side}"], strict=True)),
+            "pygam_estimate": c["estimate"],
+            "pygam_lo": c["lo"],
+            "pygam_hi": c["hi"],
+        }
+        for c in summary_contrasts(main, X)
+        for side in ("lo", "hi")
+    ]
+    pl.DataFrame(records).write_csv(out / "m1_contrasts.csv")
+    return {"rows": rows.height, "contrasts": len(records) // 2, "dir": str(out)}
