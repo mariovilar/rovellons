@@ -8,6 +8,9 @@ import pytest
 
 from rovellons import metrics, models
 
+# pygam 0.12 negates a bool with `~` (deprecated in Python 3.14); not our code.
+pytestmark = pytest.mark.filterwarnings("ignore:Bitwise inversion:DeprecationWarning:pygam")
+
 
 def rows(n=400, seed=0, effect=True):
     """Synthetic cell-weeks: the share rises with p_28d when ``effect``."""
