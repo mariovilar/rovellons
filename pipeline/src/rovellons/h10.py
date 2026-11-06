@@ -118,6 +118,43 @@ def run_accuracy() -> dict:
         "stations": st.height,
         "A": {"daily": daily_scores(obs, a), "weekly": weekly_scores(obs, a)},
         "D": {"weekly": weekly_scores(obs, arm_d(st))},
+        "D_independence": rocio_independence(),
     }
     (paths.processed() / "h10_accuracy.json").write_text(json.dumps(results, indent=2))
     return results
+
+
+def rocio_independence() -> dict:
+    """Is ROCIO_IBEB built without XEMA? Compare its error at AEMET stations (certainly inputs)
+    with its error at XEMA stations, and at XEMA stations near vs far from any AEMET station.
+
+    If ROCIO used only AEMET data, its error should be clearly lower at AEMET stations, and grow
+    at XEMA stations with the distance to the nearest AEMET station [INF].
+    """
+    obs_x, st_x = xema_stations()
+    st_all = terrain.stations()
+    st_a = st_all.filter(pl.col("network") == "aemet")
+    obs_a = stations.aemet_daily().filter(pl.col("date").is_between(*PERIOD))
+    keep_a = obs_a.group_by("station").len().filter(pl.col("len") >= MIN_DAYS).select("station")
+    st_a, obs_a = st_a.join(keep_a, on="station"), obs_a.join(keep_a, on="station")
+    _, dist = grid.nearest_point(
+        st_x["lat"].to_numpy(),
+        st_x["lon"].to_numpy(),
+        st_a["lat"].to_numpy(),
+        st_a["lon"].to_numpy(),
+    )
+    st_x = st_x.with_columns(pl.Series("km_to_aemet", dist))
+    out = {
+        "aemet_stations": {"stations": st_a.height, **weekly_scores(obs_a, arm_d(st_a))["all"]},
+        "xema_stations": {"stations": st_x.height, **weekly_scores(obs_x, arm_d(st_x))["all"]},
+    }
+    for name, (lo, hi) in {
+        "xema_<3km": (0, 3),
+        "xema_3-10km": (3, 10),
+        "xema_>10km": (10, 1e9),
+    }.items():
+        sub = st_x.filter(pl.col("km_to_aemet").is_between(lo, hi, closed="left"))
+        obs = obs_x.join(sub.select("station"), on="station")
+        out[name] = {"stations": sub.height, **weekly_scores(obs, arm_d(sub))["all"]}
+        out[name + "_era5"] = weekly_scores(obs, arm_a(sub))["all"]
+    return out

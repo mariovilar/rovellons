@@ -63,6 +63,7 @@
 - **Network changes:** the XEMA network doubles from 1997 to 2018. Arm B's quality changes over time, so errors are reported by period.
 - **`meteoland` in `reference/`** brings `sf`/`stars`, which with Homebrew R need GDAL, GEOS and PROJ.
 - **Other EMF-CREAF packages** are assessed in [EMF-CREAF packages](../data/emf-creaf-tools.md).
+- **Arm D may not be independent of XEMA:** ROCIO v2 uses all of AEMET's observations, and whether those include Meteocat's is unknown. A data diagnostic was inconclusive ([H10a](../modeling/hypothesis-tests.md#h10a-arms-a-and-d-data)). AEMET should be asked.
 
 ## Alternatives considered
 

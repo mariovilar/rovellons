@@ -362,7 +362,23 @@ Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1
 - **Reading `[INF]`:**
     - At XEMA stations, ROCIO's weekly totals err half as much as ERA5-Land's.
     - ERA5-Land overestimates by ≈2 mm a week, consistent with frequent light rain in reanalysis.
-- **Caution, D's independence is not verified.** ROCIO v2 uses "all available observations" of AEMET's database (README). If that database holds Meteocat stations, D is scored partly on its own inputs and its error here is too low. This must be settled (AEMET documentation, or a test with stations ROCIO cannot contain) before D's numbers are read as out-of-sample. H10a carries no verdict; H10b decides.
+- **Caution, D's independence is not verified.** ROCIO v2 uses "all available observations" of AEMET's database (README). If that database holds Meteocat stations, D is scored partly on its own inputs, and its error here is too low.
+- **Data diagnostic (`h10.rocio_independence`, weekly MAE of D):**
+
+| Stations | Count | ROCIO MAE (mm) | ERA5-Land MAE (mm) |
+|---|---|---|---|
+| AEMET (OpenData climatological), certainly ROCIO inputs, same 07–07 days | 82 | 3.35 | — |
+| XEMA, all | 230 | 3.73 | 7.62 |
+| XEMA < 3 km from one of those AEMET stations | 29 | 3.38 | 7.62 |
+| XEMA 3–10 km away | 118 | 3.72 | 7.87 |
+| XEMA > 10 km away | 83 | 3.86 | 7.26 |
+
+- **Reading of the diagnostic `[INF]`:** it does not settle the question.
+    - ROCIO errs only 11% more at XEMA stations than at its certain inputs, even though the XEMA comparison also carries the 7-hour day shift.
+    - Its error grows only mildly with distance to our AEMET stations. Our inventory lists 82 of AEMET's stations, not its many manual rain gauges, so this distance overstates the gap to ROCIO's real inputs.
+    - Both readings stay open: "ROCIO contains XEMA", or "AEMET's own network is dense enough".
+    - Settling it needs AEMET's word on whether Meteocat data enter v2 (owner action).
+- **No verdict here:** H10a carries no verdict; H10b decides. D's place in H10b's decision rule stands, with this caveat attached to any result it drives.
 
 ### H14 `[DATA]`
 
