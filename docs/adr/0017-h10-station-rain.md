@@ -71,6 +71,11 @@
             - grid: N_amount ∈ {10, 20, 30} × α_amount ∈ {2, 5, 8} × f_max ∈ {0.6, 0.95};
             - chosen by daily MAE (mm) over all station-days. Ties within 0.5% go to the variant listed first, then to the defaults.
         - **Fixed after this:** the choice is fixed for arms B, B′ and C and for H10b. Arm B′ (XEMA + AEMET) and arm C use the same parameters.
+        - **Deviation, added 2026-11-06 after the first run, before any use:** the first run chose values at the edges of the grids (N_event 20, N_amount 30, α_amount 2). Following the [lessons](../modeling/lessons.md), each grid is extended one step beyond every edge reached, and the stage is rerun. This repeats until no choice sits on an edge, for at most two extensions:
+            - N_event {20, 30, 40};
+            - N_amount {30, 40, 60};
+            - α_amount {0.5, 1, 2}.
+            - The other values and the tie rules are unchanged. The calibration uses station rain only, never the response.
 3. **Elevation:** the ICGC 15 × 15 m terrain model, read at 90 m through ICGC's WCS (nearest neighbour; 12 MB). It is aggregated to each H3 cell (mean, and centroid height) and sampled at the stations.
     - Done 2026-11-06 `[DATA]`: recorded station altitudes match it with a median |difference| of 1.5 m (XEMA) and 1.9 m (AEMET), and none differs by more than 100 m. No station relocation is needed, unlike in [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) (p. 226).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).
