@@ -14,7 +14,7 @@
 
 | Method | What it is | Evidence |
 |---|---|---|
-| Daymet / `meteoland` | A truncated Gaussian filter whose radius adapts to station density, with topographic effects. `meteoland` is the R implementation, validated on Catalan stations. Morera et al. used it with SMC + AEMET at 1 km | [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md), [@decaceres2018envsoft](../literature/notes/decaceres2018envsoft.md) `[PR-ABS]`; [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]` |
+| Daymet / `meteoland` | A truncated Gaussian filter whose radius adapts to station density, with topographic effects. `meteoland` is the R implementation, validated on Catalan stations. Morera et al. used it with SMC + AEMET at 1 km | [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) `[PR-FT]`; [@decaceres2018envsoft](../literature/notes/decaceres2018envsoft.md) `[PR-ABS]`; [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]` |
 | ROCIO_IBEB (AEMET) | Optimal interpolation from a zero first guess, with orographic anisotropy, on a ≈5 km grid. About 2,300 selected non-automatic stations in v1 (3,236 in v2). Files cover 1951–2022 | [@peral2017aemet](../literature/notes/peral2017aemet.md) `[THESIS]`; AEMET download page `[DATA]` |
 | Inverse-distance weighting | No terrain term. It smooths storms, which is the very advantage H10 credits stations with | rejected `[INF]` |
 | Nearest station | Ruled out by the owner | — |
@@ -34,7 +34,7 @@
 | C | ERA5-Land corrected by stations: station − ERA5 residuals interpolated with arm B's method and added to ERA5 |
 | D | ROCIO_IBEB v2 (AEMET), external reference |
 
-2. **Full texts first:** the Daymet and `meteoland` papers must be read in full (`[PR-FT]`) before arm B is coded. Method details, filter parameters and defaults come from them, not from memory or from the GPL source.
+2. **Sources first:** the Daymet method is read in full ([@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md), 2026-11-06). `meteoland`'s own documentation and paper must be read before arm B is coded, for its changes to the method and its default parameters. Nothing comes from memory or from the GPL source.
 3. **Elevation:** the ICGC 15 × 15 m terrain model, aggregated to each H3 cell (mean, and centroid height) and sampled at the stations. Station altitudes in the XEMA and AEMET metadata are checked against it. Only the aggregated values are kept (3 GB budget).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then). Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
 5. **Evaluation,** pre-registered before running, as in the [hypothesis tests](../modeling/hypothesis-tests.md):
@@ -48,7 +48,7 @@
 - **Weekly rain per cell:** arms B–D give cell-level rain, whereas ERA5 gives one value per ≈18 cells. The weekly rain features of those arms are computed per cell.
 - **Stations close in on themselves:** arm B uses the same stations that score arm A. The leave-station-out design keeps each held-out station out of the interpolation that scores it.
 - **Network changes:** the XEMA network doubles from 1997 to 2018. Arm B's quality changes over time, so errors are reported by period.
-- **Owner's tasks:** download the two full texts (the publishers block automatic downloads).
+- **Owner's tasks:** supply the `meteoland` sources (paper or package documentation); the publishers block automatic downloads.
 
 ## Alternatives considered
 
