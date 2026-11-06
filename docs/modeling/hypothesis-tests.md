@@ -206,6 +206,84 @@ logit p = β₀ + β₁t + β₂t² + β_E·E + β_C·C + β_EE·E² + β_CC·C�
 - **The margin is small on purpose.** Published calendars shift ≈6–7 weeks from montane to meso-Mediterranean ([@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]`, Fig. 2, visual reading), but that is absolute timing, and part of it may be shared with other fungi.
 - **The year-to-year shift with weather is not tested.** That was the register's original plan, for plot productivity data. With 279 presence cell-weeks, peaks per region and year cannot be estimated.
 
+## H8: the north-facing effect depends on altitude or month
+
+### Specification (pre-registered 2026-11-06)
+
+**Why `[INF]`:**
+
+- On the same Pyrenean plots, one analysis finds no aspect preference for marketed *Lactarius* ([@bonet2004foreco](../literature/notes/bonet2004foreco.md) `[PR-FT]`, §3.3).
+- A later analysis of 24 of those plots has a positive cos(aspect) term ([@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) `[PR-FT]`, Eq. 11).
+- One way both could hold is an effect that changes with site or season. That is what this test looks for.
+
+**What had been seen before this was written:**
+
+- **Coordinate precision of the cleaned records** (all seasons; uncertainty only, no response):
+    - presences: 600 records, 420 without a stated uncertainty, 67 with ≤ 100 m;
+    - non-lichenised fungi: 40,082 records, 31,625 without a stated uncertainty, 3,386 with ≤ 100 m.
+    - So aspect at the record's point cannot be trusted, and the test works at the cell scale.
+- **The terrain covariates over the 6,454 cells** (no response):
+    - `north_balance` has an s.d. of 0.28. Its correlation is −0.01 with elevation, 0.03 with distance to the coast and −0.04 with mean slope.
+    - Its spread is similar in every elevation band (s.d. 0.25–0.32).
+- **On the H8 rows** (defined below), covariates and counts only: 4,442 rows, 1,465 cells, 151 blocks, 263 presence cell-weeks.
+    - Over the distinct cells, N has 10th / 50th / 90th percentiles of −0.303 / −0.021 / +0.234.
+    - E has 10th / 90th percentiles of 88 / 1,482 m.
+- **H5's results:** how the share moves with elevation, distance to the coast and season week. They do not involve N.
+- **The relation of N or slope to the response had not been looked at.**
+
+**Site covariate N, `north_balance`** in `h3r7_elevation.parquet`:
+
+- **Per sample:** from the ICGC terrain model (90 m), slope and cos(aspect), i.e. the north component of the downslope direction, by centred differences. Samples flatter than 5° count as 0.
+- **Per cell:** the mean over its samples.
+- **Range:** from −1 (all south-facing slopes) to +1 (all north-facing). Flat cells sit at 0 `[INF]`.
+
+**Rows:** training cell-weeks with fungal effort whose Monday falls in September–December. t, E (km) and C (100 km) are as in H5.
+
+**Model:** H5's binomial GLM of the share, fitted by IRLS, plus three terms:
+
+logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β_NE·N·E + β_Nt·N·t
+
+- **North contrast** ν(E, t) = ΔN·(β_N + β_NE·E + β_Nt·t), with ΔN = N₉₀ − N₁₀: the logit change from a cell at the 10th to one at the 90th percentile of N, at elevation E and week t.
+- **H8a, altitude:** D_E = ν(E₉₀, t) − ν(E₁₀, t) = ΔN·β_NE·(E₉₀ − E₁₀). It is the same for every t.
+- **H8b, season:** D_t = ν(E, t_late) − ν(E, t_early) = ΔN·β_Nt·(t_late − t_early).
+    - t_early = 45/7 (Monday ≈ 15 September); t_late = 106/7 (≈ 15 November).
+    - Together they span the bulk of the presences (September 75, October 107, November 67).
+- **Percentiles** of N and E are taken over the distinct cells in the rows, as in H5.
+
+**Interval:** a cluster bootstrap over H3 res-5 blocks: 2,000 resamples, seed 0, percentile 95% interval.
+
+- **Why a bootstrap:** N does not vary within a cell. Model-based intervals would treat each observer-day as independent and be too narrow.
+- **Convergence:** if more than 2.5% of the resamples fail to converge, both parts are inconclusive.
+
+**Decision** for each of H8a and H8b (margin: 0.223 logit, odds ratio 1.25, as for H2, H4 and H14):
+
+- **Not supported:** the 95% interval of D lies within (−0.223, +0.223). A practically relevant dependence is excluded in both directions.
+- **Supported:** otherwise, if the interval excludes 0.
+- **Inconclusive:** in any other case.
+
+**Overall H8:**
+
+- **Supported** if H8a or H8b is supported.
+- **Not supported** if both are not supported.
+- **Inconclusive** otherwise.
+- With two parts, the chance of at least one false "supported" when nothing depends on altitude or season is about 10% `[INF]`.
+
+**Expected direction `[INF]`, not used in the rule:** if north-facing slopes help by keeping the soil moist, they should help more at low, warm sites and early in the season, so D_E < 0 and D_t < 0. A positive D is reported as such.
+
+**Also reported (no verdict):**
+
+- ν at the four corners (E₁₀ or E₉₀ × t_early or t_late) and at the middle (median E, t = 75.5/7, ≈ 15 October), with bootstrap intervals. The middle one answers whether there is any north-facing effect on average.
+- **Sensitivity on the M1 base:** M1 plus unpenalised linear E, N, N·E and N·t.
+    - Reported: D_E and D_t with model-based intervals, flagged as too narrow.
+    - Also reported: spatial-CV deviance (September–December) against M1, with folds won.
+- No test-season run is planned. Nothing about N and the response had been seen, so this training run is the test itself.
+
+**Cautions `[INF]`:**
+
+- **Scale.** The literature measures aspect on 100 m² plots; N is a 5 km² mean, and recorders visit particular slopes within a cell. The effect is diluted towards 0, which biases the test towards "inconclusive" or "not supported".
+- **Estimand (ADR-0015).** The share compares rovellons with other recorded fungi. A north-facing advantage shared by all fungi does not show in the share.
+- **Range.** The published plots lie at 846–1,528 m in Scots pine ([@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) `[PR-FT]`, Table I). Our rows reach down to the coast, where *L. sanguifluus* and Aleppo pine are commoner.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)
