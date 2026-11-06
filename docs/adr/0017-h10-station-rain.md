@@ -15,7 +15,7 @@
 | Method | What it is | Evidence |
 |---|---|---|
 | Daymet / `meteoland` | A truncated Gaussian filter whose radius adapts to station density, with topographic effects. `meteoland` is the R implementation, validated on Catalan stations. Morera et al. used it with SMC + AEMET at 1 km | [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) `[PR-FT]`; [@decaceres2018envsoft](../literature/notes/decaceres2018envsoft.md) `[PR-ABS]`; [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]` |
-| ROCIO_IBEB (AEMET) | Optimal interpolation from a zero first guess, with orographic anisotropy, on a ≈5 km grid. About 2,300 selected non-automatic stations in v1 (3,236 in v2). Files cover 1951–2022 | [@peral2017aemet](../literature/notes/peral2017aemet.md) `[THESIS]`; AEMET download page `[DATA]` |
+| ROCIO_IBEB (AEMET) | Optimal interpolation from a zero first guess, with orographic anisotropy, on a ≈5 km grid. v1: about 2,300 selected non-automatic stations. v2: "all available observations" of AEMET's database (3,236 rain gauges). Files cover 1951–2022 | [@peral2017aemet](../literature/notes/peral2017aemet.md) `[THESIS]`; AEMET download page `[DATA]` |
 | Inverse-distance weighting | No terrain term. It smooths storms, which is the very advantage H10 credits stations with | rejected `[INF]` |
 | Nearest station | Ruled out by the owner | — |
 
@@ -36,8 +36,10 @@
 
 2. **Sources:** the Daymet method ([@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) `[PR-FT]`) and `meteoland`'s documentation ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md) `[INST]`), both read 2026-11-06. Nothing comes from memory or from the GPL source.
     - Two documentation inconsistencies are checked against the package's behaviour before coding: the direction of the POPcrit test in the book, and f_max (0.95 in the book, 0.6 in the package).
-3. **Elevation:** the ICGC 15 × 15 m terrain model, aggregated to each H3 cell (mean, and centroid height) and sampled at the stations. Station altitudes in the XEMA and AEMET metadata are checked against it. Only the aggregated values are kept (3 GB budget).
-4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then). Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
+3. **Elevation:** the ICGC 15 × 15 m terrain model, read at 90 m through ICGC's WCS (nearest neighbour; 12 MB). It is aggregated to each H3 cell (mean, and centroid height) and sampled at the stations.
+    - Done 2026-11-06 `[DATA]`: recorded station altitudes match it with a median |difference| of 1.5 m (XEMA) and 1.9 m (AEMET), and none differs by more than 100 m. No station relocation is needed, unlike in [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) (p. 226).
+4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).
+    - **Day boundaries differ:** ERA5-Land uses 00–24 UTC (ADR-0013), ROCIO_IBEB 07–07 local (stamped 06 UTC). XEMA's and AEMET's daily rain boundaries are still to be checked before the daily comparison. Weekly features absorb a shift of a few hours `[INF]`; the daily leave-station-out errors do not. Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
 5. **Evaluation,** pre-registered before running, as in the [hypothesis tests](../modeling/hypothesis-tests.md):
     1. **Rain accuracy:** leave-station-out daily rain error (RMSE, bias, wet-day hit rate) of arms B, C and D against held-out stations. Arm A is scored at the same stations.
     2. **Model skill:** M1 with each arm's rain features; spatial-CV deviance, September–December. A paired fold rule with margins, following the [lessons](../modeling/lessons.md).
@@ -55,5 +57,6 @@
 ## Alternatives considered
 
 - **Running `meteoland` itself for arm B:** that would make the pipeline depend on `reference/`, against ADR-0010.
-- **Using only ROCIO_IBEB:** cheaper. But it excludes automatic stations, and XEMA is by name an automatic network (*Xarxa d'Estacions Meteorològiques Automàtiques*), so ROCIO very likely leaves out XEMA `[INF]`. Its network also thins after the mid-1990s, which is our period. The owner prefers building our own when it can be better.
+- **Using only ROCIO_IBEB:** cheaper. But it draws on AEMET's database only, so it very likely leaves out Meteocat's XEMA, the densest Catalan network `[INF]`. It ends in 2022. The owner prefers building our own when it can be better.
+    - Corrected 2026-11-06: an earlier version of this ADR said ROCIO excludes automatic stations. That holds for v1; v2, the version we use, uses all AEMET observations.
 - **Radar:** H10 names it. Access and period not checked; deferred.

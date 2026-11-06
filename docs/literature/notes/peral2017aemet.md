@@ -38,7 +38,11 @@ access: "open (AEMET repository; reuse with attribution to AEMET per its data pa
 - **Period:** AEMET's download page (checked 2026-11-06) `[DATA]` lists grid v2 precipitation files from 1951 to 2022: decades, then yearly files for 2020–2022, netCDF, ≈65–70 MB per decade compressed.
     - That covers the training seasons up to December 2022, not the test seasons.
     - The same page reports v2 as built from 3,236 rain gauges `[INST]`.
+- **Version 2 differs from the note** (README in the v2 archives, read 2026-11-06) `[INST]`:
+    - v2 "has been generated using all available observations" of AEMET's database, not the selected group of v1. Whether that includes automatic stations is not stated.
+    - The rotated 0.05° grid is described as "High-resolution (0.05 deg)".
+    - The day is an accumulation from 07 to 07, dated by its first day; the netCDF time is 06 UTC.
 - **Limits for our use `[INF]`:**
-    - Automatic stations are excluded, and the network thins after the mid-1990s, which is exactly our period.
+    - In v1, automatic stations are excluded and the network thins after the mid-1990s, which is exactly our period. v2 uses all AEMET observations, so these limits may not apply to the files we use.
     - The structures are coarser than 5 km.
-    - Whether Catalan XEMA stations are inside is unknown, which matters for comparing it with our own XEMA + AEMET interpolation.
+    - Whether Catalan XEMA stations are inside is unknown. XEMA is Meteocat's network, not AEMET's, so they are probably outside AEMET's database. This matters for comparing ROCIO with our own XEMA + AEMET interpolation.

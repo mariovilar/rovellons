@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 6 November — H10 sources
+
+- **Correction: ROCIO_IBEB and automatic stations.** [ADR-0017](../adr/0017-h10-station-rain.md) and the note [@peral2017aemet](../literature/notes/peral2017aemet.md) said the grid excludes automatic stations. That is version 1, as described in the 2017 technical note (p. 6). The v2 files we use were built from "all available observations" of AEMET's database (README of the v2 archives) `[INST]`. Both texts now say so.
+- **Correction: Thornton et al. 1997, Eq. 4 misprint.** The printed equation omits Pᵢ. The `meteoland` book writes it with Pᵢ ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md)). The note [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) records it.
+
 ## v4.4 — 21 October
 
 - **Added Nuytinck's PhD thesis** ([@nuytinck2005phd](../literature/notes/nuytinck2005phd.md), Ghent 2005, hdl:1854/LU-523175). Chapter 6 is the Mycotaxon monograph before print: a word-level comparison with the published pp. 125–135 and 153–168 found the same habitat, soil, host, phenology and collection text, with only editorial differences. It supplies the accounts missing from our BHL scan (pp. 136–152), cited as `[THESIS]`.

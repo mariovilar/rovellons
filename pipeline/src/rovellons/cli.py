@@ -20,6 +20,8 @@ def main(argv: list[str] | None = None) -> None:
     t = src.add_parser("era5-temp", help="ERA5-Land daily Tmax/Tmin (Earth Data Hub hourly)")
     t.add_argument("--end", type=date.fromisoformat)
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
+    src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
+    src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
     a.add_argument(
         "--end",
@@ -31,7 +33,7 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
-    b.add_argument("what", choices=["table", "folds"])
+    b.add_argument("what", choices=["table", "folds", "elevation"])
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
     e.add_argument("what", choices=["baselines", "m1", "effects", "hypotheses"])
@@ -62,6 +64,14 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import xema
 
             print(xema.fetch())
+        elif args.source == "rocio":
+            from rovellons.ingest import rocio
+
+            print(rocio.fetch())
+        elif args.source == "dem":
+            from rovellons.ingest import dem
+
+            print(dem.fetch())
         elif args.source == "aemet":
             from rovellons.ingest import aemet
 
@@ -74,6 +84,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import table
 
         print(json.dumps(table.build(args.today), indent=2, default=str))
+    elif args.command == "build" and args.what == "elevation":
+        from rovellons import terrain
+
+        print(json.dumps(terrain.build(), indent=2))
     elif args.command == "build":
         from rovellons import splits
 
