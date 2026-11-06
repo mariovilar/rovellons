@@ -39,7 +39,17 @@
 3. **Elevation:** the ICGC 15 × 15 m terrain model, read at 90 m through ICGC's WCS (nearest neighbour; 12 MB). It is aggregated to each H3 cell (mean, and centroid height) and sampled at the stations.
     - Done 2026-11-06 `[DATA]`: recorded station altitudes match it with a median |difference| of 1.5 m (XEMA) and 1.9 m (AEMET), and none differs by more than 100 m. No station relocation is needed, unlike in [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) (p. 226).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).
-    - **Day boundaries differ:** ERA5-Land uses 00–24 UTC (ADR-0013), ROCIO_IBEB 07–07 local (stamped 06 UTC). XEMA's and AEMET's daily rain boundaries are still to be checked before the daily comparison. Weekly features absorb a shift of a few hours `[INF]`; the daily leave-station-out errors do not. Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
+    - **Day boundaries differ** (`rovellons evaluate day-alignment`, 2026-11-06) `[DATA]`. Each series was correlated with ERA5-Land day D and with the mix 17/24·D + 7/24·D+1 (≈ a 07–07 UTC day):
+
+| Series | Behaves as | Median r with D / with the mix | Series where the mix beats D |
+|---|---|---|---|
+| ERA5-Land | 00–24 UTC (ADR-0013) | — | — |
+| XEMA (229 stations) | **00–24 UTC** | 0.688 / 0.666 | 2% |
+| AEMET (79 stations) | **07–07 UTC** (pluviometric day, also stated by AEMET `[INST]`) | 0.604 / 0.637 | 100% |
+| ROCIO_IBEB (405 points) | **07–07 UTC** | 0.683 / 0.721 | 100% |
+
+    - Daily comparisons pair only series with the same day; the others are compared on weekly totals, which absorb a 7-hour shift `[INF]`.
+    - **Open decision (owner):** arms B and C would mix 00–24 UTC (XEMA) and 07–07 UTC (AEMET) stations in one daily surface, which smears rain across two days. AEMET's daily data cannot be moved to UTC days without sub-daily data. Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
 5. **Evaluation,** pre-registered before running, as in the [hypothesis tests](../modeling/hypothesis-tests.md):
     1. **Rain accuracy:** leave-station-out daily rain error (RMSE, bias, wet-day hit rate) of arms B, C and D against held-out stations. Arm A is scored at the same stations.
     2. **Model skill:** M1 with each arm's rain features; spatial-CV deviance, September–December. A paired fold rule with margins, following the [lessons](../modeling/lessons.md).

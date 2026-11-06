@@ -5,6 +5,7 @@ The research synthesis was built in versions as more full texts became available
 ## 6 November — H10 sources
 
 - **Correction: ROCIO_IBEB and automatic stations.** [ADR-0017](../adr/0017-h10-station-rain.md) and the note [@peral2017aemet](../literature/notes/peral2017aemet.md) said the grid excludes automatic stations. That is version 1, as described in the 2017 technical note (p. 6). The v2 files we use were built from "all available observations" of AEMET's database (README of the v2 archives) `[INST]`. Both texts now say so.
+- **Correction: ROCIO_IBEB's day is 07–07 UTC, not 07–07 local time.** The first ingestion read the 06 UTC time stamp as 07 h local time. The data say otherwise: like AEMET's pluviometric day, ROCIO correlates best with 17/24 of ERA5 day D plus 7/24 of day D+1, at all 405 points (`rovellons evaluate day-alignment`) `[DATA]`. Code, saved files and docs corrected.
 - **Correction: Thornton et al. 1997, Eq. 4 misprint.** The printed equation omits Pᵢ. The `meteoland` book writes it with Pᵢ ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md)). The note [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) records it.
 
 ## v4.4 — 21 October

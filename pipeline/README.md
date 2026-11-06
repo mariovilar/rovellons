@@ -20,6 +20,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | AEMET daily climatology, Catalan provinces (OpenData) | `rovellons ingest aemet --end YYYY-MM-DD` | `data/raw/aemet/` (daily windows as `daily/<start>_<end>.parquet`, all-string columns; `stations.json`) | `.env` `AEMET_API_KEY`, run with `uv run --env-file .env` |
 | AEMET ROCIO_IBEB v2 daily precipitation grid, 1996-08 → 2022 (H10, ADR-0017) | `rovellons ingest rocio` | `data/raw/rocio/<archive>.nc` (subset to the ERA5-Land box) | none |
 | ICGC MET-15 terrain model at 90 m (WCS, CC BY 4.0) | `rovellons ingest dem` | `data/raw/dem/icgc_met15_90m.nc` | none |
+| Day-boundary check of station and gridded rain against ERA5-Land (H10) | `rovellons evaluate day-alignment` | printed | none |
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |
 | H3 res 7 × ISO-week table | `rovellons build table` | `data/processed/h3r7_week.parquet` | none |
 | Elevation of each H3 cell (mean of 90 m samples, centroid height) | `rovellons build elevation` | `data/processed/h3r7_elevation.parquet` | none |

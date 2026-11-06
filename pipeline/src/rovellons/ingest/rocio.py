@@ -3,8 +3,10 @@
 - Optimal interpolation of AEMET's national climate database on a rotated 0.05° grid, version 2
   (README of the archives): all available AEMET observations, not the selected group of v1
   [@peral2017aemet]. Files run 1951–2022; the archives below cover our period from 1996-08-01.
-- Day boundary: the date names the first day of a 07-to-07 accumulation (README); the netCDF
-  time is 06 UTC, i.e. 07 h local time in winter. ERA5-Land days are 00–24 UTC (ADR-0013).
+- Day boundary: the date names the first day of a 07-to-07 accumulation (README), AEMET's
+  pluviometric day of 07–07 UTC; the netCDF time stamp is 06 UTC. Against ERA5-Land (00–24 UTC),
+  a 17/24 + 7/24 mix of days D and D+1 correlates better than day D at every grid point tested
+  (2026-11-06) [DATA].
 - Reuse requires naming AEMET as author (AEMET data page).
 
 Each archive is downloaded, its netCDF3 files are subset to the ERA5-Land bounding box and
@@ -31,6 +33,7 @@ BASE = (
 )
 ARCHIVES = ("1990a1999", "2000a2009", "2010a2019", "2020", "2021", "2022")
 VERSION = "v2"
+DAY_BOUNDARY = "07-07 UTC (AEMET pluviometric day; time stamp 06 UTC); date = first day"
 
 
 def archive_url(name: str) -> str:
@@ -102,7 +105,7 @@ def fetch() -> list[Path]:
                     source=archive_url(name),
                     version=VERSION,
                     retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
-                    day_boundary="07 to 07 local (time stamp 06 UTC); date = first day",
+                    day_boundary=DAY_BOUNDARY,
                     licence="AEMET: reuse requires naming AEMET as author",
                 )
             )

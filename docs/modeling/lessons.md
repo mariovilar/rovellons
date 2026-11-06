@@ -4,6 +4,7 @@ Methodological lessons learned while building and testing the models, newest fir
 
 | Date | Lesson | Where |
 |---|---|---|
+| 2026-11-06 | **Daily rain series can silently use different days.** XEMA and ERA5-Land are 00–24 UTC, AEMET and ROCIO_IBEB 07–07 UTC. A time stamp (06 UTC) can mislead; correlating with the reference on D, D+1 and a 07–07 mix settles it from the data | [ADR-0017](../adr/0017-h10-station-rain.md), `stations.day_alignment` |
 | 2026-11-06 | **A margin makes an informative null possible.** H4 could conclude "not supported" because its rule excluded a practically relevant difference, not merely failed to find one | [H4](hypothesis-tests.md#h4-data) |
 | 2026-11-05 | **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report each run's verdict and the stable part (the shape, the broad lag) | [Hypothesis tests](hypothesis-tests.md#results) |
 | 2026-11-05 | **A shape fitted on a subset need not hold in the full model.** October rain is a U on November–December rows (H3b) but nearly monotone inside M1 on all weeks. Keep such terms for prediction; don't interpret the shape | [M1](m1.md), [H3b](hypothesis-tests.md#h3b-data) |

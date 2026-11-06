@@ -66,7 +66,7 @@ def test_fetch_saves_one_subset_per_archive_and_cleans_up(tmp_path, monkeypatch)
     assert [p.name for p in (tmp_path / "rocio").iterdir()] == ["2020.nc"]  # work dir removed
     with xr.open_dataset(saved[0], engine="h5netcdf") as ds:
         assert ds.precipitation.encoding["zlib"]
-        assert ds.attrs["version"] == "v2" and "07 to 07" in ds.attrs["day_boundary"]
+        assert ds.attrs["version"] == "v2" and ds.attrs["day_boundary"].startswith("07-07 UTC")
         assert ds.sizes["time"] == 4
     rocio.fetch()
     assert len(calls) == 1  # a saved subset is not downloaded again
