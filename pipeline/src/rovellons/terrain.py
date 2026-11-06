@@ -4,14 +4,22 @@ Every valid 90 m sample is assigned to the H3 cell containing its centre. A cell
 and the count of its samples, plus the sample nearest to its centroid. Cells of the 1 km buffer
 that reach the sea keep the mean of their land samples. Written to
 ``data/processed/h3r7_elevation.parquet``.
+
+Distance to the coast (H5): the coast is the set of land samples ≤ ``COAST_MAX_M`` high next to a
+no-data sample. ICGC's WCS returns the sea as no-data and the land borders lie higher, so this
+approximates the shoreline [INF]; ``coast_km`` is the distance from the cell centroid.
 """
 
 import numpy as np
 import polars as pl
 from pyproj import Transformer
+from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from rovellons import grid, paths
 from rovellons.ingest import dem
+
+COAST_MAX_M = 5.0
 
 _TO_WGS = Transformer.from_crs(dem.CRS, "EPSG:4326", always_xy=True)
 _TO_UTM = Transformer.from_crs("EPSG:4326", dem.CRS, always_xy=True)
@@ -44,6 +52,23 @@ def centroid_elevation(
     return out
 
 
+def coast_points(elevation: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """(n, 2) UTM coordinates of land samples ≤ ``COAST_MAX_M`` next to a no-data sample."""
+    land = np.isfinite(elevation)
+    edge = ndimage.binary_dilation(~land) & land
+    with np.errstate(invalid="ignore"):
+        rows, cols = np.nonzero(edge & (elevation <= COAST_MAX_M))
+    return np.c_[x[cols], y[rows]]
+
+
+def coast_distance_km(cells: np.ndarray, coast: np.ndarray) -> np.ndarray:
+    """Distance (km) from each cell centroid to the nearest coast point."""
+    lat, lon = grid.centroids(cells)
+    cx, cy = _TO_UTM.transform(lon, lat)
+    dist, _ = cKDTree(coast).query(np.c_[cx, cy])
+    return dist / 1000.0
+
+
 def build() -> dict:
     out_dir = paths.processed()
     cells = pl.read_parquet(out_dir / "h3r7_cell_point.parquet")["cell"]
@@ -55,7 +80,8 @@ def build() -> dict:
         .with_columns(
             pl.Series("elev_centroid_m", centroid_elevation(cells.to_numpy(), z, x, y)).fill_nan(
                 None
-            )
+            ),
+            pl.Series("coast_km", coast_distance_km(cells.to_numpy(), coast_points(z, x, y))),
         )
     )
     table.write_parquet(out_dir / "h3r7_elevation.parquet")
@@ -64,6 +90,7 @@ def build() -> dict:
         "without_samples": int(table["elev_samples"].null_count()),
         "elev_mean_m": [float(table["elev_mean_m"].min()), float(table["elev_mean_m"].max())],
         "median_samples": float(table["elev_samples"].median()),
+        "coast_km": [float(table["coast_km"].min()), float(table["coast_km"].max())],
     }
 
 

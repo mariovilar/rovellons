@@ -46,3 +46,18 @@ def test_centroid_outside_the_mosaic_is_nan():
 )
 def test_dms(value, expected):
     assert terrain.dms(value) == pytest.approx(expected)
+
+
+def test_coast_is_low_land_next_to_no_data():
+    z, x, y = _mosaic()
+    z[5:, :3] = np.nan  # a no-data strip in the west, next to high land: a land border
+    low = z.copy()
+    low[5, :] = 2.0  # the row below the northern sea strip is at sea level
+    pts = terrain.coast_points(low, x, y)
+    assert len(pts) > 0
+    assert np.allclose(pts[:, 1], y[5])  # only the low row next to the sea
+    cell = grid.cells_for_points(np.array([41.7]), np.array([1.8]))
+    lat, lon = grid.centroids(cell)
+    _, cy = Transformer.from_crs("EPSG:4326", "EPSG:25831", always_xy=True).transform(lon, lat)
+    d = terrain.coast_distance_km(cell, pts)[0]
+    assert d == pytest.approx((y[5] - cy[0]) / 1000, abs=0.1)
