@@ -198,7 +198,11 @@ logit p = β₀ + β₁t + β₂t² + β_E·E + β_C·C + β_EE·E² + β_CC·C�
 
 **Cautions `[INF]`:**
 
-- **The estimand is the share of fungal records (ADR-0015).** Δ is the shift of rovellons relative to the fungal season. If all fungi shift with the site alike, Δ is ≈ 0 even when rovellons fruit later at low sites.
+- **The estimand is the share of fungal records (ADR-0015).** Δ is the shift of the peak of rovellons' share among fungal records.
+    - It equals rovellons' own shift if the other fungi shift with them or have a flat season.
+    - A shift of the other fungi alone would also move it.
+    - The effort weeks by tercile help tell these apart.
+    - *Corrected 2026-11-06, after the run:* the first text said that Δ is ≈ 0 when all fungi shift alike. That is wrong: a common shift moves the share's hump too. The rule is unaffected.
 - **The margin is small on purpose.** Published calendars shift ≈6–7 weeks from montane to meso-Mediterranean ([@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]`, Fig. 2, visual reading), but that is absolute timing, and part of it may be shared with other fungi.
 - **The year-to-year shift with weather is not tested.** That was the register's original plan, for plot productivity data. With 279 presence cell-weeks, peaks per region and year cannot be estimated.
 
@@ -403,6 +407,44 @@ Run 3 (current M1). 3,306 cell-weeks starting October–December, 187 with a pre
     - Their effect is on annual yield; ours is the share of fungal records. A temperature effect common to all fungi would cancel.
     - They use absolute October Tmax by bioclimatic region; we use an anomaly against each cell's normal.
     - Our coldest decile (`clim_tmax` < 17.5 °C), where they find the positive effect in montane and subalpine pine, is outside the range where the slopes were evaluated.
+
+### H5 `[DATA]`
+
+Run 2026-11-06 (`rovellons evaluate h5`, output `data/processed/h5.json`).
+
+- **Data:** 5,367 training cell-weeks with effort, weeks starting August–January; 1,663 cells, 156 H3 res-5 blocks, 279 presence cell-weeks.
+- **Fit:** IRLS converged. The hump is clear (β₂ = −0.028, so the share curve has an SD of ≈4.2 weeks). Every one of the 2,000 resamples converged and had a hump.
+
+| Site profile | E (m) | C (km) | Peak week from 1 August (95% CI) | Approx. date |
+|---|---|---|---|---|
+| Low coastal (10th percentiles) | 90 | 5 | 15.9 (14.3, 16.9) | 20 November |
+| High inland (90th percentiles) | 1,568 | 130 | 8.1 (6.7, 9.2) | 27 September |
+| **Δ, low coastal − high inland** | | | **+7.8 weeks (5.8, 9.7)** | |
+
+- **Peak shift per covariate**, each adjusted for the other (collinear, read with care):
+    - −3.5 weeks per km of elevation (−5.7, −1.3);
+    - −2.1 weeks per 100 km from the coast (−4.7, +0.8).
+- **Decision: supported** on the training seasons. The interval of Δ lies above 0 and reaches past the 1-week margin.
+    - This run is **not confirmatory**: the direction along elevation had been seen through M1's phenology.
+    - The confirmatory run on the test seasons waits for the final evaluation.
+
+**By elevation tercile of the cells** (weighted mean week from 1 August):
+
+| Tercile (elevation) | Presence week | Fungal-effort week | Presence / effort cell-weeks |
+|---|---|---|---|
+| 1 (≤ 316 m) | 13.7 | 14.1 | 42 / 1,840 |
+| 2 (316–838 m) | 12.7 | 12.3 | 111 / 1,740 |
+| 3 (> 838 m) | 8.2 | 8.8 | 126 / 1,787 |
+
+**Reading `[INF]`:**
+
+- **The season peaks about 8 weeks later at low coastal sites than at high inland ones.** That is the size of the published montane → meso-Mediterranean shift (≈6–7 weeks, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]`, Fig. 2, visual reading).
+- **Elevation carries the clearer part.** The coast effect, adjusted for elevation, is negative but its interval includes 0. With a correlation of 0.79 between the two, the data cannot split the shift between them.
+- **The fungal recording season shifts too.**
+    - From the lowest to the highest tercile, the mean week of fungal effort moves 5.3 weeks earlier and that of rovellon records 5.5 weeks. Within each tercile, rovellon records follow the fungal season to within about half a week (0.4–0.5).
+    - So rovellons fruit later at low sites together with the other recorded fungi, not against them.
+    - Whether this is fruiting or recorders going out later at low sites cannot be told apart here. Recorders follow the fungi, so the two move together.
+- **Not tested:** onset on its own (the model keeps the width fixed) and the year-to-year shift with weather.
 
 ### H10a, all arms `[DATA]`
 
