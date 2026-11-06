@@ -524,6 +524,67 @@ Run 2026-11-06 (`rovellons evaluate h5`, output `data/processed/h5.json`).
     - Whether this is fruiting or recorders going out later at low sites cannot be told apart here. Recorders follow the fungi, so the two move together.
 - **Not tested:** onset on its own (the model keeps the width fixed) and the year-to-year shift with weather.
 
+### H8 `[DATA]`
+
+Run 2026-11-06 (`rovellons evaluate h8`, output `data/processed/h8.json`).
+
+- **Data:** 4,442 training cell-weeks with effort, weeks starting September–December; 1,465 cells, 151 H3 res-5 blocks, 263 presence cell-weeks.
+- **Contrast points:**
+    - ΔN = 0.538, from N = −0.303 to +0.234;
+    - E at 88 / 560 / 1,482 m (10th / 50th / 90th percentiles).
+- **Fit:** IRLS converged, and so did all 2,000 resamples.
+
+| Part | D (logit, 95% interval) | Decision |
+|---|---|---|
+| H8a, altitude: D_E, 1,482 m vs 88 m | −0.21 (−1.07, +0.76) | inconclusive |
+| H8b, season: D_t, ≈15 November vs ≈15 September | **−1.01 (−1.76, −0.18)** | **supported** |
+| **H8 overall** | | **supported** (by H8b) |
+
+**North contrast ν** (logit, N at the 90th vs the 10th percentile):
+
+| Site | ≈15 September | ≈15 October | ≈15 November |
+|---|---|---|---|
+| Low (88 m) | +0.84 (−0.10, +1.64) | | −0.16 (−1.00, +0.80) |
+| Median (560 m) | | +0.27 (−0.28, +0.85) | |
+| High (1,482 m) | +0.64 (+0.10, +1.16) | | −0.37 (−1.08, +0.45) |
+
+**M1 sensitivity** (M1 plus E, N, N·E and N·t; model-based intervals, too narrow by design):
+
+- **D_E:** −0.21 (−1.13, +0.72).
+- **D_t:** −0.81 (−1.63, +0.01). Even with too-narrow intervals, the season part just reaches 0 on this base.
+- **Spatial CV, September–December:** the deviance of M1-H8 is 0.3687, against 0.3679 for M1 (+0.22%). M1-H8 wins 6 of 10 folds.
+
+**Not pre-registered (post hoc, for reading only):**
+
+- **Peak shift.** In this GLM, D_t is a shift of the season peak: −β_Nt·ΔN/(2β₂). North-facing cells peak 2.3 weeks earlier than south-facing ones (−3.8, −0.3; same bootstrap).
+- **Clustering.** The model-based s.e. of D_t in the GLM is 0.45, against a bootstrap s.e. of ≈0.40. N·t is identified within cells across weeks, so clustering does not widen its interval.
+- **By N tercile of the cells** (weighted mean week from 1 August):
+
+| Tercile (N) | Mean E (km) | Presence week | Fungal-effort week | Presence / effort cell-weeks |
+|---|---|---|---|---|
+| 1, south-facing (≤ −0.113) | 0.71 | 12.0 | 11.8 | 93 / 1,489 |
+| 2 (−0.113 to +0.026) | 0.45 | 11.4 | 12.5 | 84 / 1,642 |
+| 3, north-facing (> +0.026) | 0.76 | 10.0 | 11.5 | 86 / 1,311 |
+
+**Reading `[INF]`:**
+
+- **The north-facing effect changes through the season.**
+    - North-facing cells hold a larger share of fungal records in September, and none in November. Put another way, their rovellon season comes ≈2 weeks earlier.
+    - Unlike the elevation shift of H5, this one is not shared with the fungal recording season.
+        - In the most north-facing third of cells, rovellon records come 1.5 weeks before the fungal effort.
+        - In the most south-facing third, they come at the same time.
+        - These two thirds lie at similar mean elevations (0.71 and 0.76 km).
+- **There is no clear north-facing effect averaged over the season** (ν at the median site in mid-October: +0.27, interval −0.28 to +0.85).
+    - An effect that changes sign within the season can average out in season totals. That is one way the null of [@bonet2004foreco](../literature/notes/bonet2004foreco.md) and the positive term of [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) could both hold.
+    - This is untested: plot-scale aspect is not cell-scale N.
+- **Whether the effect depends on altitude stays open.** The interval of D_E spans −1.07 to +0.76.
+- **The mechanism cannot be told apart.** Cooler north-facing slopes may behave like higher sites, which peak earlier (H5). Or moister slopes may allow fruiting before the autumn rains. The two predict the same sign.
+- **The result is fragile:**
+    - On the M1 base, the season part's too-narrow interval reaches 0.
+    - The terms add no out-of-sample skill (+0.22% deviance, 6 of 10 folds).
+    - The two-part rule carries a ≈10% chance of a false "supported".
+    - So this is a lead for the season's timing, not a reason to add aspect to M1.
+
 ### H10a, all arms `[DATA]`
 
 Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.
