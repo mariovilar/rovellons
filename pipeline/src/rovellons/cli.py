@@ -33,8 +33,9 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
-    b.add_argument("what", choices=["table", "folds", "elevation"])
+    b.add_argument("what", choices=["table", "folds", "elevation", "rain-arm"])
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
+    b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
     e.add_argument(
         "what",
@@ -46,6 +47,8 @@ def main(argv: list[str] | None = None) -> None:
             "day-alignment",
             "h10-accuracy",
             "interp-check",
+            "armb-calibration",
+            "h10b",
         ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
@@ -99,6 +102,12 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import terrain
 
         print(json.dumps(terrain.build(), indent=2))
+    elif args.command == "build" and args.what == "rain-arm":
+        from rovellons import rain_arms
+
+        if args.arm is None:
+            parser.error("build rain-arm needs --arm")
+        print(rain_arms.build(args.arm))
     elif args.command == "build":
         from rovellons import splits
 
@@ -119,6 +128,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.export_reference(), indent=2))
+    elif args.command == "evaluate" and args.what == "armb-calibration":
+        from rovellons import h10
+
+        print(json.dumps(h10.calibrate_arm_b()["chosen"], indent=2))
     elif args.command == "evaluate" and args.what == "interp-check":
         from rovellons import interp_check
 
@@ -127,6 +140,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import h10
 
         print(json.dumps(h10.run_accuracy(), indent=2))
+    elif args.command == "evaluate" and args.what == "h10b":
+        from rovellons import h10
+
+        print(json.dumps(h10.run_h10b(), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 
