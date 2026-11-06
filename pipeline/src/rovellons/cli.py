@@ -38,7 +38,15 @@ def main(argv: list[str] | None = None) -> None:
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
     e.add_argument(
         "what",
-        choices=["baselines", "m1", "effects", "hypotheses", "day-alignment", "h10-accuracy"],
+        choices=[
+            "baselines",
+            "m1",
+            "effects",
+            "hypotheses",
+            "day-alignment",
+            "h10-accuracy",
+            "interp-check",
+        ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
     x.add_argument("what", choices=["m1-reference"])
@@ -111,6 +119,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.export_reference(), indent=2))
+    elif args.command == "evaluate" and args.what == "interp-check":
+        from rovellons import interp_check
+
+        print(json.dumps(interp_check.run(), indent=2))
     elif args.command == "evaluate" and args.what == "h10-accuracy":
         from rovellons import h10
 

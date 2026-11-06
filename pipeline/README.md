@@ -22,6 +22,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | ICGC MET-15 terrain model at 90 m (WCS, CC BY 4.0) | `rovellons ingest dem` | `data/raw/dem/icgc_met15_90m.nc` | none |
 | Day-boundary check of station and gridded rain against ERA5-Land (H10) | `rovellons evaluate day-alignment` | printed | none |
 | H10a rain accuracy of the arms at XEMA stations (daily and weekly) | `rovellons evaluate h10-accuracy` | `data/processed/h10_accuracy.json` | none |
+| Arm-B interpolation vs meteoland on its example data (after `Rscript interp/meteoland_check.R` in `reference/`) | `rovellons evaluate interp-check` | printed | none |
 | Date-precision and data-quality diagnostics | `rovellons diagnose` | `data/processed/diagnostics.md` | none |
 | H3 res 7 × ISO-week table | `rovellons build table` | `data/processed/h3r7_week.parquet` | none |
 | Elevation of each H3 cell (mean of 90 m samples, centroid height) | `rovellons build elevation` | `data/processed/h3r7_elevation.parquet` | none |

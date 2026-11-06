@@ -28,7 +28,7 @@ access: "open (web documentation; package licence GPL >= 2)"
 - **Radius per day:** the adaptive radius is iterated **per target point and day**, not once per point as Thornton suggested, because missing values vary by day (§3.2).
 - **Initial radius:** R = 140,000 **metres**, with I = 3 iterations (§3.2). Building an interpolator replaces `initial_Rp` by the mean distance between stations (tidy article).
 - **Precipitation occurrence:** POPp from weights W_o (shape `alpha_PrecipitationEvent`, `N_PrecipitationEvent`).
-    - The book writes "PO_p = 1 if POP_p < POP_crit", which is the reverse of Thornton (≥). This looks like a typo in the book `[INF]`; to be checked against the package's behaviour in `reference/`.
+    - The book writes "PO_p = 1 if POP_p < POP_crit", the reverse of Thornton (≥). The package behaves as Thornton: on its example data, the rule ≥ matches its occurrence on 88.8% of point-days, and < on 11.2% (`rovellons evaluate interp-check`, 2026-11-06) `[DATA]`. The book has a misprint.
 - **Precipitation amount:**
     - Regression of (P₁ − P₂)/(P₁ + P₂) on elevation difference, using a second weight set W_r (`alpha_PrecipitationAmount`, `N_PrecipitationAmount`) and a 5-day temporal window.
     - Prediction: Pp = Σ W_o,i·**Pᵢ**·POᵢ·(1 + f)/(1 − f) / Σ W_o,i·POᵢ, with |f| capped at f_max (§3.5). This confirms the Pᵢ missing from Thornton's printed Eq. 4.
@@ -53,6 +53,9 @@ access: "open (web documentation; package licence GPL >= 2)"
 - **`interpolator_calibration()`:** a leave-one-out grid search over N (default 10–30 by 5) and α (0.25–10 by 0.25) that minimises MAE. It covers temperatures, `PrecipitationEvent` and `PrecipitationAmount`. Calibrating "Precipitation" as a whole is documented as not recommended.
 - **`interpolation_cross_validation()`:** returns errors by station and date, and r².
 - **No Catalan defaults:** none are documented. The documentation recommends calibrating for each study area.
+
+## Behaviour vs documentation (2026-11-06) `[DATA]`
+- **Effective radius:** on the example data, the package's precipitation weights act much more widely than the documented per-point radius adaptation gives in our implementation. Its leave-one-out daily MAE is 1.76 mm (r = 0.59), against 0.79 mm (r = 0.90) for ours with the same documented defaults ([ADR-0017](../../adr/0017-h10-station-rain.md)).
 
 ## Use here
 - **Arm B of [ADR-0017](../../adr/0017-h10-station-rain.md):** our Python implementation follows this documented method.

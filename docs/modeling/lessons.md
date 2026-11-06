@@ -4,6 +4,8 @@ Methodological lessons learned while building and testing the models, newest fir
 
 | Date | Lesson | Where |
 |---|---|---|
+| 2026-11-06 | **Implementing a documented method does not reproduce the package.** Our Daymet-method interpolation follows `meteoland`'s documentation, yet its values correlate only 0.6 with the package's. Black-box checks (switch one component off, compare) locate the difference; when the source cannot be read, settle for skill-level verification and say so | [ADR-0017](../adr/0017-h10-station-rain.md) |
+| 2026-11-06 | **Documentation can contradict the software.** The `meteoland` book prints the POPcrit test reversed; the package behaves as Thornton. Test the behaviour, don't trust a single source | [meteoland note](../literature/notes/decaceres2023meteolandbook.md) |
 | 2026-11-06 | **Daily rain series can silently use different days.** XEMA and ERA5-Land are 00–24 UTC, AEMET and ROCIO_IBEB 07–07 UTC. A time stamp (06 UTC) can mislead; correlating with the reference on D, D+1 and a 07–07 mix settles it from the data | [ADR-0017](../adr/0017-h10-station-rain.md), `stations.day_alignment` |
 | 2026-11-06 | **A margin makes an informative null possible.** H4 could conclude "not supported" because its rule excluded a practically relevant difference, not merely failed to find one | [H4](hypothesis-tests.md#h4-data) |
 | 2026-11-05 | **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report each run's verdict and the stable part (the shape, the broad lag) | [Hypothesis tests](hypothesis-tests.md#results) |

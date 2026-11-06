@@ -7,6 +7,7 @@ R verification bench ([ADR-0010](../docs/adr/0010-r-verification.md)). Nothing h
 | Benchmark replication | `benchmark/` | CTFC–UdL plot data (restricted, ADR-0006) | `ranger` + `mlr3mbo` + `meteoland`, 10-fold environmental CV → RMSE vs 30.03 kg/ha/yr (H13) |
 | GLMM/GAM cross-check | `glmm_gam/` | module 00 simulations | `glmmTMB`, `mgcv` vs `bambi`, `statsmodels`, `pygam` |
 | M1 cross-check | `m1/` | `rovellons export m1-reference` (real training rows, CSV in `data/reference/`) | `mgcv` REML vs `pygam` λ = 100: effective degrees of freedom, fitted shares, contrasts ([M1](../docs/modeling/m1.md#cross-check-with-mgcv-adr-0010)) |
+| Arm-B interpolation check | `interp/` | `meteoland`'s own example data | `meteoland` 2.2.8 vs `pipeline/src/rovellons/interp.py`: occurrence, no-elevation weighted mean, leave-one-out skill ([ADR-0017](../docs/adr/0017-h10-station-rain.md)) |
 | Spot checks | `spot_checks/` | module 00 simulations | `dlnm` vs our cross-basis; `CAST` vs our AOA index |
 
 Conventions
