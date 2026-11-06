@@ -48,4 +48,19 @@ The notes are the single source of truth for bibliographic metadata. `literature
 
 ## 6. Style
 
-English, concise, tables over walls of text. Commit messages: imperative mood, reference H#/ADR# when relevant.
+English, concise, tables over walls of text.
+
+Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) (owner's decision, 2026-11-06): `<type>(<scope>): <description>`, imperative mood, lower-case description, no final period.
+
+| Type | Use for |
+|---|---|
+| `feat` | new pipeline capability (a module, a command, a model or test run) |
+| `fix` | a bug in code or saved data |
+| `docs` | docs only: results, ADRs, notes, hypotheses, changelog |
+| `test` | tests only |
+| `refactor` | code change with the same behaviour |
+| `perf` | faster or smaller with identical output |
+| `build` / `ci` / `chore` | dependencies and renv, workflows, housekeeping |
+
+- **Scope:** the hypothesis, ADR or module touched, e.g. `feat(h5): …`, `docs(adr-0017): …`, `fix(rain_arms): …`, `chore(lit): …`.
+- **Body:** reference H# and ADR# when relevant. A change that breaks saved files or the CLI takes `!` and a `BREAKING CHANGE:` footer.
