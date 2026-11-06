@@ -54,8 +54,9 @@ access: "open (web documentation; package licence GPL >= 2)"
 - **`interpolation_cross_validation()`:** returns errors by station and date, and r².
 - **No Catalan defaults:** none are documented. The documentation recommends calibrating for each study area.
 
-## Behaviour vs documentation (2026-11-06) `[DATA]`
-- **Effective radius:** on the example data, the package's precipitation weights act much more widely than the documented per-point radius adaptation gives in our implementation. Its leave-one-out daily MAE is 1.76 mm (r = 0.59), against 0.79 mm (r = 0.90) for ours with the same documented defaults ([ADR-0017](../../adr/0017-h10-station-rain.md)).
+## Code vs documentation (meteoland 2.2.8, read 2026-11-06) `[DATA]`
+- **Where the code differs from this documentation:** the amount mean uses W_r, not W_o; the regression uses every station pair; temporal smoothing is ±St days with equal weights on wet days; the regression formula is not standard least squares. Details in [ADR-0017](../../adr/0017-h10-station-rain.md).
+- **Data in degrees:** distances are planar in the coordinates' units, but `initial_Rp` is set in metres. Station data in degrees, as in the package's own example, therefore give near-uniform weights. Leave-one-out daily MAE is 1.76 mm in WGS 84 and 0.70 mm in UTM 31N.
 
 ## Use here
 - **Arm B of [ADR-0017](../../adr/0017-h10-station-rain.md):** our Python implementation follows this documented method.

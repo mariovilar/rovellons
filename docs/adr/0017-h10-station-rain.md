@@ -36,20 +36,32 @@
 
 2. **Sources:** the Daymet method ([@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) `[PR-FT]`) and `meteoland`'s documentation ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md) `[INST]`), both read 2026-11-06. Nothing comes from memory or from the GPL source.
     - Two documentation inconsistencies are checked against the package's behaviour before coding: the direction of the POPcrit test in the book, and f_max (0.95 in the book, 0.6 in the package).
-    - **Check against `meteoland` 2.2.8, run 2026-11-06** (`reference/interp/meteoland_check.R`, `rovellons evaluate interp-check`) `[DATA]`. Data: `meteoland`'s own example, 189 XEMA stations, April 2022. The interpolator replaces the initial radius of 140 km by the stations' mean distance, 104.9 km, and the comparison uses the same.
-        - **POPcrit direction:** the occurrence rule "wet if POP ≥ POPcrit" agrees with `meteoland` on 88.8% of point-days, the reverse rule on 11.2%. The book's "<" is a misprint, and Thornton's direction is the package's.
-        - **Not a replica:** with the elevation correction switched off, our weighted mean correlates only 0.61 with `meteoland`'s. Ours concentrates the occurrence weights on ≈4 stations (N = 5), while `meteoland` behaves as if its radius were much wider: a fixed 140 km radius in ours matches it better (r = 0.82). The cause is not documented, and the source code is not read (licence).
-        - **Leave-one-out skill**, same data and defaults:
+    - **Check against `meteoland` 2.2.8, run 2026-11-06** (`reference/interp/meteoland_check.R [utm|wgs84]`, `rovellons evaluate interp-check`) `[DATA]`. Data: `meteoland`'s own example, 189 XEMA stations, April 2022.
+        - **Source code read** (owner's decision, 2026-11-06), to explain differences from its documentation. Nothing is copied: the differences are re-implemented as options of `interp.Params`, and `Params.meteoland()` sets them all.
+
+        | Point | Documentation | `meteoland` 2.2.8 code |
+        |---|---|---|
+        | POPcrit test | book: wet if POP < POPcrit | wet if POP ≥ POPcrit (as Thornton); the book misprints it |
+        | Weights in the amount mean | W_o (book §3.5) | W_r (the amount weights, N = 20) |
+        | Pairs in the regression | not stated | every pair of the day's stations, dry ones included |
+        | Temporal smoothing | 5-day window (Thornton: tapered) | ±5 days (11), equal weights on wet days |
+        | Regression formula | weighted least squares | means from Σ(W·x)/n with n the number of all pairs, variance from normalised weights: not standard least squares |
+        | Distances | metres | planar in the coordinates' units, while the initial radius is in metres |
+
+        - **Trap: data in degrees.** With station data in degrees (WGS 84), as in the package's own example, every station falls inside the radius with almost equal weight, and the interpolation becomes a regional mean. In this case, leave-one-out daily MAE is 1.76 mm and r = 0.59. Projected to ETRS89 / UTM 31N: 0.70 mm and r = 0.93.
+        - **Replication:** `Params.meteoland()` with the package's planar distances reproduces it.
+            - Without elevation correction: exactly, MAE 0.000 mm, r = 1.000, in both coordinate systems.
+            - With it: MAE 0.012 mm, r = 0.9997 (UTM).
+        - **Leave-one-out skill, UTM, defaults:**
 
         | Implementation | Daily MAE (mm) | Bias (mm) | r | Wet-day agreement (≥ 1 mm) |
         |---|---|---|---|---|
-        | `meteoland` (`interpolation_cross_validation`) | 1.76 | +0.11 | 0.59 | 0.90 |
-        | Ours, unique pairs (as Thornton) | 0.79 | +0.13 | 0.90 | 0.96 |
-        | Ours, ordered pairs (β₀ = 0) | 0.67 | +0.01 | 0.92 | 0.96 |
+        | `meteoland` | 0.70 | +0.01 | 0.93 | 0.96 |
+        | Ours, documented method, unique pairs | 0.79 | +0.13 | 0.90 | 0.96 |
+        | Ours, documented method, ordered pairs | 0.67 | +0.01 | 0.92 | 0.96 |
 
-        - No leak: the nearest stations are 1.8 km apart, and no station has a twin.
-        - The sample is a single month, so the ranking is indicative only `[INF]`.
-    - **Consequence (owner to confirm):** arm B is *our* Daymet-method interpolation, not a replica of `meteoland`. It uses ordered pairs, which give the lower error and remove the arbitrary intercept of unique pairs, and parameters calibrated by leave-one-out on XEMA. `meteoland` stays the external reference it was checked against.
+        - A single month and no twin stations (the nearest are 1.8 km apart), so the ranking is indicative only `[INF]`.
+    - **Arm B:** our implementation. Its options (the documented method, `meteoland`'s variants) and parameters are chosen by leave-one-out on XEMA before H10b, as pre-registered. It is run in metres (UTM 31N).
 3. **Elevation:** the ICGC 15 × 15 m terrain model, read at 90 m through ICGC's WCS (nearest neighbour; 12 MB). It is aggregated to each H3 cell (mean, and centroid height) and sampled at the stations.
     - Done 2026-11-06 `[DATA]`: recorded station altitudes match it with a median |difference| of 1.5 m (XEMA) and 1.9 m (AEMET), and none differs by more than 100 m. No station relocation is needed, unlike in [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) (p. 226).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).

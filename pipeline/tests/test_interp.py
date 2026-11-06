@@ -37,7 +37,7 @@ def test_pair_regression_recovers_an_elevation_gradient():
     b = 2e-4
     p = np.exp(2 * b * z)  # (p1 − p2)/(p1 + p2) = tanh(b (z1 − z2)) ≈ b·Δz
     w = np.ones_like(z)
-    b0, b1 = interp.pair_regression(w, p, z, pairs="ordered")
+    b0, b1 = interp.pair_regression(w, p, z, interp.Params(pairs="ordered"))
     assert b0[0] == pytest.approx(0.0, abs=1e-12)
     assert b1[0] == pytest.approx(b, rel=0.05)
     dry = np.zeros_like(z)
@@ -78,3 +78,41 @@ def test_interpolate_day_follows_an_elevation_gradient():
             dist, np.array([1400.0, 1400.0]), z_st, precip, precip, interp.Params(f_max=0.0)
         )
     )  # no extrapolation allowed: the same weighted mean
+
+
+def test_uniform_smoothing_averages_wet_days_within_st():
+    precip = np.array([[0.0], [10.0], [0.0], [0.0], [0.0], [0.0], [0.0], [20.0]])
+    out = interp.smooth(precip, st=5, mode="uniform")
+    # day 3: days 0..7 are within ±5; wet days 1 and 7 → (10 + 20) / 2
+    assert out[3, 0] == pytest.approx(15.0)
+    assert out[0, 0] == pytest.approx(10.0)  # day 7 is 7 days away: out of reach
+
+
+def test_top_k_keeps_station_order():
+    w = np.array([[0.1, 0.0, 0.9, 0.5]])
+    ww, ids = interp.top_k(w, np.array([10, 11, 12, 13]))
+    assert ids.tolist() == [[10, 12, 13]] and ww.tolist() == [[0.1, 0.9, 0.5]]
+
+
+def test_meteoland_regression_matches_its_formula():
+    rng = np.random.default_rng(4)
+    k = 6
+    w = rng.uniform(0.1, 1, (1, k))
+    p = rng.uniform(0, 10, (1, k))
+    p[0, 2] = 0.0  # a dry station
+    z = rng.uniform(0, 1500, (1, k))
+    prm = interp.Params.meteoland()
+    b0, b1 = interp.pair_regression(w, p, z, prm, n_stations=10)
+    # by hand: pairs i > j, n = 10·9/2 = 45 pairs in all, the k·(k−1)/2 here carry the weight
+    xs, ys, ws = [], [], []
+    for i in range(k):
+        for j in range(i):
+            s = p[0, i] + p[0, j]
+            xs.append(z[0, i] - z[0, j])
+            ys.append((p[0, i] - p[0, j]) / s if s > 0 else 0.0)
+            ws.append(w[0, i] * w[0, j])
+    x, y, wt, n = np.array(xs), np.array(ys), np.array(ws), 45.0
+    mx, my = (x * wt).sum() / n, (y * wt).sum() / n
+    wn = n / wt.sum() * wt
+    b = ((wn * x * y).sum() - n * mx * my) / ((wn * x * x).sum() - n * mx * mx)
+    assert b1[0] == pytest.approx(b) and b0[0] == pytest.approx(my - b * mx)

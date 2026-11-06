@@ -8,7 +8,7 @@
 #                    elevation, date, Precipitation (meteoland's prediction)
 #   params.csv       the interpolation parameters actually used (after initial_Rp is updated)
 #
-# Run from reference/:  Rscript interp/meteoland_check.R
+# Run from reference/:  Rscript interp/meteoland_check.R [utm|wgs84]   (outputs in .../interp/<mode>/)
 
 suppressPackageStartupMessages({
   library(meteoland)
@@ -22,13 +22,22 @@ out_dir <- file.path("..", "data", "reference", "interp")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 data(meteoland_meteo_example)
+# The example data are in WGS 84 degrees. meteoland's C++ code computes planar distances in the
+# coordinates' units, while initial_Rp is set from sf::st_distance() in metres, so with degrees
+# every station falls inside the radius with almost equal weight. Projecting to ETRS89 / UTM 31N
+# (metres) makes both agree. CRS is an argument: "utm" (default) or "wgs84" to reproduce the trap.
+args <- commandArgs(trailingOnly = TRUE)
+crs_mode <- if (length(args)) args[1] else "utm"
 meteo <- meteoland_meteo_example
+if (crs_mode == "utm") meteo <- st_transform(meteo, 25831)
+out_dir <- file.path(out_dir, crs_mode)
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 interpolator <- create_meteo_interpolator(meteo, params = defaultInterpolationParams())
 params <- get_interpolation_params(interpolator)
 write.csv(data.frame(name = names(params), value = unlist(lapply(params, as.character))),
           file.path(out_dir, "params.csv"), row.names = FALSE)
 
-xy <- st_coordinates(meteo)
+xy <- st_coordinates(st_transform(meteo, 4326))
 stations <- data.frame(stationID = meteo$stationID, lon = xy[, 1], lat = xy[, 2],
                        elevation = meteo$elevation, date = as.Date(meteo$dates),
                        Precipitation = meteo$Precipitation)
@@ -42,7 +51,7 @@ targets <- rbind(mutate(sites, kind = "same"), mutate(high, kind = "high"))
 targets$target <- seq_len(nrow(targets))
 
 res <- interpolate_data(targets, interpolator, variables = "Precipitation")
-txy <- st_coordinates(res)
+txy <- st_coordinates(st_transform(res, 4326))
 out <- res |> st_drop_geometry() |>
   mutate(lon = txy[, 1], lat = txy[, 2]) |>
   select(target, kind, stationID, lon, lat, elevation, interpolated_data) |>
