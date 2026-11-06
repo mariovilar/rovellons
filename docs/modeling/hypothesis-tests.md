@@ -441,7 +441,7 @@ Run 2026-11-06 (`rovellons evaluate h5`, output `data/processed/h5.json`).
 - **The season peaks about 8 weeks later at low coastal sites than at high inland ones.** That is the size of the published montane → meso-Mediterranean shift (≈6–7 weeks, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]`, Fig. 2, visual reading).
 - **Elevation carries the clearer part.** The coast effect, adjusted for elevation, is negative but its interval includes 0. With a correlation of 0.79 between the two, the data cannot split the shift between them.
 - **The fungal recording season shifts too.**
-    - From the lowest to the highest tercile, the mean week of fungal effort moves 5.3 weeks earlier and that of rovellon records 5.5 weeks. Within each tercile, rovellon records follow the fungal season to within about half a week (0.4–0.5).
+    - From the lowest to the highest tercile, the mean week of fungal effort moves 5.3 weeks earlier and that of rovellon records 5.5 weeks. Within each tercile, rovellon records follow the fungal season to within 0.35–0.54 weeks.
     - So rovellons fruit later at low sites together with the other recorded fungi, not against them.
     - Whether this is fruiting or recorders going out later at low sites cannot be told apart here. Recorders follow the fungi, so the two move together.
 - **Not tested:** onset on its own (the model keeps the width fixed) and the year-to-year shift with weather.
