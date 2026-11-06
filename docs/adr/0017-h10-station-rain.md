@@ -49,7 +49,7 @@
     | ROCIO_IBEB (405 points) | **07–07 UTC** | 0.683 / 0.721 | 100% |
 
     - Daily comparisons pair only series with the same day; the others are compared on weekly totals, which absorb a 7-hour shift `[INF]`.
-    - **Open decision (owner):** arms B and C would mix 00–24 UTC (XEMA) and 07–07 UTC (AEMET) stations in one daily surface, which smears rain across two days. AEMET's daily data cannot be moved to UTC days without sub-daily data. Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
+    - **Owner's decision (2026-11-06): arms B and C use XEMA stations only** (00–24 UTC, the same days as ERA5-Land). A variant B′ interpolates XEMA + AEMET together, as a sensitivity analysis: it shows whether the extra stations, mostly in the early years, outweigh the mismatch of days. Mixing 00–24 and 07–07 UTC stations in one daily surface would smear a night-time storm across two days, and AEMET's daily data cannot be moved to UTC days without sub-daily data. Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
 5. **Evaluation,** pre-registered before running, as in the [hypothesis tests](../modeling/hypothesis-tests.md):
     1. **Rain accuracy:** leave-station-out daily rain error (RMSE, bias, wet-day hit rate) of arms B, C and D against held-out stations. Arm A is scored at the same stations.
     2. **Model skill:** M1 with each arm's rain features; spatial-CV deviance, September–December. A paired fold rule with margins, following the [lessons](../modeling/lessons.md).

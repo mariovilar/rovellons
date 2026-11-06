@@ -145,6 +145,50 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
 - **Also reported, not used in the decision:** spatial-CV deviance (October–December) of M1-H4 vs M1 on the same rows, with folds won.
 - **Limits `[INF]`:** the 10th–90th range of `clim_tmax` (17.5–22.6 °C) excludes the coldest montane and subalpine cells, where the literature places the positive effect. The cold end is extrapolated thinly.
 
+## H10: station rain beats reanalysis rain
+
+### Specification (pre-registered 2026-11-06)
+
+The arms are set by [ADR-0017](../adr/0017-h10-station-rain.md):
+
+| Arm | Rain |
+|---|---|
+| A | ERA5-Land |
+| B | Own interpolation of XEMA (Daymet method as documented by `meteoland`) |
+| B′ | B with XEMA + AEMET, sensitivity only |
+| C | ERA5-Land + interpolated XEMA residuals |
+| D | ROCIO_IBEB v2 |
+
+**What had been seen before this was written:**
+
+- ROCIO's grid, completeness and annual means.
+- The day-boundary correlations of all series with ERA5-Land.
+- Station altitudes against the terrain model.
+- Nothing about any arm and the response.
+
+**Period:** training cell-weeks whose 35-day weather windows end by 31 December 2022, the last ROCIO day. That is seasons ≤ 2021 plus the weeks of season 2022 up to the end of December 2022. The test seasons are not touched.
+
+#### H10a: rain accuracy at held-out XEMA stations (supporting evidence, no verdict)
+
+- **Held-out stations:** each XEMA station with ≥ 1,000 valid days is left out in turn. Arms B, B′ and C are rebuilt without it; A and D use no XEMA data and need no refit.
+- **Daily errors:** MAE (mm), bias, and wet-day agreement (≥ 1 mm) of daily rain for the 00–24 UTC arms A, B and C. B′ and D mix or use 07–07 UTC days, so they are not scored daily.
+- **Weekly errors:** MAE of 7-day totals over the table's response weeks, for all arms. A 7-hour day shift is small against a week `[INF]`.
+- **Reported by period:** 1997–2004, 2005–2013 and 2014–2022, because the XEMA network doubles over the period.
+
+#### H10b: model skill (the verdict)
+
+- **Model:** for each arm, M1 with all its rain inputs computed from that arm's daily rain per cell: `p_28d` and √`p_28d`, `wet_28d`, `p_season`, and the October terms. A takes ERA5-Land through the cell → point map; B, B′ and C are per cell; D takes the nearest ROCIO grid point (≈5 km). Temperature and the other terms are unchanged. The penalties are M1's tuned pair.
+- **Score:** spatial-CV deviance per observer-day, weeks starting September–December, 10 folds, on the common rows.
+- **Comparison rule:** arm X **beats** A if X has the lower fold deviance in ≥ 8 of 10 folds **and** its pooled deviance is ≥ 0.5% below A's. A **beats or ties** X if X's pooled deviance is not ≥ 0.5% below A's **and** X wins ≤ 5 of 10 folds.
+- **Decision for H10** (station arms: B, C, D; B′ is sensitivity only):
+    - **Supported:** at least one station arm beats A.
+    - **Not supported:** A beats or ties every station arm.
+    - **Inconclusive:** any other outcome.
+- **Also reported:** each arm's 28-day rain contrast in M1 and the B′ result. If B′ beats A while B does not, that is reported as "the extra AEMET stations matter", not as a verdict.
+- **Cautions `[INF]`:**
+    - The estimand is the share of fungal records (ADR-0015). Better rain can still leave the share unchanged if all fungi respond to it alike.
+    - Arm B's interpolation parameters are calibrated by leave-one-out on XEMA. That is chosen before H10b and fixed for it.
+
 ## H14 confirmatory test on the frozen test seasons
 
 ### Specification (pre-registered 2026-11-05)
