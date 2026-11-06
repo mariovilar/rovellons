@@ -41,12 +41,12 @@
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).
     - **Day boundaries differ** (`rovellons evaluate day-alignment`, 2026-11-06) `[DATA]`. Each series was correlated with ERA5-Land day D and with the mix 17/24·D + 7/24·D+1 (≈ a 07–07 UTC day):
 
-| Series | Behaves as | Median r with D / with the mix | Series where the mix beats D |
-|---|---|---|---|
-| ERA5-Land | 00–24 UTC (ADR-0013) | — | — |
-| XEMA (229 stations) | **00–24 UTC** | 0.688 / 0.666 | 2% |
-| AEMET (79 stations) | **07–07 UTC** (pluviometric day, also stated by AEMET `[INST]`) | 0.604 / 0.637 | 100% |
-| ROCIO_IBEB (405 points) | **07–07 UTC** | 0.683 / 0.721 | 100% |
+    | Series | Behaves as | Median r with D / with the mix | Series where the mix beats D |
+    |---|---|---|---|
+    | ERA5-Land | 00–24 UTC (ADR-0013) | — | — |
+    | XEMA (229 stations) | **00–24 UTC** | 0.688 / 0.666 | 2% |
+    | AEMET (79 stations) | **07–07 UTC** (pluviometric day, also stated by AEMET `[INST]`) | 0.604 / 0.637 | 100% |
+    | ROCIO_IBEB (405 points) | **07–07 UTC** | 0.683 / 0.721 | 100% |
 
     - Daily comparisons pair only series with the same day; the others are compared on weekly totals, which absorb a 7-hour shift `[INF]`.
     - **Open decision (owner):** arms B and C would mix 00–24 UTC (XEMA) and 07–07 UTC (AEMET) stations in one daily surface, which smears rain across two days. AEMET's daily data cannot be moved to UTC days without sub-daily data. Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
