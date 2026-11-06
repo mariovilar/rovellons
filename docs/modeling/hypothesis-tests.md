@@ -347,21 +347,35 @@ Run 3 (current M1). 3,306 cell-weeks starting October–December, 187 with a pre
     - They use absolute October Tmax by bioclimatic region; we use an anomaly against each cell's normal.
     - Our coldest decile (`clim_tmax` < 17.5 °C), where they find the positive effect in montane and subalpine pine, is outside the range where the slopes were evaluated.
 
-### H10a, arms A and D `[DATA]`
+### H10a, all arms `[DATA]`
 
-Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. Arms B, B′ and C follow once the interpolation is built.
+Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.
 
 | Arm | Daily MAE (mm) | Daily bias (mm) | Wet-day agreement (≥ 1 mm) | Weekly MAE (mm) | Weekly bias (mm) |
 |---|---|---|---|---|---|
 | A, ERA5-Land (nearest land point) | 1.58 | +0.32 | 0.84 | 7.62 | +2.25 |
-| D, ROCIO_IBEB (nearest grid point) | — (07–07 UTC days) | — | — | **3.73** | +0.36 |
+| B, XEMA interpolation | **0.76** | +0.01 | **0.95** | 3.93 | +0.05 |
+| B′, XEMA + AEMET interpolation | — (mixed days) | — | — | 3.77 | +0.06 |
+| C, ERA5-Land + XEMA residuals | 0.94 | +0.06 | 0.92 | 4.70 | +0.40 |
+| D, ROCIO_IBEB (nearest grid point) | — (07–07 UTC days) | — | — | **3.73** | +0.35 |
 
-- **By period, weekly MAE:**
-    - A: 7.44 (1997–2004), 7.29 (2005–2013), 7.95 mm (2014–2022).
-    - D: 3.69, 3.51, 3.91 mm.
+- **Weekly MAE by period (mm):**
+
+| Arm | 1997–2004 | 2005–2013 | 2014–2022 |
+|---|---|---|---|
+| A | 7.44 | 7.29 | 7.95 |
+| B | 4.07 | 3.80 | 3.92 |
+| B′ | 3.99 | 3.64 | 3.72 |
+| C | 4.75 | 4.54 | 4.75 |
+| D | 3.69 | 3.51 | 3.91 |
+
 - **Reading `[INF]`:**
-    - At XEMA stations, ROCIO's weekly totals err half as much as ERA5-Land's.
-    - ERA5-Land overestimates by ≈2 mm a week, consistent with frequent light rain in reanalysis.
+    - Every station arm halves ERA5-Land's weekly error at XEMA stations. ERA5-Land overestimates by ≈2 mm a week, consistent with frequent light rain in reanalysis.
+    - B, scored on stations it never saw, is almost unbiased and gets the wet/dry state right on 95% of days.
+    - C errs more than B: correcting ERA5-Land with residuals keeps part of its error pattern, and the residual mean has no elevation term.
+    - B′ is 4% better than B weekly, most of it in 2005–2022 rather than in the sparse early years, so the extra AEMET stations help even across the day mismatch.
+    - D's weekly MAE equals B′'s, but D is probably not scored on unseen stations (caution below), while B and B′ are.
+    - B's daily MAE (0.76 mm) is below the calibration's 0.83 mm. On the 600 calibration days this run gives exactly 0.830 mm, which confirms it uses the calibrated method; on the other days it gives 0.756 mm. Seasons are evenly represented in both, so the sample just happened to hold harder days `[DATA]`. Daily MAE by season: DJF 0.50, MAM 0.81, JJA 0.79, SON 0.94 mm.
 - **Caution, D's independence is not verified.** ROCIO v2 uses "all available observations" of AEMET's database (README). If that database holds Meteocat stations, D is scored partly on its own inputs, and its error here is too low.
 - **Data diagnostic (`h10.rocio_independence`, weekly MAE of D):**
 
