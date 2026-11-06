@@ -145,6 +145,63 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
 - **Also reported, not used in the decision:** spatial-CV deviance (October–December) of M1-H4 vs M1 on the same rows, with folds won.
 - **Limits `[INF]`:** the 10th–90th range of `clim_tmax` (17.5–22.6 °C) excludes the coldest montane and subalpine cells, where the literature places the positive effect. The cold end is extrapolated thinly.
 
+## H5: the season peaks later at low, coastal sites
+
+### Specification (pre-registered 2026-11-06)
+
+**What had been seen before this was written:**
+
+- **M1's share by month** for the coldest and warmest fifth of cell-weeks by `clim_tmax` ([M1](m1.md#model-implied-phenology-share-of-fungal-observer-days-by-month-data)): the share rises from August–September in the coldest cells, and only from October in the warmest.
+    - Over the training rows, `clim_tmax` correlates −0.87 with cell elevation. So the direction along elevation has largely been seen, and **this training-season run is not confirmatory**.
+- **Presence cell-weeks by month** of the week's Monday: August 13, September 75, October 107, November 67, December 14, January 3, any other month ≤ 2.
+- **The site covariates alone:** across cells, elevation and distance to the coast correlate 0.79. Their relation to the response had not been looked at.
+
+**Site covariates:**
+
+- **E:** mean elevation of the cell, km (`h3r7_elevation.parquet`).
+- **C:** distance from the cell's centroid to the coast, in units of 100 km.
+    - The coast is taken as the land pixels of the ICGC terrain model (90 m) that are ≤ 5 m high and next to a no-data pixel. The WCS returns the sea as no-data, and the land borders lie higher.
+    - This is an approximation `[INF]`. It yields 4,356 pixels from the mouth of the Sénia to Portbou.
+
+**Rows:** training cell-weeks with fungal effort whose Monday falls from 1 August to 31 January of a season. t is the number of weeks from 1 August of the season to the week's Monday.
+
+**Model:** a binomial GLM of the share (`n_pres_obsdays` of `n_bg_obsdays`), unpenalised, fitted by IRLS:
+
+logit p = β₀ + β₁t + β₂t² + β_E·E + β_C·C + β_EE·E² + β_CC·C² + β_EC·E·C + γ_E·t·E + γ_C·t·C
+
+- **Peak week:** with β₂ < 0 the share is a hump in t, peaking at μ(E, C) = −(β₁ + γ_E·E + γ_C·C) / (2β₂).
+- **Shape assumption `[INF]`:** the width is the same at every site, so the onset moves with the peak. Onset is not tested on its own.
+
+**Primary quantity:** Δ = μ(low coastal) − μ(high inland), in weeks.
+
+- **Low coastal:** the 10th percentile of E and the 10th percentile of C.
+- **High inland:** the 90th percentiles of both.
+- **Percentiles:** taken over the distinct cells in the rows.
+- **Why this contrast `[INF]`:** it runs along the axis where elevation and distance to the coast move together, which is where the data are.
+
+**Interval:** a cluster bootstrap over H3 res-5 blocks (`block` in `h3r7_folds.parquet`): 2,000 resamples, seed 0, percentile 95% interval.
+
+**Decision** (margin: 1 week):
+
+- **Inconclusive** if β₂ ≥ 0 in the full fit, or in more than 2.5% of the resamples: there is no hump to place a peak on.
+- **Not supported** if the upper bound of Δ is below 1 week, so a delay of ≥ 1 week at low coastal sites is excluded.
+- **Supported**, otherwise, if the lower bound of Δ is above 0.
+- **Inconclusive** in any other case.
+
+**Also reported (no verdict):**
+
+- γ_E and γ_C as peak shifts per km of elevation and per 100 km from the coast, with bootstrap intervals. They are collinear, so read them with care.
+- μ at both profiles.
+- By elevation tercile of the cells: the weeks of presences (weighted by `n_pres_obsdays`) and of fungal effort (weighted by `n_bg_obsdays`). The effort weeks show whether the fungal season itself shifts.
+
+**Confirmatory run:** the same model and rule, run **once** on the test seasons (weeks starting 1 August – 31 January of seasons 2023–2025) at the final evaluation, refitted on those rows only. With 65 presence cell-weeks in the test seasons, the power is expected to be low `[INF]`.
+
+**Cautions `[INF]`:**
+
+- **The estimand is the share of fungal records (ADR-0015).** Δ is the shift of rovellons relative to the fungal season. If all fungi shift with the site alike, Δ is ≈ 0 even when rovellons fruit later at low sites.
+- **The margin is small on purpose.** Published calendars shift ≈6–7 weeks from montane to meso-Mediterranean ([@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-FT]`, Fig. 2, visual reading), but that is absolute timing, and part of it may be shared with other fungi.
+- **The year-to-year shift with weather is not tested.** That was the register's original plan, for plot productivity data. With 279 presence cell-weeks, peaks per region and year cannot be estimated.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)
