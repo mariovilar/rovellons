@@ -347,6 +347,23 @@ Run 3 (current M1). 3,306 cell-weeks starting October–December, 187 with a pre
     - They use absolute October Tmax by bioclimatic region; we use an anomaly against each cell's normal.
     - Our coldest decile (`clim_tmax` < 17.5 °C), where they find the positive effect in montane and subalpine pine, is outside the range where the slopes were evaluated.
 
+### H10a, arms A and D `[DATA]`
+
+Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. Arms B, B′ and C follow once the interpolation is built.
+
+| Arm | Daily MAE (mm) | Daily bias (mm) | Wet-day agreement (≥ 1 mm) | Weekly MAE (mm) | Weekly bias (mm) |
+|---|---|---|---|---|---|
+| A, ERA5-Land (nearest land point) | 1.58 | +0.32 | 0.84 | 7.62 | +2.25 |
+| D, ROCIO_IBEB (nearest grid point) | — (07–07 UTC days) | — | — | **3.73** | +0.36 |
+
+- **By period, weekly MAE:**
+    - A: 7.44 (1997–2004), 7.29 (2005–2013), 7.95 mm (2014–2022).
+    - D: 3.69, 3.51, 3.91 mm.
+- **Reading `[INF]`:**
+    - At XEMA stations, ROCIO's weekly totals err half as much as ERA5-Land's.
+    - ERA5-Land overestimates by ≈2 mm a week, consistent with frequent light rain in reanalysis.
+- **Caution, D's independence is not verified.** ROCIO v2 uses "all available observations" of AEMET's database (README). If that database holds Meteocat stations, D is scored partly on its own inputs and its error here is too low. This must be settled (AEMET documentation, or a test with stations ROCIO cannot contain) before D's numbers are read as out-of-sample. H10a carries no verdict; H10b decides.
+
 ### H14 `[DATA]`
 
 - **Data:** 3,345 cell-weeks starting October–December, 188 of them with a presence.

@@ -36,7 +36,10 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("what", choices=["table", "folds", "elevation"])
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
-    e.add_argument("what", choices=["baselines", "m1", "effects", "hypotheses", "day-alignment"])
+    e.add_argument(
+        "what",
+        choices=["baselines", "m1", "effects", "hypotheses", "day-alignment", "h10-accuracy"],
+    )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
     x.add_argument("what", choices=["m1-reference"])
 
@@ -108,6 +111,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.export_reference(), indent=2))
+    elif args.command == "evaluate" and args.what == "h10-accuracy":
+        from rovellons import h10
+
+        print(json.dumps(h10.run_accuracy(), indent=2))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 
