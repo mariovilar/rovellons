@@ -116,6 +116,8 @@
 - **`meteoland` in `reference/`** brings `sf`/`stars`, which with Homebrew R need GDAL, GEOS and PROJ.
 - **Other EMF-CREAF packages** are assessed in [EMF-CREAF packages](../data/emf-creaf-tools.md).
 - **Arm D may not be independent of XEMA:** ROCIO v2 uses all of AEMET's observations, and whether those include Meteocat's is unknown. A data diagnostic was inconclusive ([H10a](../modeling/hypothesis-tests.md#h10a-all-arms-data)). AEMET should be asked.
+- **Arms built (2026-11-06, `rovellons build rain-arm --arm B|Bp|C`)** `[DATA]`: daily rain for 6,455 H3 cells, 1996-08-01 to 2022-12-31 (9,649 consecutive days, no missing values), in `data/processed/rain_arm_<arm>.nc`. Mean annual rain over the cells: 650 mm (B), 645 mm (B′), 666 mm (C). Build time: about 46 min (B), 49 min (B′), 6 min (C).
+- **The elevation factor amplifies extremes** `[DATA]`: (1 + f)/(1 − f) reaches ×4 at f_max 0.6. The highest daily value at any XEMA station in the period is 336 mm. Arm B's maximum is 647 mm, in one cell on 23 October 2000. Arm B has 78 cell-days above 300 mm, on 2 days. The XEMA stations have 2 station-days above 300 mm. These values follow from the calibrated method and are kept, as pre-registered. They enter only a few weekly windows `[INF]`.
 
 ## Alternatives considered
 
