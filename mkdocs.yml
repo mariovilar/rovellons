@@ -65,6 +65,7 @@ nav:
   - Data:
       - Sources: data/sources.md
       - Weekly table: data/weekly-table.md
+      - EMF-CREAF packages: data/emf-creaf-tools.md
       - Access requests: data/access-requests.md
   - Architecture: architecture.md
   - Model card: model-card.md

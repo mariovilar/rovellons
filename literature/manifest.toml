@@ -291,6 +291,23 @@ topics = ["climate", "data"]
 note = "docs/literature/notes/decaceres2018envsoft.md"
 
 [[entry]]
+key = "decaceres2023meteolandbook"
+kind = "monograph"
+title = "meteoland reference book (version 2.0.1) and package documentation (meteoland 2.2.8)"
+authors = "EMF-CREAF (De Cáceres M., maintainer)"
+year = 2023
+venue = "Online book https://emf-creaf.github.io/meteolandbook/ and pkgdown site https://emf-creaf.github.io/meteoland/"
+doi = ""
+url = "https://emf-creaf.github.io/meteolandbook/spatialinterpolation.html"
+in_corpus = false
+read = "full-text"
+evidence = "INST"
+scope = "mixed"
+access = "open (web documentation; package licence GPL >= 2)"
+topics = ["climate", "data"]
+note = "docs/literature/notes/decaceres2023meteolandbook.md"
+
+[[entry]]
 key = "demay2025msc"
 kind = "thesis"
 title = "Climate change-induced shifts in Mediterranean fungal fruiting phenology and productivity"

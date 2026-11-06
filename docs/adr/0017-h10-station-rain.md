@@ -30,11 +30,12 @@
 | Arm | Rain input |
 |---|---|
 | A | ERA5-Land (current M1) |
-| B | **Own interpolation** of XEMA + AEMET daily rain, Daymet method, implemented in Python from [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) and [@decaceres2018envsoft](../literature/notes/decaceres2018envsoft.md). Checked against `meteoland` in `reference/` (ADR-0010) |
+| B | **Own interpolation** of XEMA + AEMET daily rain: the Daymet method as documented by `meteoland` ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md)), implemented in Python. That means the radius per point and day, separate weights for occurrence and amount, and the elevation regression on the normalised difference. Parameters start at `meteoland`'s defaults and are then calibrated by leave-one-out on Catalan stations. Checked against `meteoland` in `reference/` (ADR-0010), with its `interpolator_calibration` and `interpolation_cross_validation` |
 | C | ERA5-Land corrected by stations: station − ERA5 residuals interpolated with arm B's method and added to ERA5 |
 | D | ROCIO_IBEB v2 (AEMET), external reference |
 
-2. **Sources first:** the Daymet method is read in full ([@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md), 2026-11-06). `meteoland`'s own documentation and paper must be read before arm B is coded, for its changes to the method and its default parameters. Nothing comes from memory or from the GPL source.
+2. **Sources:** the Daymet method ([@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) `[PR-FT]`) and `meteoland`'s documentation ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md) `[INST]`), both read 2026-11-06. Nothing comes from memory or from the GPL source.
+    - Two documentation inconsistencies are checked against the package's behaviour before coding: the direction of the POPcrit test in the book, and f_max (0.95 in the book, 0.6 in the package).
 3. **Elevation:** the ICGC 15 × 15 m terrain model, aggregated to each H3 cell (mean, and centroid height) and sampled at the stations. Station altitudes in the XEMA and AEMET metadata are checked against it. Only the aggregated values are kept (3 GB budget).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then). Rows whose 35-day windows reach 2023 are left out of the H10 comparison. The test seasons are not touched.
 5. **Evaluation,** pre-registered before running, as in the [hypothesis tests](../modeling/hypothesis-tests.md):
@@ -48,7 +49,8 @@
 - **Weekly rain per cell:** arms B–D give cell-level rain, whereas ERA5 gives one value per ≈18 cells. The weekly rain features of those arms are computed per cell.
 - **Stations close in on themselves:** arm B uses the same stations that score arm A. The leave-station-out design keeps each held-out station out of the interpolation that scores it.
 - **Network changes:** the XEMA network doubles from 1997 to 2018. Arm B's quality changes over time, so errors are reported by period.
-- **Owner's tasks:** supply the `meteoland` sources (paper or package documentation); the publishers block automatic downloads.
+- **`meteoland` in `reference/`** brings `sf`/`stars`, which with Homebrew R need GDAL, GEOS and PROJ.
+- **Other EMF-CREAF packages** are assessed in [EMF-CREAF packages](../data/emf-creaf-tools.md).
 
 ## Alternatives considered
 

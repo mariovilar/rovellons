@@ -38,7 +38,7 @@ access: "subscription (Elsevier); PDF supplied by the owner"
 - **Precipitation amount** (p. 222):
     - Regression of the normalised difference (p₁ − p₂)/(p₁ + p₂) = β₀ + β₁(z₁ − z₂), over wet stations only (weights × POᵢ).
     - Prediction (Eq. 4): Pp = Σ WᵢPOᵢ·Pᵢ·(1 + f)/(1 − f) / Σ WᵢPOᵢ, with f = β₀ + β₁(zp − zᵢ), and |f| capped at fmax < 1.
-    - **As printed, Eq. 4 omits Pᵢ in the numerator.** The regression form implies the factor (1 + f)/(1 − f) is a ratio of two stations' precipitation, so Pᵢ must multiply it `[INF]`. To be confirmed against `meteoland`.
+    - **As printed, Eq. 4 omits Pᵢ in the numerator.** The regression form implies that the factor (1 + f)/(1 − f) is a ratio of two stations' precipitation. The `meteoland` book writes the equation with Pᵢ ([@decaceres2023meteolandbook](decaceres2023meteolandbook.md) `[INST]`), so the omission is a misprint.
 - **Extrapolation smoothing** (§3.4, pp. 222–223):
     - **Spatial:** Ss (km) smooths elevations for the regressions only, as a square window on the terrain grid.
     - **Temporal:** ST (days) is a two-sided, linearly tapered running window applied to the series used in the regressions. For precipitation, dry days get zero weight, which avoids a "constant drizzle" bias.
@@ -71,5 +71,5 @@ access: "subscription (Elsevier); PDF supplied by the owner"
 ## Use here
 - Basis of arm B of [ADR-0017](../../adr/0017-h10-station-rain.md), together with [@decaceres2018envsoft](decaceres2018envsoft.md) (`meteoland`).
 - **Daily, not per-point, regressions:** the elevation regressions are refit every day. Only the radius is fixed per point. That costs O(n²) station pairs per day: for ≈280 Catalan stations, ≈39,000 pairs `[INF]`.
-- **Parameters are not portable:** Table 2's values were tuned for the northwestern USA. They must be re-tuned by cross-validation on Catalan stations, or taken from `meteoland`'s defaults with that caveat `[INF]`.
+- **Parameters are not portable:** Table 2's values were tuned for the northwestern USA. They must be re-tuned by cross-validation on Catalan stations. `meteoland`'s defaults differ: for precipitation, α 5, N 5 for occurrence and 20 for amount, POPcrit 0.50, fmax 0.6 ([@decaceres2023meteolandbook](decaceres2023meteolandbook.md)) `[INF]`.
 - **Wet days are hard:** the occurrence rule misclassifies 37% of wet days, which matters for spread-rain features such as `wet_28d` (H2) `[INF]`.
