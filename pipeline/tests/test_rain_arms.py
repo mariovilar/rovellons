@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 
 import numpy as np
+import polars as pl
 import pytest
 
 from rovellons import rain_arms
@@ -40,3 +41,21 @@ def test_rain_features_refuse_gaps_and_missing_rain():
     rain[60] = np.nan  # 30 September, inside the 28-day window
     with pytest.raises(ValueError, match="missing"):
         rain_arms.rain_features(days, rain, [week])
+
+
+def test_era5_at_allows_sites_sharing_a_point(monkeypatch):
+    from rovellons.ingest import era5land
+
+    days = [date(2000, 1, 1), date(2000, 1, 2)]
+    daily = pl.DataFrame(
+        {
+            "point_id": [1, 1, 2, 2],
+            "lat": [41.0, 41.0, 42.0, 42.0],
+            "lon": [1.0, 1.0, 2.0, 2.0],
+            "date": days * 2,
+            "p_mm": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    monkeypatch.setattr(era5land, "load_daily", lambda: (daily, None))
+    out = rain_arms.era5_at(np.array([41.0, 41.01, 42.0]), np.array([1.0, 1.01, 2.0]), days)
+    assert out.tolist() == [[1.0, 1.0, 3.0], [2.0, 2.0, 4.0]]

@@ -115,8 +115,11 @@ def era5_at(lat: np.ndarray, lon: np.ndarray, days: list[date]) -> np.ndarray:
     idx, _ = grid.nearest_point(lat, lon, points["lat"].to_numpy(), points["lon"].to_numpy())
     wide = daily.pivot(on="point_id", index="date", values="p_mm").sort("date")
     wide = wide.filter(pl.col("date").is_in(days))
-    cols = [str(p) for p in points["point_id"].to_numpy()[idx]]
-    return wide.select(cols).to_numpy().astype(float)
+    if wide["date"].to_list() != list(days):
+        raise ValueError("ERA5-Land lacks some of the requested days")
+    order = [str(p) for p in points["point_id"].to_numpy()]
+    values = wide.select(order).to_numpy().astype(float)
+    return values[:, idx]  # several sites may share a point
 
 
 def residual_cells() -> tuple[list, np.ndarray, pl.DataFrame]:
