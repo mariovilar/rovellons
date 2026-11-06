@@ -422,7 +422,7 @@ Run 2026-11-06 (`rovellons evaluate h10b`): 7,958 training cell-weeks with effor
     - **Better rain at stations did not rank the arms for the model.** At XEMA stations D and B′ had the lowest weekly error (H10a), but B wins here and B′ wins fewest folds. The model gain is too small to tell apart rain errors that differ by a few per cent.
     - **The rain effect keeps its sign** in every arm. It is largest with B and weakest with D, whose interval touches 0.
     - **Scope:** the gain is on the share of fungal records (ADR-0015), in the training seasons up to 2022. ROCIO ends in 2022, so D cannot serve later seasons. B and C need XEMA data up to the forecast week.
-- **Not decided here:** whether M1 and later models take arm B's rain instead of ERA5-Land's. That changes ADR-0013 and ADR-0016, so it is left to the owner.
+- **Owner's decision (2026-11-06):** M1 and later models keep ERA5-Land's rain for now. Arm B stays the documented alternative ([ADR-0017](../adr/0017-h10-station-rain.md), item 7).
 
 ### H14 `[DATA]`
 
