@@ -62,6 +62,15 @@
 
         - A single month and no twin stations (the nearest are 1.8 km apart), so the ranking is indicative only `[INF]`.
     - **Arm B:** our implementation. Its options (the documented method, `meteoland`'s variants) and parameters are chosen by leave-one-out on XEMA before H10b, as pre-registered. It is run in metres (UTM 31N).
+    - **Calibration rules (fixed 2026-11-06, before running):**
+        - **Days:** a fixed sample of 600 days from 1996-08-01 to 2022-12-31, 50 per stratum of season (DJF, MAM, JJA, SON) × period (1996–2004, 2005–2013, 2014–2022), seed 0.
+        - **Leave-one-out:** every XEMA station that reports that day is predicted from all the others. Its own distance is set to infinity, so it drops out of the radius, the weights and the regression pairs.
+        - **Stage 1, occurrence:** N_event ∈ {3, 5, 10, 20} × α_event ∈ {2, 5, 8}, POPcrit 0.5. Chosen by the share of station-days whose wet (> 0 mm) or dry state is right. Ties go to the smaller N.
+        - **Stage 2, amount**, with stage 1's choice:
+            - variants: documented with unique pairs; documented with ordered pairs; `meteoland`'s code; `meteoland`'s code with weighted least squares and ordered pairs;
+            - grid: N_amount ∈ {10, 20, 30} × α_amount ∈ {2, 5, 8} × f_max ∈ {0.6, 0.95};
+            - chosen by daily MAE (mm) over all station-days. Ties within 0.5% go to the variant listed first, then to the defaults.
+        - **Fixed after this:** the choice is fixed for arms B, B′ and C and for H10b. Arm B′ (XEMA + AEMET) and arm C use the same parameters.
 3. **Elevation:** the ICGC 15 × 15 m terrain model, read at 90 m through ICGC's WCS (nearest neighbour; 12 MB). It is aggregated to each H3 cell (mean, and centroid height) and sampled at the stations.
     - Done 2026-11-06 `[DATA]`: recorded station altitudes match it with a median |difference| of 1.5 m (XEMA) and 1.9 m (AEMET), and none differs by more than 100 m. No station relocation is needed, unlike in [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) (p. 226).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).
