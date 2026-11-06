@@ -8,6 +8,11 @@ that reach the sea keep the mean of their land samples. Written to
 Distance to the coast (H5): the coast is the set of land samples ≤ ``COAST_MAX_M`` high next to a
 no-data sample. ICGC's WCS returns the sea as no-data and the land borders lie higher, so this
 approximates the shoreline [INF]; ``coast_km`` is the distance from the cell centroid.
+
+Slope and orientation (H8): slope and the north component of the downslope direction, cos(aspect),
+from centred differences on the 90 m grid. ``slope_mean_deg`` is the cell mean of slope;
+``north_balance`` the cell mean of cos(aspect), with samples flatter than ``SLOPE_MIN_DEG`` counting
+as 0. It runs from −1 (all south-facing slopes) to +1 (all north-facing) [INF].
 """
 
 import numpy as np
@@ -20,20 +25,57 @@ from rovellons import grid, paths
 from rovellons.ingest import dem
 
 COAST_MAX_M = 5.0
+SLOPE_MIN_DEG = 5.0  # below this, aspect is not meaningful [INF]
 
 _TO_WGS = Transformer.from_crs(dem.CRS, "EPSG:4326", always_xy=True)
 _TO_UTM = Transformer.from_crs("EPSG:4326", dem.CRS, always_xy=True)
 
 
-def cell_elevation(elevation: np.ndarray, x: np.ndarray, y: np.ndarray) -> pl.DataFrame:
-    """Mean and count of valid samples per H3 cell; ``elevation`` is (y, x) on a regular grid."""
-    rows, cols = np.nonzero(np.isfinite(elevation))
+def _sample_cells(valid: np.ndarray, x: np.ndarray, y: np.ndarray):
+    """Row, column and H3 cell of each ``valid`` sample."""
+    rows, cols = np.nonzero(valid)
     lon, lat = _TO_WGS.transform(x[cols], y[rows])
     cells = grid.cells_for_points(np.asarray(lat), np.asarray(lon))
+    return rows, cols, pl.Series("cell", cells, dtype=pl.UInt64)
+
+
+def cell_elevation(elevation: np.ndarray, x: np.ndarray, y: np.ndarray) -> pl.DataFrame:
+    """Mean and count of valid samples per H3 cell; ``elevation`` is (y, x) on a regular grid."""
+    rows, cols, cells = _sample_cells(np.isfinite(elevation), x, y)
     return (
-        pl.DataFrame({"cell": pl.Series(cells, dtype=pl.UInt64), "z": elevation[rows, cols]})
+        pl.DataFrame({"cell": cells, "z": elevation[rows, cols]})
         .group_by("cell")
         .agg(pl.col("z").mean().alias("elev_mean_m"), pl.len().alias("elev_samples"))
+    )
+
+
+def slope_north(elevation: np.ndarray, step: float) -> tuple[np.ndarray, np.ndarray]:
+    """Slope (degrees) and cos(aspect) per sample; rows run north to south.
+
+    Centred differences, so edge samples and samples next to no-data are NaN. cos(aspect) is the
+    north component of the downslope direction; it is 0 where the slope is below ``SLOPE_MIN_DEG``.
+    """
+    z = elevation.astype(float)
+    dzdx = np.full_like(z, np.nan)
+    dzdn = np.full_like(z, np.nan)
+    dzdx[1:-1, 1:-1] = (z[1:-1, 2:] - z[1:-1, :-2]) / (2 * step)
+    dzdn[1:-1, 1:-1] = (z[:-2, 1:-1] - z[2:, 1:-1]) / (2 * step)  # northwards
+    grad = np.hypot(dzdx, dzdn)
+    slope = np.degrees(np.arctan(grad))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        north = np.where(slope >= SLOPE_MIN_DEG, -dzdn / grad, 0.0)
+    north[np.isnan(slope)] = np.nan
+    return slope, north
+
+
+def cell_terrain(elevation: np.ndarray, x: np.ndarray, y: np.ndarray) -> pl.DataFrame:
+    """Per H3 cell: ``slope_mean_deg`` and ``north_balance`` (mean cos(aspect), flat = 0)."""
+    slope, north = slope_north(elevation, x[1] - x[0])
+    rows, cols, cells = _sample_cells(np.isfinite(slope), x, y)
+    return (
+        pl.DataFrame({"cell": cells, "s": slope[rows, cols], "n": north[rows, cols]})
+        .group_by("cell")
+        .agg(pl.col("s").mean().alias("slope_mean_deg"), pl.col("n").mean().alias("north_balance"))
     )
 
 
@@ -77,6 +119,7 @@ def build() -> dict:
     table = (
         pl.DataFrame({"cell": cells})
         .join(cell_elevation(z, x, y), on="cell", how="left")
+        .join(cell_terrain(z, x, y), on="cell", how="left")
         .with_columns(
             pl.Series("elev_centroid_m", centroid_elevation(cells.to_numpy(), z, x, y)).fill_nan(
                 None
@@ -91,6 +134,11 @@ def build() -> dict:
         "elev_mean_m": [float(table["elev_mean_m"].min()), float(table["elev_mean_m"].max())],
         "median_samples": float(table["elev_samples"].median()),
         "coast_km": [float(table["coast_km"].min()), float(table["coast_km"].max())],
+        "without_slope": int(table["north_balance"].null_count()),
+        "north_balance": [
+            float(table["north_balance"].min()),
+            float(table["north_balance"].max()),
+        ],
     }
 
 

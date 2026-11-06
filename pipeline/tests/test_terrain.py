@@ -61,3 +61,36 @@ def test_coast_is_low_land_next_to_no_data():
     _, cy = Transformer.from_crs("EPSG:4326", "EPSG:25831", always_xy=True).transform(lon, lat)
     d = terrain.coast_distance_km(cell, pts)[0]
     assert d == pytest.approx((y[5] - cy[0]) / 1000, abs=0.1)
+
+
+def test_slope_and_northness_of_planes():
+    step = 90.0
+    j = np.arange(20)[:, None] * np.ones((1, 20))  # row 0 = north
+    north_facing = (j * step * 0.2).astype("float32")  # rises southwards: faces north
+    slope, north = terrain.slope_north(north_facing, step)
+    assert np.isnan(slope[0, 5]) and np.isnan(slope[5, 0])  # no centred difference at the edge
+    assert slope[5, 5] == pytest.approx(np.degrees(np.arctan(0.2)))
+    assert north[5, 5] == pytest.approx(1.0)
+    _, south = terrain.slope_north(-north_facing, step)
+    assert south[5, 5] == pytest.approx(-1.0)
+    i = np.ones((20, 1)) * np.arange(20)[None, :]
+    _, east_west = terrain.slope_north((i * step * 0.2).astype("float32"), step)
+    assert east_west[5, 5] == pytest.approx(0.0)
+
+
+def test_flat_ground_counts_as_no_orientation():
+    step = 90.0
+    j = np.arange(20)[:, None] * np.ones((1, 20))
+    gentle = (j * step * 0.02).astype("float32")  # ≈1.1°, below the slope floor
+    slope, north = terrain.slope_north(gentle, step)
+    assert slope[5, 5] < terrain.SLOPE_MIN_DEG
+    assert north[5, 5] == 0.0
+
+
+def test_cell_terrain_on_an_east_facing_ramp():
+    z, x, y = _mosaic()  # height = easting − 390 km: rises eastwards at 1:1 (45°), faces west
+    cell = grid.cells_for_points(np.array([41.7]), np.array([1.8]))
+    by_cell = terrain.cell_terrain(z, x, y)
+    row = by_cell.filter(by_cell["cell"] == cell[0]).row(0, named=True)
+    assert row["slope_mean_deg"] == pytest.approx(45.0, abs=0.01)
+    assert row["north_balance"] == pytest.approx(0.0, abs=1e-6)
