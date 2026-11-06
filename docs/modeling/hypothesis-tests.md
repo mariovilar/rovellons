@@ -394,6 +394,36 @@ Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1
     - Settling it needs AEMET's word on whether Meteocat data enter v2 (owner action).
 - **No verdict here:** H10a carries no verdict; H10b decides. D's place in H10b's decision rule stands, with this caveat attached to any result it drives.
 
+### H10b, the verdict `[DATA]`
+
+Run 2026-11-06 (`rovellons evaluate h10b`): 7,958 training cell-weeks with effort whose windows end by 2022-12-31 (285 with presences), the same rows for every arm. M1 with the tuned penalties (1000, 1); only the rain inputs change. Spatial-CV deviance per observer-day, weeks starting September–December.
+
+| Arm | Pooled deviance | Gain vs A | Folds won vs A | Beats A? | 28-day rain contrast, 5th→95th (logit, 95% CI) |
+|---|---|---|---|---|---|
+| A, ERA5-Land | 0.3661 | — | — | — | +1.41 (0.58, 2.23) |
+| **B, XEMA interpolation** | **0.3619** | **1.14%** | **8** | **yes** | +1.60 (0.79, 2.41) |
+| B′, XEMA + AEMET (sensitivity) | 0.3631 | 0.82% | 6 | no | +1.32 (0.50, 2.14) |
+| C, ERA5-Land + XEMA residuals | 0.3627 | 0.92% | 7 | no | +1.05 (0.22, 1.88) |
+| D, ROCIO_IBEB | 0.3618 | 1.15% | 7 | no | +0.80 (−0.00, 1.60) |
+
+- **Fold deviances (folds 0–9):**
+
+| Arm | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | 1.115 | 0.662 | 0.707 | 0.743 | 0.246 | 0.260 | 0.221 | 0.396 | 0.281 | 0.250 |
+| B | 1.113 | 0.673 | 0.694 | 0.741 | 0.244 | 0.257 | 0.218 | 0.397 | 0.272 | 0.239 |
+| B′ | 1.122 | 0.674 | 0.707 | 0.741 | 0.245 | 0.258 | 0.221 | 0.394 | 0.268 | 0.240 |
+| C | 1.113 | 0.663 | 0.707 | 0.740 | 0.246 | 0.259 | 0.218 | 0.393 | 0.272 | 0.243 |
+| D | 1.126 | 0.667 | 0.683 | 0.755 | 0.246 | 0.253 | 0.219 | 0.387 | 0.269 | 0.244 |
+
+- **Decision: supported.** B beats A (8 of 10 folds, 1.14% lower pooled deviance). C and D are neither better nor tied: their pooled gains pass the 0.5% margin, but they win only 7 folds. B′ does not beat A, so "the extra AEMET stations matter" does not apply.
+- **Reading `[INF]`:**
+    - **The win sits exactly at the threshold.** B wins 8 folds, the minimum, and each fold holds only 19–57 presence cell-weeks. One fold flipping would make H10 inconclusive. All four station arms lower the pooled deviance by 0.8–1.2%, a consistent but small gain.
+    - **Better rain at stations did not rank the arms for the model.** At XEMA stations D and B′ had the lowest weekly error (H10a), but B wins here and B′ wins fewest folds. The model gain is too small to tell apart rain errors that differ by a few per cent.
+    - **The rain effect keeps its sign** in every arm. It is largest with B and weakest with D, whose interval touches 0.
+    - **Scope:** the gain is on the share of fungal records (ADR-0015), in the training seasons up to 2022. ROCIO ends in 2022, so D cannot serve later seasons. B and C need XEMA data up to the forecast week.
+- **Not decided here:** whether M1 and later models take arm B's rain instead of ERA5-Land's. That changes ADR-0013 and ADR-0016, so it is left to the owner.
+
 ### H14 `[DATA]`
 
 - **Data:** 3,345 cell-weeks starting October–December, 188 of them with a presence.
