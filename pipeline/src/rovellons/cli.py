@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> None:
             "h10b",
             "h5",
             "h8",
+            "h6",
         ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
@@ -178,6 +179,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import h8
 
         print(json.dumps(h8.run(), indent=2, default=str))
+    elif args.command == "evaluate" and args.what == "h6":
+        from rovellons import h6
+
+        print(json.dumps(h6.run(), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 

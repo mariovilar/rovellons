@@ -154,13 +154,15 @@ def run_h14(rows: pl.DataFrame, lam: models.Lams) -> dict:
     }
 
 
-def _fold_deviances(oof: pl.DataFrame, name: str, months: tuple[int, ...]) -> dict[int, float]:
+def _fold_deviances(
+    oof: pl.DataFrame, name: str, months: tuple[int, ...], fold_col: str = "spatial_fold"
+) -> dict[int, float]:
     sub = oof.filter(pl.col("week_start").dt.month().is_in(months))
     return {
         int(f): metrics.binomial_deviance(
             g["n_pres_obsdays"].to_numpy(), g["n_bg_obsdays"].to_numpy(), g[f"pred_{name}"]
         )
-        for (f,), g in sub.group_by("spatial_fold")
+        for (f,), g in sub.group_by(fold_col)
     }
 
 
