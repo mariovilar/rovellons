@@ -2,6 +2,13 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 8 November — H6 sources
+
+- **Correction: ADR-0018, previous year of season 2001.** It said season 2001 is "the first with a complete previous calendar year". Season 2001 runs August 2001 – July 2002; its previous calendar year, 2000, starts in MOD13Q1 on 18 February. Corrected in place in [ADR-0018](../adr/0018-h6-previous-year-ndvi.md) decision 5.
+- **ADR-0018 access details rewritten in place** (still Proposed):
+    - The AppEEARS request covers the study cells plus a margin, not the ERA5-Land box.
+    - The CORINE mask is tested on the CLC vector, because the raster downloads need an EU Login.
+
 ## 6 November — H10 sources
 
 - **Correction: ROCIO_IBEB and automatic stations.** [ADR-0017](../adr/0017-h10-station-rain.md) and the note [@peral2017aemet](../literature/notes/peral2017aemet.md) said the grid excludes automatic stations. That is version 1, as described in the 2017 technical note (p. 6). The v2 files we use were built from "all available observations" of AEMET's database (README of the v2 archives) `[INST]`. Both texts now say so.

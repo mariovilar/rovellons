@@ -22,6 +22,9 @@ def main(argv: list[str] | None = None) -> None:
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
     src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
     src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
+    src.add_parser("corine", help="CORINE 2018 forest polygons, classes 312/313 (ADR-0018)")
+    nd = src.add_parser("ndvi", help="MODIS MOD13Q1 NDVI via NASA AppEEARS (ADR-0018)")
+    nd.add_argument("--end", type=date.fromisoformat, help="last date requested (default today)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
     a.add_argument(
         "--end",
@@ -33,7 +36,7 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
-    b.add_argument("what", choices=["table", "folds", "elevation", "rain-arm"])
+    b.add_argument("what", choices=["table", "folds", "elevation", "ndvi", "rain-arm"])
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
@@ -88,6 +91,22 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import dem
 
             print(dem.fetch())
+        elif args.source == "corine":
+            import polars as pl
+
+            from rovellons import paths
+            from rovellons.ingest import corine, ndvi
+
+            cells = pl.read_parquet(paths.processed() / "h3r7_cell_point.parquet")["cell"]
+            w, s, e, n = ndvi.study_polygon(cells.to_numpy()).bounds
+            print(corine.fetch((round(w, 3), round(s, 3), round(e, 3), round(n, 3))))
+        elif args.source == "ndvi":
+            from rovellons.ingest import ndvi
+
+            tasks = ndvi.submit(args.end or date.today())
+            print(f"{len(tasks)} AppEEARS tasks submitted; waiting for them to finish", flush=True)
+            for path in ndvi.fetch():
+                print(path)
         elif args.source == "aemet":
             from rovellons.ingest import aemet
 
@@ -104,6 +123,11 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import terrain
 
         print(json.dumps(terrain.build(), indent=2))
+    elif args.command == "build" and args.what == "ndvi":
+        from rovellons import ndvi
+
+        df = ndvi.build()
+        print(f"h3r7_ndvi_month: {df.height} rows, {df['cell'].n_unique()} cells with forest")
     elif args.command == "build" and args.what == "rain-arm":
         from rovellons import rain_arms
 

@@ -27,22 +27,24 @@
 | End of Terra and Aqua | End of science projected for February 2027 (Terra) and September 2027 (Aqua). NASA advises moving to VIIRS | NASA Earthdata, "Transition from MODIS to VIIRS" `[INST]` |
 | VIIRS VNP13A1 v002 | NDVI, 500 m, 16-day, built for continuity with the MODIS vegetation indices | LP DAAC catalogue `[INST]` |
 | Landsat (Olano's source) | 30 m, from the 1980s. Sensor changes and clouds need harmonising | `[INF]` |
-| CORINE Land Cover 2018 | 100 m raster, classes 312 (coniferous forest) and 313 (mixed forest). Free and open, with attribution | EEA catalogue; Copernicus Land Monitoring Service `[INST]` |
+| CORINE Land Cover 2018 | Vector (minimum mapping unit 25 ha) and a 100 m raster derived from it; classes 312 (coniferous forest) and 313 (mixed forest). Free and open, with attribution. The raster downloads need an EU Login; the EEA MapServer answers vector queries without one (2026-11-08) | EEA catalogue; Copernicus Land Monitoring Service `[INST]` |
 
 ## Decision
 
 1. **NDVI:** MOD13Q1 v061, layers NDVI and pixel reliability, for 2000-02 to the latest composite.
     - Composites with reliability "good" or "marginal" are kept.
     - Reliability codes are checked against the product's user guide at ingest.
-2. **Access:** a NASA AppEEARS area request over the ERA5-Land box of Catalonia, as NetCDF4 in geographic coordinates.
+2. **Access:** NASA AppEEARS area requests, one per calendar year, as NetCDF4 in geographic coordinates.
+    - Area: the union of the H3 res-7 study cells, buffered by 0.006° and simplified by 0.002°. It covers every cell with more than half a pixel to spare, at about half the area of the ERA5-Land box `[INF]`.
     - The owner creates the NASA Earthdata account, and the credentials live in the owner's `~/.netrc` (`machine urs.earthdata.nasa.gov`). They are never committed, printed or copied.
     - Raw files go to `data/raw/ndvi/`.
 3. **Forest mask:** CORINE Land Cover 2018, classes 312 and 313. A 250 m NDVI pixel counts when the CLC class at its centre is one of these.
+    - The test is made on the CLC vector polygons (EEA MapServer, EPSG:3035), so no rasterising and no account are needed.
     - The mask is static; fires and felling after 2018, or before it, are not tracked `[INF]`.
 4. **Per cell:** for each H3 res-7 cell, year and month, the mean NDVI over forest pixels with kept composites, plus the number of valid pixels. Written to `data/processed/h3r7_ndvi_month.parquet`.
     - Cells without forest pixels get no value.
     - The H6 feature (which months, anomaly or level) is defined in its pre-registration, not here.
-5. **Seasons:** H6 uses training seasons from 2001, the first with a complete previous calendar year.
+5. **Seasons:** H6 uses training seasons from 2001 (August 2001 – July 2002). Its previous calendar year, 2000, is covered from 18 February. A feature that needs January or early February of the previous year starts with season 2002.
 6. **Continuity:** MODIS covers the training and test seasons, and the previous year of every live season up to 2027. A bridge to VNP13A1, calibrated on the overlap, is needed only if NDVI enters the forecast model. That would take its own ADR.
 
 ## Consequences
