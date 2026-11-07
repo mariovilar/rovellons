@@ -26,3 +26,13 @@ In the Morera thesis, the same random forest shows RMSE ≈110 kg/ha/yr under ra
 
 - Random k-fold only: optimistic, rejected.
 - Temporal holdout only: does not measure spatial transfer, which the map needs.
+
+## Amendment 2026-11-07: leave-season-out CV for year-level covariates
+
+Proposed (owner's choice of 2026-11-07, for H6). The rest of this ADR stays Accepted.
+
+- **Problem `[INF]`:** spatial CV keeps every season in training. A covariate that varies mostly between years, such as previous-year NDVI ([ADR-0018](0018-h6-previous-year-ndvi.md)), can then take credit for year-to-year differences that the base model misses. That credit says nothing about forecasting a new season.
+- **Decision:** a test of a year-level covariate also reports **leave-one-season-out CV** over the training seasons. Each training season in turn is held out, and the model is refitted on the others.
+    - Reported: pooled September–December deviance and the number of seasons won, next to the spatial-CV scores.
+    - The test seasons stay frozen, and this CV is never used for tuning.
+- **Consequence:** one refit per training season (22 for H6). Each test's pre-registration states how the two CVs enter its rule.
