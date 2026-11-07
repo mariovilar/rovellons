@@ -75,6 +75,10 @@ web/.turbo/
 *.tsbuildinfo
 .vercel/
 
-# Agent tooling: local settings and plan workspaces (superpowers)
+# Agent tooling: local settings, plan workspaces and installed skills (superpowers)
+# Owner's decision 2026-11-07: skills are personal tooling, not project evidence.
 .claude/settings.local.json
+.claude/skills/
 .superpowers/
+.agents/
+skills-lock.json
