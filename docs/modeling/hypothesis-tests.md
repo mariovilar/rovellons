@@ -629,7 +629,7 @@ Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1
     - ROCIO errs only 11% more at XEMA stations than at its certain inputs, even though the XEMA comparison also carries the 7-hour day shift.
     - Its error grows only mildly with distance to our AEMET stations. Our inventory lists 82 of AEMET's stations, not its many manual rain gauges, so this distance overstates the gap to ROCIO's real inputs.
     - Both readings stay open: "ROCIO contains XEMA", or "AEMET's own network is dense enough".
-    - Settling it needs AEMET's word on whether Meteocat data enter v2 (owner action).
+    - Only AEMET could settle it. The owner decided not to ask (2026-11-07), so the question stays open.
 - **No verdict here:** H10a carries no verdict; H10b decides. D's place in H10b's decision rule stands, with this caveat attached to any result it drives.
 
 ### H10b, the verdict `[DATA]`
