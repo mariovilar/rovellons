@@ -71,7 +71,7 @@ Pending: computed by `rovellons diagnose` from the GBIF DOI download (share of r
 | Dataset | Use | Resolution / period | Licence | Caveats |
 |---|---|---|---|---|
 | Mapa Forestal de España (máxima actualidad) | Dominant pine species | Vector 1:25,000 | CC BY 4.0 | Catalan revision dates not confirmed |
-| ICGC forest biophysical variables (LiDAR) | Basal area (H7), height, cover, density | 2005 and 2016–17 | Not verified | Pixel size not verified; predates later fires and dieback |
+| ICGC–CREAF forest biophysical variables v1.1 (LiDAR) | Basal area (H7, [ADR-0019](../adr/0019-h7-basal-area.md)); also height, cover, density | 20 m; 2005 and 2016–17 editions, not comparable with each other; H7 uses 2016–17 | CC BY 4.0, ICGC and CREAF (specification v1.1, 2023-05-02) `[INST]` | `rovellons ingest mvba`: one GeoTIFF from the ICGC datacloud, no login, 178,178,428 bytes (2026-11-08). 20 m, EPSG:25831, 13,100 × 13,400 pixels from (260,000, 4,750,000), float32, 0 = no data; needs `imagecodecs` (floating-point predictor) `[DATA]`. `h3r7_basal_area.parquet`: 4,510 study cells with CORINE 312/313 pixels (2,990 with ≥ 1,550 pixels with a value, ≈ 62 ha); 84% of forest pixels hold a value; the 20 m mask covers 7,637 km², against 7,671 km² for the 250 m NDVI mask `[DATA]`. Static: predates later fires and dieback |
 | ICGC geological map 1:50,000 | Calcareous vs siliceous mask (H9) | Updated Jan 2026 | Not verified | — |
 | SoilGrids (ISRIC) | pH, texture | 250 m | CC BY 4.0 | REST API paused; use WCS/WebDAV |
 | ICGC DTM | Altitude, aspect, slope | 2 m (CC BY 4.0), 5 m, 15 m | CC BY 4.0 (2 m) | 5 or 15 m is enough |

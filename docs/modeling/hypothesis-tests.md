@@ -370,6 +370,69 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β
 - **Scale.** A is an average over the forest pixels of ≈ 5 km², while the Soria plots are 150 m². Dilution pushes the test towards "not supported".
 - **Mask.** CORINE 2018 is static: stands burnt or felled during 2000–2022 count as forest throughout. At 250 m, edge pixels mix forest with other cover.
 
+## H7: rovellons favour more open stands than fungi as a whole
+
+### Specification (pre-registered 2026-11-08)
+
+**Why `[INF]`:**
+
+- **On the same Pyrenean plots,** the *Lactarius* yield model peaks at a basal area of ≈9.6 m²/ha, the total-mushroom model at ≈19.4 m²/ha ([@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) `[PR-FT]`, Eq. 11; optima from the coefficients). Other optima for broader groups lie at ≈15–22 m²/ha ([site and stand](../research/site-stand.md)).
+- **Our response is a share** of fungal records (ADR-0015). If rovellons peak at lower basal area than fungi as a whole, the share falls as basal area rises. That is the form the owner chose for H7 (2026-11-08, [ADR-0019](../adr/0019-h7-basal-area.md)).
+- **Size of the prediction.** Subtracting Bonet's total model from the *Lactarius* one gives −1.467 ln G + 0.022 G. That falls with G up to ≈67 m²/ha. Between the 10th and 90th percentiles of our cells (below), it amounts to a log-ratio of yields of about −0.65. A log-ratio of yields is only a rough scale for the logit of a small share.
+
+**What had been seen before this was written** `[DATA]`, from `h3r7_basal_area.parquet`, the elevation table and the H7 rows (2026-11-08). Only covariates and counts were examined; G was never set against the response.
+
+- **Cell basal area:**
+    - 4,510 study cells hold CORINE 312/313 pixels, and 2,990 of them have ≥ 1,550 pixels with a value.
+    - The cell mean and median correlate at r = 0.994.
+- **On the H7 rows** (defined below): 2,315 cell-weeks, 786 cells, 119 blocks, 186 presence cell-weeks.
+    - The forest rule removes 48% of the September–December cell-weeks with effort (from 4,442) and 29% of their presences (from 263).
+    - Seasons 2012–2022 alone: 1,640 cell-weeks, 667 cells, 115 blocks, 132 presences.
+- **G over the 786 distinct cells:**
+    - 10th / 25th / 50th / 75th / 90th percentiles: 16.1 / 19.0 / 22.5 / 27.0 / 31.6 m²/ha; s.d. 6.3.
+    - No cell averages 10 m²/ha: a 5 km² mean mixes open and dense stands.
+- **G follows site.** Its correlation over these cells is +0.61 with elevation, +0.58 with distance to the coast, −0.69 with the cell's summer Tmax (`clim_tmax`) and +0.15 with `north_balance`.
+- **ln G and G** correlate at r = 0.98 in this range. Their separate coefficients will be unstable; D, a combination of both, is what the rule uses.
+- **Results already known:** H5's results (how the share moves with elevation, distance to the coast and season week) and H8's. Neither involves G.
+
+**Covariate G:** the cell's `g_mean` in `h3r7_basal_area.parquet`.
+
+- **Source and pixels** ([ADR-0019](../adr/0019-h7-basal-area.md)): ICGC–CREAF basal area 2016–2017, mean over the 20 m pixels inside CORINE 312/313 that hold a value.
+- **Cells:** only cells with ≥ 1,550 such pixels (≈ 62 ha, the forest area H6 required) `[INF]`.
+
+**Rows:** H5's training cell-weeks with fungal effort, weeks starting September–December, in cells with G defined. t, E (km) and C (100 km) are as in H5.
+
+**Model:** H5's binomial GLM of the share, fitted by IRLS, plus two terms in the form of the literature:
+
+logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b₁·ln G + b₂·G
+
+- **Contrast** D = logit p(G₉₀) − logit p(G₁₀) = b₁·ln(G₉₀/G₁₀) + b₂·(G₉₀ − G₁₀). G₁₀ and G₉₀ are the 10th and 90th percentiles of G over the distinct cells in the rows.
+- D is the same at every week and site, because G has no interactions.
+- **Conditioning on site:** the H5 terms in E and C carry elevation and distance to the coast, so D compares cells at the same E and C.
+
+**Interval:** a cluster bootstrap over H3 res-5 blocks: 2,000 resamples, seed 0, percentile 95% interval. If more than 2.5% of the resamples fail to converge, the decision is inconclusive.
+
+**Decision** (margin: 0.223 logit, odds ratio 1.25, as for H2, H4, H8 and H14):
+
+- **Not supported:** the 95% interval of D lies within (−0.223, +0.223), so a relevant change is excluded in both directions. Also not supported if the interval lies entirely above 0, the opposite direction.
+- **Supported:** otherwise, if the interval lies entirely below 0.
+- **Inconclusive:** in any other case.
+
+**Also reported (no verdict):**
+
+- The logit change from the median cell to each of G at the 10th, 25th, 75th and 90th percentiles, with bootstrap intervals: the shape of the response.
+- **Seasons 2012–2022:** the same model and bootstrap on seasons closer to the 2016–2017 map, with the decision the rule would give.
+- **Sensitivity on the M1 base:** M1 plus unpenalised ln G and G. D comes with a model-based interval, flagged as too narrow. Spatial-CV deviance (September–December) is compared with M1's, with folds won.
+- No test-season run is planned. Nothing about G and the response had been seen, so this training run is the test itself.
+
+**Cautions `[INF]`:**
+
+- **Scale.** The literature's optima are for 100–150 m² plots; G is a cell mean, and recorders visit particular stands within a cell. Dilution pushes D towards 0, which biases the test towards "inconclusive" or "not supported".
+- **Confounding with site.** G is closely tied to elevation, distance to the coast and heat. The H5 terms condition on the first two, but not on everything that goes with them. The interval will be wide.
+- **Estimand (ADR-0015).** The share compares rovellons with recorded fungi, not with "marketed" species. The comparison group is closest to Bonet's total group.
+- **Time.** The map shows 2016–2017; stands burnt, thinned or grown since 1996 are not tracked.
+- **Map error.** The product's 95% intervals per class reach ±15–33% (specification v1.1, Annex C) `[INST]`. Cell means average much of the pixel error, but not any bias of the models.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)

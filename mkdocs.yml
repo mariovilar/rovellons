@@ -89,6 +89,8 @@ nav:
       - "0015 Presence-only validation": adr/0015-presence-only-validation.md
       - "0016 First model": adr/0016-first-model.md
       - "0017 H10 station rain": adr/0017-h10-station-rain.md
+      - "0018 H6 previous-year NDVI": adr/0018-h6-previous-year-ndvi.md
+      - "0019 H7 basal area": adr/0019-h7-basal-area.md
 
 not_in_nav: |
   /literature/notes/*.md
