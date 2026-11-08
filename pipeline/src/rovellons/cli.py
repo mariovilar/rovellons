@@ -127,8 +127,10 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "build" and args.what == "ndvi":
         from rovellons import ndvi
 
-        df = ndvi.build()
+        df, skipped = ndvi.build()
         print(f"h3r7_ndvi_month: {df.height} rows, {df['cell'].n_unique()} cells with forest")
+        for f in skipped:
+            print(f"skipped (no NDVI or reliability layer): {f.parent.name}/{f.name}")
     elif args.command == "build" and args.what == "rain-arm":
         from rovellons import rain_arms
 
