@@ -284,6 +284,92 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β
 - **Estimand (ADR-0015).** The share compares rovellons with other recorded fungi. A north-facing advantage shared by all fungi does not show in the share.
 - **Range.** The published plots lie at 846–1,528 m in Scots pine ([@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) `[PR-FT]`, Table I). Our rows reach down to the coast, where *L. sanguifluus* and Aleppo pine are commoner.
 
+## H6: previous-year forest NDVI adds predictive skill
+
+### Specification (pre-registered 2026-11-08)
+
+**Why `[INF]`:**
+
+- **For:** in Soria, previous-year NDVI is kept next to rain in the best *L. deliciosus* model ([@olano2020agrformet](../literature/notes/olano2020agrformet.md) `[PR-FT]`). Previous-year summer GNDVI and winter NDVI rank among the top predictors ([@martinezrodrigo2024sustain](../literature/notes/martinezrodrigo2024sustain.md) `[PR-FT]`).
+- **Against:** other long series show no carry-over from one year to the next ([@agreda2015gcb](../literature/notes/agreda2015gcb.md) `[PR-FT]`, p. 3505; more in [conflicts](../research/conflicts.md)).
+- **Inputs:** the source and the forest mask are set by [ADR-0018](../adr/0018-h6-previous-year-ndvi.md). The second CV comes from the [ADR-0008 amendment](../adr/0008-validation-protocol.md#amendment-2026-11-07-leave-season-out-cv-for-year-level-covariates).
+
+**What had been seen before this was written** `[DATA]`, from `h3r7_ndvi_month.parquet` and the training rows (2026-11-08). Only predictors and counts were examined; A was never set against the response, in any table or plot.
+
+- **NDVI table:**
+    - 4,352 study cells hold forest pixels, and 3,596 of them have ≥ 10.
+    - Forest pixels per cell: median 37; 10th–90th percentile 6–95.
+    - 99.7% of April–October months of these cells hold a kept observation.
+- **A:**
+    - Defined for every cell-year with ≥ 10 forest pixels. The 5-of-7-month rule removes none: 95,453 of 97,092 have all 7 months.
+    - Over the 79,112 cell-seasons 2001–2022: s.d. 0.026 NDVI; 5th–95th percentile −0.042 to +0.042.
+    - The s.d. of season means (0.020) is close to the within-season s.d. (0.017), so much of A is a year signal shared across cells.
+- **Pearson r of A with M1's predictors** on the H6 rows: all |r| ≤ 0.05. These cover `wet_28d`, `p_season`, `tmax_14d`, `tmin_14d`, `clim_tmax`, `p_28d` and `oct_p`. With `p_season` and `clim_tmax` at the cell-season level, r is −0.07 and +0.07.
+- **Rows and losses** (training cell-weeks with effort, seasons 2001–2022):
+
+    | | Cell-weeks | Cells | Presence cell-weeks | Of them Sep–Dec: cell-weeks / presences |
+    |---|---|---|---|---|
+    | All | 7,891 | 2,064 | 265 | 4,327 / 243 |
+    | H6 rows (cells with ≥ 10 forest pixels) | 4,916 | 1,262 | 221 | 2,773 / 202 |
+
+    The forest rule removes 38% of cell-weeks and 17% of presences. The month rule removes none.
+- **Presences per season, September–December:**
+    - Median 7.5 per season, maximum 28 (2018).
+    - Seasons 2002 and 2004 have none, and five seasons have ≤ 2.
+    - A season without presences still has a deviance: the model that predicts the lower share wins it. The win count of the season CV is therefore noisy. The rule was left unchanged.
+
+**Covariate A** of season S, from `h3r7_ndvi_month.parquet`:
+
+- **Cells:** only cells with ≥ 10 forest pixels (≈ 62 ha of CLC 312/313) are used.
+- **Months:** April–October of calendar year S − 1.
+    - These are the pines' growing months and are mostly free of snow, so winter snow cover does not enter `[INF]`.
+    - The months used in the Soria papers could not be checked: neither full text is in the local corpus. Olano's "NDVI increment" is not reproduced.
+- **Monthly anomaly:** the month's forest NDVI minus the cell's mean for that calendar month over 2000–2021, the previous years of the training seasons.
+    - The climatology uses NDVI only, never the response.
+    - A month with no kept observation is skipped.
+- **A:** the mean of the cell's monthly anomalies. It is defined when at least 5 of the 7 months have data.
+- **Why an anomaly `[INF]`:** H6 is a claim about years, a greener year before a better one. The cell's NDVI level mostly measures forest density, which is a habitat contrast that H6 does not state.
+
+**Rows:** training cell-weeks with fungal effort, seasons 2001–2022, with A defined. Both models are fitted on all the weeks of these rows and scored on weeks starting September–December.
+
+**Model M1-H6:** M1 with its tuned penalties, plus an unpenalised linear term β_A·A. M1 is refitted on the same rows for the comparison.
+
+**Scores:**
+
+- Out-of-fold binomial deviance per observer-day, pooled over weeks starting September–December.
+- R = 1 − D(M1-H6) / D(M1): the relative reduction in deviance.
+- Two CVs:
+    - **spatial:** the 10 spatial folds of ADR-0015;
+    - **season:** each training season 2001–2022 left out in turn (22 refits).
+
+**Verdict for each CV** (margin: R ≥ 0.5%, as in H10b):
+
+- **Beats:** R ≥ 0.5%, and M1-H6 has the lower deviance in ≥ 8 of 10 folds (spatial) or ≥ 15 of 22 seasons (season CV).
+    - A fair coin reaches 8 of 10 with probability 0.055 and 15 of 22 with 0.067, so the two thresholds are about as strict.
+- **Ties:** R < 0.5% and M1-H6 wins at most half: ≤ 5 of 10 folds, or ≤ 11 of 22 seasons.
+- **Unclear:** any other outcome.
+
+**Decision for H6:**
+
+- **Supported:** M1-H6 beats M1 under both CVs.
+- **Not supported:** M1-H6 ties under the season CV, whatever the spatial CV says.
+    - Spatial CV keeps every season in training. There, A can take credit for year-to-year differences M1 misses, which says nothing about a new season (ADR-0008 amendment).
+- **Inconclusive:** any other outcome.
+
+**Expected direction `[INF]`, not used in the rule:** β_A > 0, a greener previous year before more rovellons. A negative β_A is reported as such.
+
+**Also reported (no verdict):**
+
+- β_A and the logit contrast of +1 s.d. of A, with a model-based interval flagged as too narrow.
+- The deviance of each fold and each season.
+- No test-season run is planned. Nothing about A and the response had been seen, so this training run is the test itself.
+
+**Cautions `[INF]`:**
+
+- **Estimand (ADR-0015).** A carry-over shared by all fungi does not show in the share. It shows only if rovellons respond more than other fungi.
+- **Scale.** A is an average over the forest pixels of ≈ 5 km², while the Soria plots are 150 m². Dilution pushes the test towards "not supported".
+- **Mask.** CORINE 2018 is static: stands burnt or felled during 2000–2022 count as forest throughout. At 250 m, edge pixels mix forest with other cover.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)
