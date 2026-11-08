@@ -192,3 +192,32 @@ def test_load_does_not_retry_missing_data(monkeypatch):
     monkeypatch.setattr(era5land, "sleep", lambda s: pytest.fail("retried"))
     with pytest.raises(FileNotFoundError):
         era5land._load_with_retries(Flaky(FileNotFoundError()))
+
+
+def _dry_hourly(start, end):
+    t = hourly(start, end, lats=(41.7,), lons=(1.8,))
+    ds = xr.Dataset({"t2m": t})
+    n = t.sizes["valid_time"]
+    ds["t2m"] = t * 0 + 293.15  # 20 °C
+    ds["d2m"] = t * 0 + 283.15  # 10 °C
+    ds["u10"] = t * 0 + 3.0
+    ds["v10"] = t * 0 + 4.0
+    ds["u10"][n // 2, 0, 0] = -6.0  # one hour of 10 m/s from the other side
+    ds["v10"][n // 2, 0, 0] = -8.0
+    return ds
+
+
+def test_daily_dryness_uses_hourly_speed_and_vpd():
+    ds = _dry_hourly("2000-01-01T00", "2000-01-01T23")
+    out = era5land.daily_dryness(ds)
+    assert list(out.data_vars) == ["vpd_max", "ws_mean", "ws_max"]
+    vpd = 0.6108 * (np.exp(17.27 * 20 / 257.3) - np.exp(17.27 * 10 / 247.3))
+    assert float(out.vpd_max[0, 0, 0]) == pytest.approx(vpd, rel=1e-5)  # ≈ 1.11 kPa
+    # speeds: 23 hours at 5 m/s and one at 10 m/s; averaging the components would give 4.375
+    assert float(out.ws_mean[0, 0, 0]) == pytest.approx((23 * 5 + 10) / 24, rel=1e-6)
+    assert float(out.ws_max[0, 0, 0]) == pytest.approx(10.0)
+
+
+def test_daily_dryness_drops_partial_days():
+    out = era5land.daily_dryness(_dry_hourly("2000-01-01T05", "2000-01-02T23"))
+    assert list(out.valid_time.values) == list(pd.to_datetime(["2000-01-02"]))

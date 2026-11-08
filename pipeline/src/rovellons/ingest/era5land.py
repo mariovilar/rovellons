@@ -7,7 +7,13 @@
   saved under ``edh_t2m_parts/`` and a failed year is retried, so a dropped connection costs one
   year; rerunning with the same ``end`` resumes. The parts are removed once the file is written.
 
-Both are written under data/raw/era5land/ (NetCDF, zlib + shuffle: lossless, ≈8× smaller for
+- Dryness (H11): the same hourly Zarr (``t2m``, ``d2m`` in K; ``u10``, ``v10`` in m/s), reduced
+  per UTC day to the maximum hourly vapour-pressure deficit (kPa, Tetens saturation pressure
+  over water, 0.6108·exp(17.27·T/(T + 237.3)) with T in °C `[INF]`) and the mean and maximum
+  hourly 10 m wind speed (m/s, from the components each hour). Resumable parts in
+  ``edh_dry_parts/``. Written to ``edh_dry_daily.nc``.
+
+All are written under data/raw/era5land/ (NetCDF, zlib + shuffle: lossless, ≈8× smaller for
 Tmax/Tmin and ≈4× for rain `[DATA: 2026-10-29]`) and read back as one long table by
 ``load_daily``.
 """
@@ -137,6 +143,69 @@ def fetch_temperature(end: date | None = None) -> Path:
             retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
             licence="CC-BY-4.0",
             method="daily max/min of hourly t2m over UTC days; EDH stores t2m in 0.25 K steps",
+        ),
+        out,
+    )
+    shutil.rmtree(parts_root)
+    return out
+
+
+def saturation_kpa(t_c: xr.DataArray) -> xr.DataArray:
+    """Saturation vapour pressure over water (kPa), Tetens form, ``t_c`` in °C."""
+    return 0.6108 * np.exp(17.27 * t_c / (t_c + 237.3))
+
+
+def daily_dryness(hourly: xr.Dataset) -> xr.Dataset:
+    """Daily max hourly VPD (kPa) and mean / max hourly wind speed (m/s); full UTC days only."""
+    time = _dims(hourly)[0]
+    vpd = saturation_kpa(hourly["t2m"] - 273.15) - saturation_kpa(hourly["d2m"] - 273.15)
+    speed = np.hypot(hourly["u10"], hourly["v10"])
+    steps = pd.Series(1, index=pd.DatetimeIndex(hourly[time].values))
+    per_day = steps.groupby(steps.index.floor("D")).sum()
+    full = per_day.index[per_day == 24]
+    out = xr.Dataset(
+        {
+            "vpd_max": vpd.resample({time: "1D"}).max(),
+            "ws_mean": speed.resample({time: "1D"}).mean(),
+            "ws_max": speed.resample({time: "1D"}).max(),
+        }
+    )
+    return out.sel({time: full}).astype("float32")
+
+
+def fetch_dryness(end: date | None = None) -> Path:
+    """Daily VPD and wind of Catalonia from the Earth Data Hub hourly Zarr, one year at a time."""
+    s, w, n, e = bbox()
+    if w < 0:
+        raise ValueError(
+            "the Zarr uses 0–360° longitudes; a western margin below 0° is unsupported"
+        )
+    ds = _open_hourly()
+    time, lat, lon = _dims(ds)
+    lat_slice = slice(n, s) if ds[lat][0] > ds[lat][-1] else slice(s, n)
+    hourly = ds[["t2m", "d2m", "u10", "v10"]].sel({lat: lat_slice, lon: slice(w, e)})
+    last = end or pd.Timestamp(ds[time].values[-1]).date()
+    raw = paths.raw("era5land")
+    parts_root = raw / "edh_dry_parts"
+    parts = parts_root / f"{START}_{last}"  # a run with another period never reuses these
+    parts.mkdir(parents=True, exist_ok=True)
+    years = []
+    for y in range(START.year, last.year + 1):
+        part = parts / f"{y}.nc"
+        if not part.exists():
+            days = slice(str(max(START, date(y, 1, 1))), str(min(last, date(y, 12, 31))))
+            _write_nc(daily_dryness(_load_with_retries(hourly.sel({time: days}))), part)
+            print(f"{y}: done", flush=True)
+        with xr.open_dataset(part, engine="h5netcdf") as ds_year:
+            years.append(ds_year.load())
+    out = raw / "edh_dry_daily.nc"
+    _write_nc(
+        xr.concat(years, dim=time).assign_attrs(
+            source=EDH_HOURLY_URL,
+            retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
+            licence="CC-BY-4.0",
+            method="per UTC day: max of hourly VPD from t2m and d2m (Tetens, kPa); mean and max "
+            "of hourly 10 m wind speed from u10 and v10 (m/s)",
         ),
         out,
     )

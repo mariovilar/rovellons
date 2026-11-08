@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--end", type=date.fromisoformat)
     t = src.add_parser("era5-temp", help="ERA5-Land daily Tmax/Tmin (Earth Data Hub hourly)")
     t.add_argument("--end", type=date.fromisoformat)
+    d = src.add_parser("era5-dry", help="ERA5-Land daily max VPD and wind (EDH hourly, H11)")
+    d.add_argument("--end", type=date.fromisoformat)
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
     src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
     src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
@@ -40,7 +42,16 @@ def main(argv: list[str] | None = None) -> None:
     b = sub.add_parser("build", help="build a derived table")
     b.add_argument(
         "what",
-        choices=["table", "folds", "elevation", "ndvi", "basal-area", "lithology", "rain-arm"],
+        choices=[
+            "table",
+            "folds",
+            "elevation",
+            "ndvi",
+            "basal-area",
+            "lithology",
+            "dryness",
+            "rain-arm",
+        ],
     )
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
@@ -62,6 +73,7 @@ def main(argv: list[str] | None = None) -> None:
             "h6",
             "h7",
             "h9",
+            "h11",
         ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
@@ -87,6 +99,10 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import era5land
 
             print(era5land.fetch_temperature(args.end))
+        elif args.source == "era5-dry":
+            from rovellons.ingest import era5land
+
+            print(era5land.fetch_dryness(args.end))
         elif args.source == "xema":
             from rovellons.ingest import xema
 
@@ -156,6 +172,11 @@ def main(argv: list[str] | None = None) -> None:
 
         df = lithology.build()
         print(f"h3r7_lithology: {df.height} cells with coniferous or mixed forest")
+    elif args.command == "build" and args.what == "dryness":
+        from rovellons import dryness
+
+        df = dryness.build()
+        print(f"era5_dryness_week: {df.height} point-weeks")
     elif args.command == "build" and args.what == "rain-arm":
         from rovellons import rain_arms
 
@@ -218,6 +239,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import h9
 
         print(json.dumps(h9.run(), indent=2, default=str))
+    elif args.command == "evaluate" and args.what == "h11":
+        from rovellons import h11
+
+        print(json.dumps(h11.run(), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 
