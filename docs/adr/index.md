@@ -23,5 +23,6 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0017](0017-h10-station-rain.md) | H10 station rain: own Daymet-method interpolation of XEMA + AEMET (checked against meteoland), ERA5 + station residuals, and ROCIO_IBEB, vs ERA5-Land | Proposed |
 | [0018](0018-h6-previous-year-ndvi.md) | H6 previous-year NDVI: MODIS MOD13Q1 via AppEEARS, CORINE 2018 coniferous and mixed forest mask, monthly means per H3 cell | Proposed |
 | [0019](0019-h7-basal-area.md) | H7 basal area: ICGC–CREAF 2016–2017 map (20 m, LiDAR), CORINE 312/313 mask, mean per H3 cell | Proposed |
+| [0020](0020-h9-lithology.md) | H9 lithology: ICGC lithological groups 1:250,000 classed siliceous / carbonate / mixed from `QUIMISME`, fractions of each cell's CORINE 312/313 forest | Proposed |
 
 Pending decisions (to become ADRs): hosting of static exports.

@@ -433,6 +433,74 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b₁·ln G +
 - **Time.** The map shows 2016–2017; stands burnt, thinned or grown since 1996 are not tracked.
 - **Map error.** The product's 95% intervals per class reach ±15–33% (specification v1.1, Annex C) `[INST]`. Cell means average much of the pixel error, but not any bias of the models.
 
+## H9: rovellons are rarer over siliceous than over carbonate rock
+
+### Specification (pre-registered 2026-11-08)
+
+**Why `[INF]`:**
+
+- **The monograph** places every species of the complex under pine on neutral to calcareous soils, except *L. quieticolor* on acid soils ([@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) `[PR-FT]`, qualitative; [taxonomy and hosts](../research/taxonomy-hosts.md)).
+- **H9 as registered** names clearly acid soils (pH < 5). SoilGrids has no forest pixel of our cells below pH 5.5, so that threshold cannot be tested ([ADR-0020](../adr/0020-h9-lithology.md)).
+- **The owner chose lithology** (2026-11-08): the share of rovellons should be lower where the pine forest lies over clearly siliceous rock than over carbonate rock.
+- **Against:** at Poblet, *L. vinosus* dominates on siliceous soil at pH 6.1–6.6 ([@castano2017soilbiol](../literature/notes/castano2017soilbiol.md) `[PR-FT]`).
+
+**What had been seen before this was written** `[DATA]`, from `h3r7_lithology.parquet`, the SoilGrids check, the elevation and basal-area tables, and the H9 rows (2026-11-08). Only covariates and counts were examined. S and K were never set against the response.
+
+- **SoilGrids pH** over the H6 forest pixels (0–5 cm mean): 1st / 50th / 90th percentiles 5.8 / 6.9 / 7.5.
+- **Lithology of the forest:** of all CORINE 312/313 pixels in study cells, 20% lie over siliceous, 17% over carbonate and 63% over mixed groups.
+    - 3,226 of the 4,510 cells have ≥ 1,550 forest pixels.
+- **On the H9 rows** (defined below): 2,512 cell-weeks, 842 cells, 123 blocks, 207 presence cell-weeks.
+- **S, over the 842 distinct cells:**
+    - 438 cells have S = 0, 247 have S ≥ 0.5 (in 59 blocks, 923 cell-weeks) and 117 have S ≥ 0.9.
+    - 75th / 90th percentiles: 0.65 / 0.94.
+- **K, over the same cells:**
+    - 490 cells have K = 0, 137 have K ≥ 0.5 (in 43 blocks, 299 cell-weeks) and 37 have K ≥ 0.9.
+    - 75th / 90th percentiles: 0.34 / 0.74.
+- **Correlations over the cells:**
+    - S: −0.04 with elevation, −0.08 with distance to the coast, −0.04 with `clim_tmax` and +0.23 with cell basal area.
+    - K: +0.05, −0.09, +0.09 and −0.17 with the same.
+    - S with K: −0.40.
+- **Results already known:** H5, H7 and H8. None involves lithology. H7 involves basal area, which correlates weakly with S.
+
+**Covariates**, from `h3r7_lithology.parquet` ([ADR-0020](../adr/0020-h9-lithology.md)):
+
+- **S** = `frac_siliceous`: the fraction of the cell's CORINE 312/313 pixels (20 m) over groups whose chemistry is only Q or Si.
+- **K** = `frac_carbonate`: the same, over groups whose dominant chemistry is Ca or Do.
+- **Reference:** mixed and other groups.
+- **Cells:** only cells with ≥ 1,550 forest pixels (≈ 62 ha, as in H6 and H7).
+
+**Rows:** H5's training cell-weeks with fungal effort, weeks starting September–December, in cells with S and K defined. t, E (km) and C (100 km) are as in H5.
+
+**Model:** H5's binomial GLM of the share, fitted by IRLS, plus two terms:
+
+logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b_S·S + b_K·K
+
+- **Contrast** D = b_S − b_K: the logit difference between a cell whose forest lies wholly over siliceous rock and one wholly over carbonate rock, at the same week, elevation and distance to the coast.
+
+**Interval:** a cluster bootstrap over H3 res-5 blocks: 2,000 resamples, seed 0, percentile 95% interval. If more than 2.5% of the resamples fail to converge, the decision is inconclusive.
+
+**Decision** (margin: 0.223 logit, odds ratio 1.25, as for H2, H4, H7, H8 and H14):
+
+- **Not supported:** the 95% interval of D lies within (−0.223, +0.223). Also not supported if the interval lies entirely above 0, the opposite direction.
+- **Supported:** otherwise, if the interval lies entirely below 0.
+- **Inconclusive:** in any other case.
+
+**Also reported (no verdict):**
+
+- b_S and b_K, each against the mixed groups, with bootstrap intervals.
+- **Sensitivity on the M1 base:** M1 plus unpenalised S and K.
+    - Reported: D with a model-based interval, flagged as too narrow.
+    - Also reported: the spatial-CV deviance (September–December) against M1, with folds won.
+- **After the run only, for reading:** presence and effort counts by dominant class of the cell.
+- No test-season run is planned. Nothing about lithology and the response had been seen, so this training run is the test itself.
+
+**Cautions `[INF]`:**
+
+- **Lithology is not pH.** Siliceous rock can carry soils of pH 6 or more (Poblet). The test asks whether the complex avoids siliceous substrates, a weaker claim than H9's pH < 5.
+- **Scale.** The map is at 1:250,000 and the cells are 5 km². Local outcrops, colluvium and soil depth are averaged out, which dilutes D towards 0.
+- **Estimand (ADR-0015).** The share compares rovellons with other recorded fungi. If fungi as a whole also prefer one substrate, only the difference shows.
+- **Species mix.** *L. vinosus* and *L. quieticolor* may tolerate siliceous soils. A complex-level test cannot separate species.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)
