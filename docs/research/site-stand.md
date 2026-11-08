@@ -56,6 +56,7 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 | [@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md), *P. pinaster*, Soria | Production | Spearman correlation n.s. | — |
 
 - [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) warn that basal area correlates with site index, age and tree size; effects cannot be separated.
+- **Our test (H7, 2026-11-08):** in Catalonia, at the scale of H3 cells (≈5 km²), the share of rovellons among fungal records shows no clear change with the cell's mean coniferous basal area. The 2016–2017 ICGC–CREAF map was used, and cell means span 16–32 m²/ha between the 10th and 90th percentiles. The interval holds both the decline expected from the plots and no change ([results](../modeling/hypothesis-tests.md#h7-data) `[DATA]`).
 - The *Lactarius* model has a Snowdon correction factor of **12.47** (total 1.51, marketed 3.01; Table II) and the largest residual variance (1.659): the fixed part strongly underpredicts on the original scale. `[INF]` Read ≈9.6 m²/ha as a qualitative shape (maximum in open stands), not a calibrated value. Only 3 years and 24 plots.
 
 ### Thinning: strong but transient

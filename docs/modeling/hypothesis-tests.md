@@ -766,6 +766,42 @@ D is the out-of-fold binomial deviance per observer-day, weeks starting Septembe
     - A carry-over shared with other fungi would not show in the share.
 - **It sides with the series that find no carry-over** ([@agreda2015gcb](../literature/notes/agreda2015gcb.md) `[PR-FT]`), at the scale this model works at. M1 keeps no previous-year term.
 
+### H7 `[DATA]`
+
+Run 2026-11-08 (`rovellons evaluate h7`, output `data/processed/h7.json`), after the specification was committed (359d801).
+
+- **Data:** 2,315 training cell-weeks with effort, weeks starting September–December. They lie in 786 cells and 119 blocks and hold 186 presence cell-weeks.
+- **Contrast points:** G₁₀ = 16.1 and G₉₀ = 31.6 m²/ha.
+- **Fit:** IRLS converged, and so did all 2,000 resamples.
+
+| | D (logit, 95% interval) | Decision |
+|---|---|---|
+| **H7**, all training seasons | +0.08 (−0.72, +1.14) | **inconclusive** |
+| Seasons 2012–2022 (sensitivity) | −0.32 (−1.28, +0.58) | inconclusive if the rule were applied |
+| M1 base (model-based interval, too narrow) | −0.36 (−0.89, +0.17) | no verdict |
+
+**Shape** (logit change from the median cell, 22.5 m²/ha; all training seasons):
+
+| G percentile | 10th (16.1) | 25th (19.0) | 75th (27.0) | 90th (31.6) |
+|---|---|---|---|---|
+| Change | −0.15 (−1.05, +0.27) | −0.05 (−0.42, +0.14) | −0.00 (−0.28, +0.23) | −0.06 (−0.78, +0.36) |
+
+- **Spatial CV, September–December, M1 base:** M1 + ln G + G has deviance 0.4746, against 0.4684 for M1 (R = −1.33%). It wins 2 of 10 folds.
+
+**Reading `[INF]`:**
+
+- **The data cannot say which way the share moves with basal area.**
+    - The interval of D runs from a relevant decline (−0.72) to a large rise (+1.14).
+    - It holds both the rough size expected from Bonet's plots (≈ −0.65) and 0.
+    - The point estimates are close to 0 across the range of cells.
+- **The sensitivities lean towards the predicted direction,** with D ≈ −0.3 on recent seasons and on the M1 base. Their intervals also span 0, and they were not part of the rule.
+- **Basal area adds no predictive skill.** On the M1 base it makes the spatial-CV deviance worse in 8 of 10 folds.
+- **Why so little power:**
+    - Cell means span only 16–32 m²/ha between the 10th and 90th percentiles.
+    - They are tied to elevation and distance to the coast (r ≈ 0.6), which the model must also carry.
+    - There are only 186 presence cell-weeks.
+- **What might resolve it:** a stand-scale covariate, for example the share of open forest in the cell (an alternative in ADR-0019), or records with precise coordinates. Either would need a new pre-registration. M1 keeps no basal-area term.
+
 ### H10a, all arms `[DATA]`
 
 Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.
@@ -880,5 +916,6 @@ Run 2026-11-06 (`rovellons evaluate h10b`): 7,958 training cell-weeks with effor
 - **Every decision path needs a margin, including "not supported".** H3b's run-2 verdict turned on a lower bound of +0.03, and flipped to inconclusive in run 3.
 - **A margin makes an informative null possible.** H4's "not supported" rests on a difference whose interval excludes a relevant decline. Without a margin, the only verdicts would have been "supported" or "inconclusive".
 - **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report every run's verdict and the stable part (the shape, the broad lag), not only the latest verdict.
+- **Check a covariate's spread at the cell scale before borrowing plot-scale reference points.** In H7, no cell averaged the published optimum (10 m²/ha), so the contrast had to move to the cells' own percentiles.
 - **Leave-season-out win counts need seasons with presences.** In H6, two of 22 seasons had no September–December presence, so the model that predicted the lower share won them. State a minimum number of presences per counted season, or rest the rule on the pooled R.
 - **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.
