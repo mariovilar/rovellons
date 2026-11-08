@@ -870,6 +870,41 @@ Run 2026-11-08 (`rovellons evaluate h7`, output `data/processed/h7.json`), after
     - There are only 186 presence cell-weeks.
 - **What might resolve it:** a stand-scale covariate, for example the share of open forest in the cell (an alternative in ADR-0019), or records with precise coordinates. Either would need a new pre-registration. M1 keeps no basal-area term.
 
+### H9 `[DATA]`
+
+Run 2026-11-08 (`rovellons evaluate h9`, output `data/processed/h9.json`), after the specification was committed (da18eec).
+
+- **Data:** 2,512 training cell-weeks with effort, weeks starting September–December. They lie in 842 cells and 123 blocks and hold 207 presence cell-weeks.
+- **Fit:** IRLS converged, and so did all 2,000 resamples.
+
+| | Logit (95% interval) | Decision |
+|---|---|---|
+| **H9**: D = b_S − b_K, all siliceous vs all carbonate | +0.22 (−0.87, +1.19) | **inconclusive** |
+| b_S, siliceous vs mixed | +0.43 (−0.41, +1.43) | |
+| b_K, carbonate vs mixed | +0.21 (−0.84, +1.76) | |
+| D on the M1 base (model-based interval, too narrow) | +0.05 (−0.56, +0.65) | no verdict |
+
+- **Spatial CV, September–December, M1 base:** M1 + S + K has deviance 0.4839, against 0.4709 for M1 (R = −2.76%). It wins 0 of 10 folds.
+
+**By dominant class of the cell** (after the run, for reading only; presence observer-days ÷ background observer-days; no model):
+
+| Dominant class | Cells | Cell-weeks | Presence cell-weeks | Raw ratio | Mean E (km) | Mean C (100 km) |
+|---|---|---|---|---|---|---|
+| Carbonate | 149 | 329 | 27 | 28 / 361 = 0.078 | 0.85 | 0.50 |
+| Mixed or other | 442 | 1,254 | 123 | 130 / 1,455 = 0.089 | 0.78 | 0.65 |
+| Siliceous | 251 | 929 | 57 | 57 / 1,122 = 0.051 | 0.71 | 0.45 |
+
+**Reading `[INF]`:**
+
+- **The data cannot say whether rovellons avoid siliceous rock.**
+    - The interval of D runs from a relevant deficit over siliceous rock (−0.87) to a large surplus (+1.19).
+    - The point estimate lies on the side opposite to the hypothesis.
+- **The raw counts point the other way from the model.** Siliceous-dominated cells have the lowest raw ratio (0.051, against 0.078 over carbonate). But they lie lower and nearer the coast, where H5 already places a lower share. Once elevation and distance to the coast are held equal, the deficit disappears.
+    - This reading is post hoc, and the raw ratios ignore the week of the records.
+- **Lithology adds no predictive skill.** It worsens M1's spatial-CV deviance in all 10 folds.
+- **This is not a test of acid soils.** The registered threshold (pH < 5) is beyond what SoilGrids shows for these forests. Siliceous rock in Catalonia may mostly carry soils near pH 6, as at Poblet.
+- **M1 keeps no lithology term.**
+
 ### H10a, all arms `[DATA]`
 
 Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.
