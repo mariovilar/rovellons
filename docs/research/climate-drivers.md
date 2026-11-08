@@ -131,7 +131,7 @@ No *Lactarius* study using Sentinel-1/2, SMAP, SMOS or SPEI was found.
 - [@primicia2016agrformet](../literature/notes/primicia2016agrformet.md): 19 high-productivity CTFC plots in Solsonès and Prades; positive link with **same-year** latewood, especially dry *P. pinaster* at Prades (r = 0.75–0.82, n = 7); no one-year lag tested `[PR-FT, AGR]`.
 - [@collado2020soilbiol](../literature/notes/collado2020soilbiol.md): **negative** correlation between mycelial biomass and yield at Poblet (−0.18 to −0.39 by guild and treatment) `[PR-FT, AGR]`. Mycelium as guild-level ergosterol; November yield only. `[INF]` Does not directly contradict Liu 2016 (species-specific qPCR), but suggests a guild-level "soil fungal biomass" proxy would likely carry the wrong sign.
 
-**Verdict.** Plausible mechanism (mycelial reserves), contradictory evidence, more split than in v2. Positive signals come from species-specific measures or remote sensing; null/negative from guild-level data. Test it; do not assume it (H6 in [hypotheses](../modeling/hypotheses.md)).
+**Verdict.** Plausible mechanism (mycelial reserves), contradictory evidence, more split than in v2. Positive signals come from species-specific measures or remote sensing; null/negative from guild-level data. Tested as H6 ([hypotheses](../modeling/hypotheses.md)): in Catalonia, previous-year April–October forest NDVI adds no skill to the cell-week model, under spatial or leave-season-out CV ([results](../modeling/hypothesis-tests.md#h6-data) `[DATA]`). That is a null at ≈ 5 km² and for the share of fungal records; plot-scale carry-over stays open.
 
 ## 5. Interannual variability is extreme
 

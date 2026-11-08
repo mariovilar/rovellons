@@ -38,7 +38,7 @@ Contradictions between sources, and internal inconsistencies within sources, are
 | **Plot counts in the CTFC–UdL network** | Morera thesis: 98 (Ch. I), 131 (Ch. II), 130 (Ch. III), 100 (Ch. IV); CORA: 132 incl. holm oak. Months sampled also vary (Aug–Dec, Jun–Dec, Jul–Dec) | Probably different subsets by aim and period. Ask which version is shared |
 | **Morera 2024 hyperparameters** | Text: 8 predictors (P and Tmax Aug–Nov); mtry search space 1–6 (Table S3) | Unexplained |
 | **CORA: *L. deterrimus*** | 111 carpophores of a spruce associate in a pine/holm-oak network | Possible misidentification or spruce plantations |
-| **Prior-year productivity** | For: Olano 2020, Liu 2016. Against: Ágreda 2015, Alday 2017 FE, Collado 2018, Primicia 2016 (same-year links only), Collado 2020 (guild mycelium −) | Open; hypothesis H6 |
+| **Prior-year productivity** | For: Olano 2020, Liu 2016. Against: Ágreda 2015, Alday 2017 FE, Collado 2018, Primicia 2016 (same-year links only), Collado 2020 (guild mycelium −) | Open at plot scale. H6 not supported in Catalonia (2026-11-08): previous-year forest NDVI adds no skill to the cell-week model, under spatial or leave-season-out CV `[DATA]` ([results](../modeling/hypothesis-tests.md#h6-data)) |
 | **Poblet experiment details** | Follow-ups disagree: 14 or 15 controls, 12 or 13 thinned, intensities 28–71%, 30–70% or 20–70%, stand age 50–55 or 60 years. Collado 2020: **26 plots (13 + 13), 26–71%**; Castaño 2017 uses 28, 17 with *L. vinosus* | Use the original Bonet 2012 design (30 plots, 17 + 13, 0–77%) |
 | **Poblet climate** | 659 mm, 11.8 °C (Collado 2018) vs 524 mm, 14 °C (Collado 2021), same station | Different periods and altitudes |
 | **Liu 2016** | 1.52 kg/ha in 2009 (Results) vs 3.6 (Discussion) | Unexplained |

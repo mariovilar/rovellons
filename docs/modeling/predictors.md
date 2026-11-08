@@ -23,7 +23,7 @@ Per-paper details, with table and page references, are in [`docs/literature/note
 | October–November temperature × region | Interaction with bioclimatic region or altitude | + where cold, − where warm | Region-dependent sign of Oct Tmax [@morera2024ecoinf]; + [@martinezpena2012foreco]; Nov Tmin + [@karavani2018agrformet]; not significant [@taye2016funeco] `[PR-FT]` | LAC |
 | Frost | Count or end-of-season threshold | Cut-off | Martínez-Rodrigo et al. 2024 (*Sustainability*) `[PR-FT]`; qualitative in [@martinezdearagon2007foreco] | LAC |
 | Dry wind episode | Vapour pressure deficit and wind | − (short term) | Observation only, not tested [@martinezdearagon2007foreco] | — |
-| Previous-year NDVI and soil moisture | Annual covariate | +? (disputed) | For: Olano et al. 2020; mycelium predicts next-year fruiting R² 0.73 [@liu2016foreco]. Against: no inter-year residual effect [@agreda2015gcb], [@alday2017funeco]; same-year links only [@collado2018foreco], [@primicia2016agrformet]; guild-level mycelium negatively correlated with yield [@collado2020soilbiol] `[PR-FT]` | LAC / AGR |
+| Previous-year NDVI and soil moisture | Annual covariate | +? (disputed) | For: Olano et al. 2020; mycelium predicts next-year fruiting R² 0.73 [@liu2016foreco]. Against: no inter-year residual effect [@agreda2015gcb], [@alday2017funeco]; same-year links only [@collado2018foreco], [@primicia2016agrformet]; guild-level mycelium negatively correlated with yield [@collado2020soilbiol] `[PR-FT]` Catalonia: previous-year April–October forest NDVI adds no skill to M1 (H6 not supported, [results](hypothesis-tests.md#h6-data)) `[DATA]` | LAC / AGR |
 
 ## Site, stand and soil
 

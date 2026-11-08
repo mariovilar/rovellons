@@ -671,6 +671,38 @@ Run 2026-11-06 (`rovellons evaluate h8`, output `data/processed/h8.json`).
     - The two-part rule carries a ≈10% chance of a false "supported".
     - So this is a lead for the season's timing, not a reason to add aspect to M1.
 
+### H6 `[DATA]`
+
+Run 2026-11-08 (`rovellons evaluate h6`, output `data/processed/h6.json`). The run came after the specification was committed (1f38a36).
+
+- **Data:** 4,916 training cell-weeks with effort, seasons 2001–2022, in 1,262 cells with ≥ 10 forest pixels. They hold 221 presence cell-weeks, 202 of them in weeks starting September–December.
+- **A** over the cell-seasons of these rows: s.d. 0.023 NDVI.
+
+| CV | D(M1) | D(M1-H6) | R | M1-H6 wins | Verdict |
+|---|---|---|---|---|---|
+| Spatial, 10 folds | 0.4251 | 0.4259 | −0.19% | 4 of 10 | ties |
+| Season, 22 seasons left out | 0.4137 | 0.4161 | −0.58% | 9 of 22 | ties |
+| **H6** | | | | | **not supported** |
+
+D is the out-of-fold binomial deviance per observer-day, weeks starting September–December.
+
+- **Coefficient:** +1 s.d. of A moves the logit by +0.017. The model-based interval, too narrow by design, runs from −0.126 to +0.161.
+- **By season:**
+    - R lies within ±0.7% in 19 of 22 seasons.
+    - M1-H6's largest wins are in 2002 (+1.3%) and 2004 (+0.7%), the two seasons without September–December presences.
+    - Its largest losses are in 2021 (−6.4%) and 2007 (−2.9%).
+- **By spatial fold:** R runs from −0.58% to +0.04%.
+
+**Reading `[INF]`:**
+
+- **The previous year's forest greenness adds no skill to M1 here.** That holds for new places and for new seasons alike.
+    - Both CVs land on the "ties" side of the pre-registered rule, and R is negative in both. Neither verdict is near a threshold.
+    - The fitted effect is small next to M1's terms, and its too-narrow interval spans both signs.
+- **This is a null at the cell scale and for the share,** not a refutation of plot-scale carry-over (cautions above).
+    - A averages ≈ 5 km² of forest, where the Soria results come from 150 m² plots ([@olano2020agrformet](../literature/notes/olano2020agrformet.md) `[PR-FT]`).
+    - A carry-over shared with other fungi would not show in the share.
+- **It sides with the series that find no carry-over** ([@agreda2015gcb](../literature/notes/agreda2015gcb.md) `[PR-FT]`), at the scale this model works at. M1 keeps no previous-year term.
+
 ### H10a, all arms `[DATA]`
 
 Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.
@@ -785,4 +817,5 @@ Run 2026-11-06 (`rovellons evaluate h10b`): 7,958 training cell-weeks with effor
 - **Every decision path needs a margin, including "not supported".** H3b's run-2 verdict turned on a lower bound of +0.03, and flipped to inconclusive in run 3.
 - **A margin makes an informative null possible.** H4's "not supported" rests on a difference whose interval excludes a relevant decline. Without a margin, the only verdicts would have been "supported" or "inconclusive".
 - **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report every run's verdict and the stable part (the shape, the broad lag), not only the latest verdict.
+- **Leave-season-out win counts need seasons with presences.** In H6, two of 22 seasons had no September–December presence, so the model that predicted the lower share won them. State a minimum number of presences per counted season, or rest the rule on the pooled R.
 - **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.
