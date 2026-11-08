@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> None:
     src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
     src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
     src.add_parser("corine", help="CORINE 2018 forest polygons, classes 312/313 (ADR-0018)")
+    src.add_parser("mvba", help="ICGC–CREAF basal area 2016–2017, 20 m (ADR-0019)")
     nd = src.add_parser("ndvi", help="MODIS MOD13Q1 NDVI via NASA AppEEARS (ADR-0018)")
     nd.add_argument("--end", type=date.fromisoformat, help="last date requested (default today)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
@@ -36,7 +37,9 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
-    b.add_argument("what", choices=["table", "folds", "elevation", "ndvi", "rain-arm"])
+    b.add_argument(
+        "what", choices=["table", "folds", "elevation", "ndvi", "basal-area", "rain-arm"]
+    )
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
@@ -55,6 +58,7 @@ def main(argv: list[str] | None = None) -> None:
             "h5",
             "h8",
             "h6",
+            "h7",
         ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
@@ -101,6 +105,10 @@ def main(argv: list[str] | None = None) -> None:
             cells = pl.read_parquet(paths.processed() / "h3r7_cell_point.parquet")["cell"]
             w, s, e, n = ndvi.study_polygon(cells.to_numpy()).bounds
             print(corine.fetch((round(w, 3), round(s, 3), round(e, 3), round(n, 3))))
+        elif args.source == "mvba":
+            from rovellons.ingest import mvba
+
+            print(mvba.fetch())
         elif args.source == "ndvi":
             from rovellons.ingest import ndvi
 
@@ -131,6 +139,11 @@ def main(argv: list[str] | None = None) -> None:
         print(f"h3r7_ndvi_month: {df.height} rows, {df['cell'].n_unique()} cells with forest")
         for f in skipped:
             print(f"skipped (no NDVI or reliability layer): {f.parent.name}/{f.name}")
+    elif args.command == "build" and args.what == "basal-area":
+        from rovellons import basal_area
+
+        df = basal_area.build()
+        print(f"h3r7_basal_area: {df.height} cells with coniferous or mixed forest")
     elif args.command == "build" and args.what == "rain-arm":
         from rovellons import rain_arms
 
@@ -185,6 +198,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import h6
 
         print(json.dumps(h6.run(), indent=2, default=str))
+    elif args.command == "evaluate" and args.what == "h7":
+        from rovellons import h7
+
+        print(json.dumps(h7.run(), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 
