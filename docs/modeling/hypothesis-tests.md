@@ -501,6 +501,105 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b_S·S + b_K
 - **Estimand (ADR-0015).** The share compares rovellons with other recorded fungi. If fungi as a whole also prefer one substrate, only the difference shows.
 - **Species mix.** *L. vinosus* and *L. quieticolor* may tolerate siliceous soils. A complex-level test cannot separate species.
 
+## H11: a dry-wind week lowers the next week's share; moon phase has no effect
+
+### Specification (pre-registered 2026-11-09)
+
+**Why `[INF]`:**
+
+- **Dry wind:** a severe dry-wind event makes fruit bodies disappear within days, and fruiting resumes only after more rain ([@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md) `[PR-FT]`, Discussion). That is a qualitative observation, never tested.
+- **Moon:** a widespread popular belief links fruiting to the moon `[ANEC]`. No mechanism is known, so H11 states no effect.
+- **Owner's choices (2026-11-09):**
+    - The training-season test uses a continuous dry-wind index.
+    - The binary episode, already partly seen (below), is tested only on the test seasons.
+    - The moon enters as a test of no effect.
+
+**What had been seen before this was written** `[DATA]`, all on the training cell-weeks with effort, weeks starting September–December:
+
+- **A mistake, disclosed:** an exploratory table of the binary episode (defined below) included the presence count among the episode rows.
+    - 153 cell-weeks followed an episode, with 3 presence cell-weeks among them (2.0%), against 263 of 4,442 overall (5.9%).
+    - This is why the binary episode is not tested on the training seasons.
+    - Nothing about the dry-wind index or the moon was set against the response.
+- **Daily inputs** over all land points and days: daily max VPD has 1st / 50th / 99th percentiles 0.09 / 0.88 / 4.31 kPa. Daily mean wind has 0.57 / 1.69 / 6.63 m/s.
+- **On the H11 rows** (4,442 cell-weeks, 1,465 cells, 387 weeks, 263 presence cell-weeks):
+    - `dwi_7d` has 10th / 25th / 50th / 75th / 90th percentiles of 1.08 / 1.45 / 2.16 / 3.42 / 5.19.
+    - 3.4% of the rows follow a binary episode.
+- **Correlations of `dwi_7d`** with M1's inputs:
+    - +0.48 with `tmax_14d` and +0.49 with `tmin_14d`;
+    - +0.45 with `clim_tmax`;
+    - −0.29 with `wet_28d`, −0.18 with `p_28d`, −0.36 with `p_season` and −0.15 with `oct_p`.
+- **The moon terms** correlate with every M1 input and with `dwi_7d` at |r| ≤ 0.05.
+
+**Dry-wind index `dwi_7d`** (`era5_dryness_week.parquet`, from ERA5-Land hourly data, [ADR-0013](../adr/0013-weather-base-source.md)):
+
+- **Per day:** the maximum hourly vapour-pressure deficit (Tetens, kPa) times the mean hourly 10 m wind speed (m/s).
+- **Per cell-week:** the maximum over the 7 days ending on the cutoff (the Sunday before the week), at the cell's grid point. Like every weather feature, nothing from the response week enters.
+- **Why a product `[INF]`:** drying needs both a dry atmosphere and wind. The product is large only when both are.
+
+**Moon:** θ, the mean lunar phase angle at Thursday 12:00 UTC of the response week: 0 at new moon, π at full moon.
+
+- It comes from the mean synodic month (29.530588861 days) and the mean new moon of 2000-01-06 (Meeus) `[INF]`. That is within about a day of the true phase, which is enough at weekly resolution.
+- It is checked against the new moon of 2024-10-02 and the full moon of 2024-10-17.
+
+**Rows:** training cell-weeks with fungal effort, weeks starting September–December (4,442).
+
+**Model M1-H11:** M1 with its tuned penalties, refitted on these rows, plus three unpenalised linear terms:
+
+logit p = [M1] + b_D·`dwi_7d` + b_C·cos θ + b_S·sin θ
+
+- **H11a:** D_a = b_D·(DWI₉₀ − DWI₁₀) = b_D·(5.19 − 1.08). It is the logit change from a calm week before to a dry, windy one, at equal rain and temperature.
+- **H11b:** D_b = logit p(full moon) − logit p(new moon) = −2·b_C.
+
+**Intervals:** a cluster bootstrap over weeks, because all cells of a week share its weather.
+
+- 2,000 resamples, seed 0, with M1's penalties fixed; percentile 95% intervals.
+- Model-based intervals are reported too and flagged as too narrow.
+
+**Decisions** (margin 0.223 logit, odds ratio 1.25, as for the other tests):
+
+- **H11a,** which predicts D_a < 0:
+    - **not supported** if the interval lies within (−0.223, +0.223), or entirely above 0;
+    - **supported** otherwise, if the interval lies entirely below 0;
+    - **inconclusive** in any other case.
+- **H11b,** which states no effect:
+    - **supported** if the interval of D_b lies within (−0.223, +0.223);
+    - **not supported** if it excludes 0 and is not within the margin;
+    - **inconclusive** in any other case.
+- **Overall H11:** each part is reported on its own. They are separate claims.
+
+**Also reported (no verdict):**
+
+- 2·b_S, the first-quarter vs last-quarter contrast, with its interval.
+- Spatial-CV deviance (September–December) of M1-H11 against M1, with folds won.
+- No test-season run of the index is planned: nothing about it and the response had been seen. The binary episode has its own test-season run (next section).
+
+**Cautions `[INF]`:**
+
+- **Scale.** A 9 km ERA5-Land point stands for each cell. Local wind exposure and canopy shelter are lost, which dilutes D_a.
+- **Collinearity with heat.** The index rises with temperature, which M1 already holds. D_a is the effect of dryness and wind beyond M1's 14-day temperatures.
+- **Recording, not fruiting.** A drop in the share could also come from fewer rovellon recorders after a windy week. The share compares rovellons with other fungi, which wind may also affect.
+
+## H11 binary episode: confirmatory test on the frozen test seasons
+
+### Specification (pre-registered 2026-11-09)
+
+Run **once**, at the final evaluation, on the test seasons (weeks whose Monday falls 2023-08-01 … 2026-07-31), like H5's and H14's confirmatory runs. Written before any test-season row was looked at. On the training seasons, this episode had already been seen against the response (H11 above).
+
+- **Episode** (`ep90_7d`): one or more of the 7 days before the week had both daily max VPD and daily mean wind at or above the grid point's 90th percentiles. The percentiles are taken over September–December days of the training seasons.
+- **Rows:** test-season cell-weeks with fungal effort, weeks starting September–December.
+- **Frozen reference model:** M1 fitted on the training seasons only. Its linear predictor enters each test row as a fixed offset.
+- **Primary quantity:** β in logit p = offset + β·`ep90_7d`, by binomial maximum likelihood on the test rows, with a Wald 95% interval.
+- **Preconditions,** checked before β is looked at:
+    - at least 20 test rows after an episode;
+    - at least 20 presence cell-weeks among the test rows.
+    - If either fails, the outcome is `inconclusive (not testable)`.
+- **Decision** (margin 0.223):
+    - **Supported:** the interval lies entirely below 0 and β̂ ≤ −0.223.
+    - **Not supported:** the interval's lower bound is > −0.223, so a relevant drop is excluded.
+    - **Inconclusive:** any other outcome.
+- **Expected precision `[INF]`:** episodes follow ≈3% of cell-weeks, and the test seasons hold 65 presence cell-weeks in all months. "Not testable" or "inconclusive" is the likely outcome.
+- **Implementation:** written and checked against this text before the test seasons are loaded, behind the same final-evaluation flag as H14.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)
