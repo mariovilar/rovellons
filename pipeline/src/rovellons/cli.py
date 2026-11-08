@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> None:
     src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
     src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
     src.add_parser("corine", help="CORINE 2018 forest polygons, classes 312/313 (ADR-0018)")
+    src.add_parser("lithology", help="ICGC lithological groups 1:250,000 (ADR-0020)")
     src.add_parser("mvba", help="ICGC–CREAF basal area 2016–2017, 20 m (ADR-0019)")
     nd = src.add_parser("ndvi", help="MODIS MOD13Q1 NDVI via NASA AppEEARS (ADR-0018)")
     nd.add_argument("--end", type=date.fromisoformat, help="last date requested (default today)")
@@ -38,7 +39,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("diagnose", help="date and location diagnostics → data/processed/")
     b = sub.add_parser("build", help="build a derived table")
     b.add_argument(
-        "what", choices=["table", "folds", "elevation", "ndvi", "basal-area", "rain-arm"]
+        "what",
+        choices=["table", "folds", "elevation", "ndvi", "basal-area", "lithology", "rain-arm"],
     )
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
@@ -59,6 +61,7 @@ def main(argv: list[str] | None = None) -> None:
             "h8",
             "h6",
             "h7",
+            "h9",
         ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
@@ -105,6 +108,10 @@ def main(argv: list[str] | None = None) -> None:
             cells = pl.read_parquet(paths.processed() / "h3r7_cell_point.parquet")["cell"]
             w, s, e, n = ndvi.study_polygon(cells.to_numpy()).bounds
             print(corine.fetch((round(w, 3), round(s, 3), round(e, 3), round(n, 3))))
+        elif args.source == "lithology":
+            from rovellons.ingest import lithology
+
+            print(lithology.fetch())
         elif args.source == "mvba":
             from rovellons.ingest import mvba
 
@@ -144,6 +151,11 @@ def main(argv: list[str] | None = None) -> None:
 
         df = basal_area.build()
         print(f"h3r7_basal_area: {df.height} cells with coniferous or mixed forest")
+    elif args.command == "build" and args.what == "lithology":
+        from rovellons import lithology
+
+        df = lithology.build()
+        print(f"h3r7_lithology: {df.height} cells with coniferous or mixed forest")
     elif args.command == "build" and args.what == "rain-arm":
         from rovellons import rain_arms
 
@@ -202,6 +214,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import h7
 
         print(json.dumps(h7.run(), indent=2, default=str))
+    elif args.command == "evaluate" and args.what == "h9":
+        from rovellons import h9
+
+        print(json.dumps(h9.run(), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 
