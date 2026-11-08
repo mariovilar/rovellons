@@ -1004,6 +1004,33 @@ Run 2026-11-08 (`rovellons evaluate h9`, output `data/processed/h9.json`), after
 - **This is not a test of acid soils.** The registered threshold (pH < 5) is beyond what SoilGrids shows for these forests. Siliceous rock in Catalonia may mostly carry soils near pH 6, as at Poblet.
 - **M1 keeps no lithology term.**
 
+### H11 `[DATA]`
+
+Run 2026-11-09 (`rovellons evaluate h11`, output `data/processed/h11.json`), after the specification was committed (5a8d400).
+
+- **Data:** 4,442 training cell-weeks with effort, weeks starting September–December. They lie in 1,465 cells and 387 weeks and hold 263 presence cell-weeks.
+- **Contrast points:** DWI₁₀ = 1.08 and DWI₉₀ = 5.19.
+
+| Part | Logit (95% interval, week bootstrap) | Model-based interval (too narrow by design) | Decision |
+|---|---|---|---|
+| **H11a**, dry wind: D_a, DWI₉₀ vs DWI₁₀ | **−0.48 (−1.14, −0.01)** | (−1.01, +0.06) | **supported** |
+| **H11b**, moon: D_b, full vs new | +0.25 (−0.11, +0.62) | (−0.10, +0.60) | **inconclusive** |
+| First vs last quarter (2·b_S) | −0.13 (−0.54, +0.28) | (−0.48, +0.22) | no verdict |
+
+- **Spatial CV, September–December:** M1-H11 has deviance 0.3685, against 0.3679 for M1 (R = −0.15%). It wins 5 of 10 folds.
+
+**Reading `[INF]`:**
+
+- **A drier, windier week before goes with a lower share of rovellons the next week,** beyond what M1's rain and 14-day temperatures carry.
+    - The odds fall by about 38% from a calm week (10th percentile of the index) to a dry, windy one (90th) [INF: e^−0.48 ≈ 0.62].
+    - The direction matches the field observation of [@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md).
+- **The result sits at the threshold.**
+    - The bootstrap interval clears 0 by 0.01. The model-based interval, which ignores the weekly clustering in the other direction, reaches +0.06.
+    - On a slightly different M1, the verdict could flip, as H1's did ([lessons](#lessons-for-later-pre-registrations-inf)). Read it as "probably negative, size uncertain".
+- **It adds no predictive skill.** The spatial-CV deviance is unchanged (5 of 10 folds), so M1 does not take the index for now.
+- **The moon question stays open.** The point estimate puts a higher share at full moon. Its interval holds no effect and also effects beyond the margin, so neither "no effect" nor an effect can be claimed. No mechanism is known, and recording behaviour (more outings on bright nights) could also act.
+- **The binary episode** keeps its confirmatory run on the test seasons.
+
 ### H10a, all arms `[DATA]`
 
 Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.
@@ -1119,5 +1146,6 @@ Run 2026-11-06 (`rovellons evaluate h10b`): 7,958 training cell-weeks with effor
 - **A margin makes an informative null possible.** H4's "not supported" rests on a difference whose interval excludes a relevant decline. Without a margin, the only verdicts would have been "supported" or "inconclusive".
 - **Verdicts near a threshold flip when the base model changes.** H1 flipped in each of three runs, and H3b in one. Report every run's verdict and the stable part (the shape, the broad lag), not only the latest verdict.
 - **Check a covariate's spread at the cell scale before borrowing plot-scale reference points.** In H7, no cell averaged the published optimum (10 m²/ha), so the contrast had to move to the cells' own percentiles.
+- **Keep exploratory tables free of the response.** In H11, a frequency table of a candidate covariate carried the presence count by mistake, and that covariate had to move to a test-season run. Count rows and cells, never presences, by a covariate before its pre-registration.
 - **Leave-season-out win counts need seasons with presences.** In H6, two of 22 seasons had no September–December presence, so the model that predicted the lower share won them. State a minimum number of presences per counted season, or rest the rule on the pooled R.
 - **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.

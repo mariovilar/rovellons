@@ -12,7 +12,7 @@
 | Central Pyrenees, *P. sylvestris* | Seasons of **9–11 weeks**, always September–November | [@bonet2004foreco](../literature/notes/bonet2004foreco.md), §2 `[PR-FT]` |
 | Pinar Grande | Most fruit bodies weeks 37–47, more than two months after the critical summer rain | [@buntgen2015funeco](../literature/notes/buntgen2015funeco.md) `[PR-FT, AGR]` |
 
-[@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md) describes qualitatively that a dry-wind episode makes fruit bodies vanish within days, and fruiting resumes only after another rain `[PR-FT, untested observation]`.
+[@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md) describes qualitatively that a dry-wind episode makes fruit bodies vanish within days, and fruiting resumes only after another rain `[PR-FT, untested observation]`. Our test (H11a, 2026-11-09): in Catalonia, a drier, windier week before goes with a lower share of rovellons among fungal records, beyond rain and temperature; the result sits at the threshold ([results](../modeling/hypothesis-tests.md#h11-data) `[DATA]`).
 
 ## 2. The regional calendar (Morera 2024, Fig. 2)
 

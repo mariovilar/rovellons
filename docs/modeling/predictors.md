@@ -22,7 +22,7 @@ Per-paper details, with table and page references, are in [`docs/literature/note
 | August–September Tmax | Anomaly | − | [@morera2024ecoinf]; [@morera2022agrformet]; [@karavani2018agrformet] `[PR-FT]` | LAC, AGR |
 | October–November temperature × region | Interaction with bioclimatic region or altitude | + where cold, − where warm | Region-dependent sign of Oct Tmax [@morera2024ecoinf]; + [@martinezpena2012foreco]; Nov Tmin + [@karavani2018agrformet]; not significant [@taye2016funeco] `[PR-FT]` | LAC |
 | Frost | Count or end-of-season threshold | Cut-off | Martínez-Rodrigo et al. 2024 (*Sustainability*) `[PR-FT]`; qualitative in [@martinezdearagon2007foreco] | LAC |
-| Dry wind episode | Vapour pressure deficit and wind | − (short term) | Observation only, not tested [@martinezdearagon2007foreco] | — |
+| Dry wind episode | Vapour pressure deficit and wind | − (short term) | Observation only [@martinezdearagon2007foreco] `[PR-FT]`. Catalonia: a 7-day dry-wind index (max VPD × wind, ERA5-Land) lowers the next week's share by −0.48 logit, 90th vs 10th percentile (−1.14, −0.01); H11a supported at the threshold, no spatial-CV skill ([results](hypothesis-tests.md#h11-data)) `[DATA]` | — |
 | Previous-year NDVI and soil moisture | Annual covariate | +? (disputed) | For: Olano et al. 2020; mycelium predicts next-year fruiting R² 0.73 [@liu2016foreco]. Against: no inter-year residual effect [@agreda2015gcb], [@alday2017funeco]; same-year links only [@collado2018foreco], [@primicia2016agrformet]; guild-level mycelium negatively correlated with yield [@collado2020soilbiol] `[PR-FT]` Catalonia: previous-year April–October forest NDVI adds no skill to M1 (H6 not supported, [results](hypothesis-tests.md#h6-data)) `[DATA]` | LAC / AGR |
 
 ## Site, stand and soil
@@ -46,7 +46,7 @@ Per-paper details, with table and page references, are in [`docs/literature/note
 |---|---|---|---|---|
 | Year and plot (cell) random effects | Hierarchical | — | Year explains 44% of variance (Alday et al. 2017, *Sci. Rep.*); 25% of conditional yield [@taye2016funeco] `[PR-FT]` | AGR, LAC |
 | Week-of-year × bioclimatic region | Region-specific phenology prior | — | Peak shifts ≈6–7 weeks from montane (mid-Sept) to meso-Mediterranean (late Oct / early Nov) [@morera2024ecoinf] `[PR-FT]` (visual reading, Fig. 2) | LAC |
-| Moon phase | Null contrast | ? | `[INST]` / `[ANEC]` only | — |
+| Moon phase | Null contrast | ? | `[INST]` / `[ANEC]` only. Catalonia: full vs new moon +0.25 logit (−0.11, +0.62), H11b inconclusive ([results](hypothesis-tests.md#h11-data)) `[DATA]` | — |
 
 ## Design consequences `[INF]`
 
