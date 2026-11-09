@@ -600,6 +600,67 @@ Run **once**, at the final evaluation, on the test seasons (weeks whose Monday f
 - **Expected precision `[INF]`:** episodes follow ≈3% of cell-weeks, and the test seasons hold 65 presence cell-weeks in all months. "Not testable" or "inconclusive" is the likely outcome.
 - **Implementation:** written and checked against this text before the test seasons are loaded, behind the same final-evaluation flag as H14.
 
+## H12: a hot, dry summer soil lowers the following autumn's share
+
+### Specification (pre-registered 2026-11-09)
+
+**Why `[INF]`:**
+
+- **At Poblet,** the soil mycelium of *L. vinosus* fell when the soil was both above 20 °C and below 0.10 m³/m³ ([@castano2017soilbiol](../literature/notes/castano2017soilbiol.md) `[PR-FT]`).
+    - That comes from one year at one site, with probes at 10 cm.
+    - The study measured mycelium, not fruiting.
+    - H12 asks whether summers with more such days are followed by fewer rovellons.
+- **The literal thresholds do not transfer to ERA5-Land** `[DATA]`.
+    - Over June–September 2003–2022 at the 380 grid points of our cells, layer-1 moisture (0–7 cm) fell below 0.10 on 3% of days, at only 54 points.
+    - Its minimum depends on the soil texture the model assigns to each point.
+    - The soil was above 20 °C on most summer days, with a median of 22 °C even at 00 UTC.
+- **Owner's choice (2026-11-09):** a relative threshold. A day counts when the soil is drier than usual for that point in summer and warmer than 20 °C.
+- **Source:** ERA5-Land layer 1, as [ADR-0013](../adr/0013-weather-base-source.md) foresaw for H12. The daily means come from hourly data.
+
+**What had been seen before this was written** `[DATA]`. Only covariates and counts were examined; stress days were never set against the response.
+
+- **The literal-threshold check** above.
+- **Stress days per point and summer** (training seasons):
+    - 10th / 25th / 50th / 75th / 90th percentiles 0 / 0 / 6 / 13 / 19; mean 7.9.
+    - 30% of point-summers have none.
+    - Season means range from 0.3 to 21.5 days.
+- **On the H12 rows** (defined below): 4,442 cell-weeks, 1,465 cells, 26 seasons (1997–2022), 263 presence cell-weeks.
+    - Stress days: 10th / 50th / 90th percentiles 0 / 5 / 22; 35% of rows are 0.
+    - Between and within seasons, the s.d. of stress days is 7.4 and 6.4 (cell-seasons).
+- **Correlations with M1's inputs** on the rows: −0.11 with `wet_28d`, +0.15 with `clim_tmax`, and |r| ≤ 0.07 with `p_28d`, `p_season`, `tmax_14d`, `tmin_14d` and `oct_p`.
+
+**Covariate `stress_days`** (`era5_soil_stress.parquet`):
+
+- **Daily inputs:** daily means over UTC days of hourly `stl1` and `swvl1` (ERA5-Land layer 1, 0–7 cm), at the cell's grid point.
+- **Stress day:** a 1 June – 31 August day with `swvl1` below the point's 10th percentile of June–August days of the training seasons, and `stl1` above 20 °C.
+- **Per cell-season S:** the stress days of June–August of calendar year S. That summer ends before the first scored week (September), so nothing from the response weeks enters.
+
+**Rows:** training cell-weeks with fungal effort, weeks starting September–December, with `stress_days` defined (4,442).
+
+**Model M1-H12:** M1 with its tuned penalties, refitted on these rows, plus an unpenalised b_D·`stress_days`.
+
+- **Contrast** D = b_D·(SD₉₀ − SD₁₀) = b_D·(22 − 0): the logit change from a summer without stress days to one with 22, at equal autumn rain and temperature.
+
+**Interval:** a cluster bootstrap over seasons, because all cells of a season share its summer.
+
+- 2,000 resamples, seed 0, with M1's penalties fixed; percentile 95% interval.
+- The model-based interval is reported too, flagged as too narrow.
+
+**Decision** (margin 0.223 logit; H12 predicts D < 0):
+
+- **Not supported:** the interval lies within (−0.223, +0.223), or entirely above 0.
+- **Supported:** otherwise, if the interval lies entirely below 0.
+- **Inconclusive:** any other case.
+
+**Also reported (no verdict):** spatial-CV deviance (September–December) of M1-H12 against M1, with folds won. No test-season run is planned: nothing about the stress days and the response had been seen.
+
+**Cautions `[INF]`:**
+
+- **Mycelium is not fruiting.** Castaño's finding is about mycelium biomass in summer. A summer loss could be made up by autumn rain, which M1 already holds.
+- **Model soil.** ERA5-Land's soil is a 9 km model column with an assigned texture, not a forest soil under a canopy.
+- **Few clusters.** 26 seasons carry the interval, which will be wide.
+- **Species.** The thresholds come from *L. vinosus* on siliceous soil. The rest of the complex may respond differently.
+
 ## H10: station rain beats reanalysis rain
 
 ### Specification (pre-registered 2026-11-06)
