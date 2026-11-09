@@ -1092,6 +1092,29 @@ Run 2026-11-09 (`rovellons evaluate h11`, output `data/processed/h11.json`), aft
 - **The moon question stays open.** The point estimate puts a higher share at full moon. Its interval holds no effect and also effects beyond the margin, so neither "no effect" nor an effect can be claimed. No mechanism is known, and recording behaviour (more outings on bright nights) could also act.
 - **The binary episode** keeps its confirmatory run on the test seasons.
 
+### H12 `[DATA]`
+
+Run 2026-11-09 (`rovellons evaluate h12`, output `data/processed/h12.json`), after the specification was committed (a01d4d4).
+
+- **Data:** 4,442 training cell-weeks with effort, weeks starting September–December. They lie in 1,465 cells and 26 seasons (1997–2022) and hold 263 presence cell-weeks.
+- **Contrast points:** SD₁₀ = 0 and SD₉₀ = 22 stress days.
+
+| | D (logit, 95% interval) | Decision |
+|---|---|---|
+| **H12**, season bootstrap | +0.03 (−0.38, +0.31) | **inconclusive** |
+| Model-based interval (too narrow by design) | +0.03 (−0.24, +0.29) | no verdict |
+
+- b_D = +0.0012 logit per stress day.
+- **Spatial CV, September–December:** M1-H12 has deviance 0.3692, against 0.3679 for M1 (R = −0.36%). It wins 2 of 10 folds.
+
+**Reading `[INF]`:**
+
+- **No sign that summers with more hot, dry soil days are followed by fewer rovellons,** at equal autumn rain and temperature.
+    - The estimate is essentially 0.
+    - The interval is narrow enough to exclude a large drop (below −0.38), but not one of the margin's size. So the verdict stays inconclusive rather than "not supported".
+- **This fits the caution about mycelium.** Castaño et al. found a summer dip of mycelium biomass, and its recovery with the first autumn rains. M1 already holds those rains.
+- **Stress days add no predictive skill** (2 of 10 folds), so M1 does not take them.
+
 ### H10a, all arms `[DATA]`
 
 Run 2026-11-06 (`rovellons evaluate h10-accuracy`): 230 XEMA stations with ≥ 1,000 valid days, 1996-08 to 2022-12. B, B′ and C are leave-one-out: each held-out station is dropped from the weights, the regression and (C) the residual mean, with the fixed calibration of [ADR-0017](../adr/0017-h10-station-rain.md). Same 1,522,224 station-days and 213,172 station-weeks for every arm.

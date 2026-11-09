@@ -115,6 +115,7 @@ No published threshold in °C exists. The only number found is a Castilian bulle
 - **Mycelium declines when soil temperature exceeds 20 °C and volumetric water content drops below 0.10 m³/m³** (August VWC ≈8%).
 - Limits: one annual cycle; no link to fruiting, hence no lag.
 - `[INF]` Candidate binary or "stress degree-week" features for a weekly model, derivable from ERA5-Land soil temperature and moisture layers.
+- **Our test (H12, 2026-11-09):** in Catalonia, summers with more days of unusually dry, warm ERA5-Land topsoil are not followed by a lower autumn share of rovellons, at equal autumn rain and temperature (+0.03 logit for 22 vs 0 days; interval −0.38 to +0.31). The literal 0.10 m³/m³ threshold does not transfer to ERA5-Land ([results](../modeling/hypothesis-tests.md#h12-data) `[DATA]`).
 
 No *Lactarius* study using Sentinel-1/2, SMAP, SMOS or SPEI was found.
 
