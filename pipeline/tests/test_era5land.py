@@ -221,3 +221,13 @@ def test_daily_dryness_uses_hourly_speed_and_vpd():
 def test_daily_dryness_drops_partial_days():
     out = era5land.daily_dryness(_dry_hourly("2000-01-01T05", "2000-01-02T23"))
     assert list(out.valid_time.values) == list(pd.to_datetime(["2000-01-02"]))
+
+
+def test_daily_soil_means_full_days_only():
+    t = hourly("2000-06-01T05", "2000-06-02T23", lats=(41.7,), lons=(1.8,))
+    ds = xr.Dataset({"stl1": t, "swvl1": t * 0 + 0.2})
+    out = era5land.daily_soil(ds)
+    assert list(out.valid_time.values) == list(pd.to_datetime(["2000-06-02"]))
+    # hours 19..42 since the start: mean 250 + 30.5
+    assert float(out.stl1[0, 0, 0]) == pytest.approx(280.5)
+    assert float(out.swvl1[0, 0, 0]) == pytest.approx(0.2)

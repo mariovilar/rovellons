@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--end", type=date.fromisoformat)
     d = src.add_parser("era5-dry", help="ERA5-Land daily max VPD and wind (EDH hourly, H11)")
     d.add_argument("--end", type=date.fromisoformat)
+    so = src.add_parser("era5-soil", help="ERA5-Land daily Jun–Aug soil layer 1 (H12)")
+    so.add_argument("--end", type=date.fromisoformat)
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
     src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
     src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
@@ -50,6 +52,7 @@ def main(argv: list[str] | None = None) -> None:
             "basal-area",
             "lithology",
             "dryness",
+            "soil-stress",
             "rain-arm",
         ],
     )
@@ -74,6 +77,7 @@ def main(argv: list[str] | None = None) -> None:
             "h7",
             "h9",
             "h11",
+            "h12",
         ],
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
@@ -103,6 +107,10 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import era5land
 
             print(era5land.fetch_dryness(args.end))
+        elif args.source == "era5-soil":
+            from rovellons.ingest import era5land
+
+            print(era5land.fetch_soil(args.end))
         elif args.source == "xema":
             from rovellons.ingest import xema
 
@@ -177,6 +185,11 @@ def main(argv: list[str] | None = None) -> None:
 
         df = dryness.build()
         print(f"era5_dryness_week: {df.height} point-weeks")
+    elif args.command == "build" and args.what == "soil-stress":
+        from rovellons import soil
+
+        df = soil.build()
+        print(f"era5_soil_stress: {df.height} point-seasons")
     elif args.command == "build" and args.what == "rain-arm":
         from rovellons import rain_arms
 
@@ -243,6 +256,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import h11
 
         print(json.dumps(h11.run(), indent=2, default=str))
+    elif args.command == "evaluate" and args.what == "h12":
+        from rovellons import h12
+
+        print(json.dumps(h12.run(), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "day-alignment":
         from rovellons import stations
 

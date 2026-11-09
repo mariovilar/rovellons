@@ -13,6 +13,10 @@
   hourly 10 m wind speed (m/s, from the components each hour). Resumable parts in
   ``edh_dry_parts/``. Written to ``edh_dry_daily.nc``.
 
+- Summer soil (H12): the same hourly Zarr (``stl1`` in K, ``swvl1`` in m³/m³, layer 1,
+  0–7 cm), reduced to daily means over UTC days, June–August only (all H12 uses). Resumable
+  parts in ``edh_soil_parts/``. Written to ``edh_soil_daily.nc``.
+
 All are written under data/raw/era5land/ (NetCDF, zlib + shuffle: lossless, ≈8× smaller for
 Tmax/Tmin and ≈4× for rain `[DATA: 2026-10-29]`) and read back as one long table by
 ``load_daily``.
@@ -206,6 +210,63 @@ def fetch_dryness(end: date | None = None) -> Path:
             licence="CC-BY-4.0",
             method="per UTC day: max of hourly VPD from t2m and d2m (Tetens, kPa); mean and max "
             "of hourly 10 m wind speed from u10 and v10 (m/s)",
+        ),
+        out,
+    )
+    shutil.rmtree(parts_root)
+    return out
+
+
+SOIL_MONTHS = (6, 7, 8)
+
+
+def daily_soil(hourly: xr.Dataset) -> xr.Dataset:
+    """Daily mean ``stl1`` (K) and ``swvl1`` (m³/m³) over full UTC days."""
+    time = _dims(hourly)[0]
+    steps = pd.Series(1, index=pd.DatetimeIndex(hourly[time].values))
+    per_day = steps.groupby(steps.index.floor("D")).sum()
+    full = per_day.index[per_day == 24]
+    daily = hourly[["stl1", "swvl1"]].resample({time: "1D"}).mean()
+    return daily.sel({time: full}).astype("float32")
+
+
+def fetch_soil(end: date | None = None) -> Path:
+    """Daily June–August soil temperature and moisture (layer 1) from the EDH hourly Zarr."""
+    s, w, n, e = bbox()
+    if w < 0:
+        raise ValueError(
+            "the Zarr uses 0–360° longitudes; a western margin below 0° is unsupported"
+        )
+    ds = _open_hourly()
+    time, lat, lon = _dims(ds)
+    lat_slice = slice(n, s) if ds[lat][0] > ds[lat][-1] else slice(s, n)
+    hourly = ds[["stl1", "swvl1"]].sel({lat: lat_slice, lon: slice(w, e)})
+    last = end or pd.Timestamp(ds[time].values[-1]).date()
+    raw = paths.raw("era5land")
+    parts_root = raw / "edh_soil_parts"
+    parts = parts_root / f"{START}_{last}"
+    parts.mkdir(parents=True, exist_ok=True)
+    years = []
+    for y in range(START.year, last.year + 1):
+        first = max(START, date(y, SOIL_MONTHS[0], 1))
+        stop = min(last, date(y, SOIL_MONTHS[-1], 31))
+        if first > stop:
+            continue
+        part = parts / f"{y}.nc"
+        if not part.exists():
+            days = slice(str(first), str(stop))
+            _write_nc(daily_soil(_load_with_retries(hourly.sel({time: days}))), part)
+            print(f"{y}: done", flush=True)
+        with xr.open_dataset(part, engine="h5netcdf") as ds_year:
+            years.append(ds_year.load())
+    out = raw / "edh_soil_daily.nc"
+    _write_nc(
+        xr.concat(years, dim=time).assign_attrs(
+            source=EDH_HOURLY_URL,
+            retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
+            licence="CC-BY-4.0",
+            method="daily means over UTC days of hourly stl1 and swvl1 (layer 1, 0-7 cm), "
+            "June-August only",
         ),
         out,
     )
