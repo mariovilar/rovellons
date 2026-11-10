@@ -54,10 +54,17 @@ def main(argv: list[str] | None = None) -> None:
             "dryness",
             "soil-stress",
             "rain-arm",
+            "rain-xema",
         ],
     )
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
     b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
+    b.add_argument(
+        "--end",
+        type=date.fromisoformat,
+        default=date(2026, 7, 31),
+        help="last day of M2's XEMA rain (rain-xema, ADR-0021; default: end of the test seasons)",
+    )
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
     e.add_argument(
         "what",
@@ -196,6 +203,10 @@ def main(argv: list[str] | None = None) -> None:
         if args.arm is None:
             parser.error("build rain-arm needs --arm")
         print(rain_arms.build(args.arm))
+    elif args.command == "build" and args.what == "rain-xema":
+        from rovellons import rain_arms
+
+        print(rain_arms.build_xema(args.end))
     elif args.command == "build":
         from rovellons import splits
 

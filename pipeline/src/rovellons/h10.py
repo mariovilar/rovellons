@@ -22,9 +22,9 @@ WET_MM = 1.0
 PERIODS = {"1997–2004": (1997, 2004), "2005–2013": (2005, 2013), "2014–2022": (2014, 2022)}
 
 
-def xema_stations() -> tuple[pl.DataFrame, pl.DataFrame]:
+def xema_stations(period: tuple[date, date] = PERIOD) -> tuple[pl.DataFrame, pl.DataFrame]:
     """XEMA daily rain in the period, and the stations with ≥ ``MIN_DAYS`` valid days."""
-    obs = stations.xema_daily().filter(pl.col("date").is_between(*PERIOD))
+    obs = stations.xema_daily().filter(pl.col("date").is_between(*period))
     keep = obs.group_by("station").len().filter(pl.col("len") >= MIN_DAYS).select("station")
     st = terrain.stations().filter(pl.col("network") == "xema").join(keep, on="station")
     return obs.join(keep, on="station"), st

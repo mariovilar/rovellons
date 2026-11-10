@@ -60,12 +60,14 @@ def _cells() -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
     return cells, np.c_[x, y], cells["elev_mean_m"].to_numpy().astype(float)
 
 
-def _station_inputs(networks: tuple[str, ...]) -> tuple[list, np.ndarray, pl.DataFrame]:
-    obs_x, st_x = h10.xema_stations()
+def _station_inputs(
+    networks: tuple[str, ...], period: tuple[date, date] = h10.PERIOD
+) -> tuple[list, np.ndarray, pl.DataFrame]:
+    obs_x, st_x = h10.xema_stations(period)
     obs, st = obs_x, st_x
     if "aemet" in networks:
         all_st = terrain.stations().filter(pl.col("network") == "aemet")
-        obs_a = stations.aemet_daily().filter(pl.col("date").is_between(*h10.PERIOD))
+        obs_a = stations.aemet_daily().filter(pl.col("date").is_between(*period))
         keep = obs_a.group_by("station").len().filter(pl.col("len") >= h10.MIN_DAYS)
         obs_a = obs_a.join(keep.select("station"), on="station")
         st_a = all_st.join(keep.select("station"), on="station")
@@ -83,10 +85,12 @@ def calibrated_params() -> interp.Params:
     return interp.Params(**fields)
 
 
-def interpolate_cells(networks: tuple[str, ...]) -> tuple[list, np.ndarray, pl.DataFrame]:
+def interpolate_cells(
+    networks: tuple[str, ...], period: tuple[date, date] = h10.PERIOD
+) -> tuple[list, np.ndarray, pl.DataFrame]:
     """Daily rain (days × cells) by the arm-B method from the given networks."""
     cells, cxy, cz = _cells()
-    days, P, st = _station_inputs(networks)
+    days, P, st = _station_inputs(networks, period)
     sx, sy = terrain._TO_UTM.transform(st["lon"].to_numpy(), st["lat"].to_numpy())
     sz = st["altitude_m"].to_numpy().astype(float)
     prm = calibrated_params()
@@ -146,18 +150,34 @@ def residual_cells() -> tuple[list, np.ndarray, pl.DataFrame]:
     return days, out, cells
 
 
-def build(arm: str) -> str:
-    """Write ``data/processed/rain_arm_<arm>.nc`` (date × cell, mm, zlib)."""
+def _write(days: list, rain: np.ndarray, cells: pl.DataFrame, name: str, attrs: dict) -> str:
     import xarray as xr
 
     from rovellons.ingest import era5land
 
-    days, rain, cells = residual_cells() if arm == "C" else interpolate_cells(ARMS[arm])
     ds = xr.Dataset(
         {"p_mm": (("date", "cell"), rain)},
         coords={"date": np.array(days, dtype="datetime64[D]"), "cell": cells["cell"].to_numpy()},
-        attrs={"arm": arm, "adr": "ADR-0017", "params": json.dumps(calibrated_params().__dict__)},
+        attrs={**attrs, "params": json.dumps(calibrated_params().__dict__)},
     )
-    out = paths.processed() / f"rain_arm_{arm}.nc"
+    out = paths.processed() / name
     era5land._write_nc(ds, out)
     return str(out)
+
+
+def build(arm: str) -> str:
+    """Write ``data/processed/rain_arm_<arm>.nc`` (date × cell, mm, zlib)."""
+    days, rain, cells = residual_cells() if arm == "C" else interpolate_cells(ARMS[arm])
+    return _write(days, rain, cells, f"rain_arm_{arm}.nc", {"arm": arm, "adr": "ADR-0017"})
+
+
+XEMA_FILE = "rain_xema.nc"
+
+
+def build_xema(end: date) -> str:
+    """M2's rain (ADR-0021): the arm-B method on XEMA alone, 1 August 1996 to ``end``, with the
+    calibration of ADR-0017 unchanged. Stations need ≥ ``h10.MIN_DAYS`` valid days in the span."""
+    days, rain, cells = interpolate_cells(("xema",), (h10.PERIOD[0], end))
+    if days[-1] != end:
+        raise ValueError(f"XEMA rain ends on {days[-1]}, before {end}")
+    return _write(days, rain, cells, XEMA_FILE, {"arm": "B", "adr": "ADR-0021"})

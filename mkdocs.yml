@@ -92,6 +92,7 @@ nav:
       - "0018 H6 previous-year NDVI": adr/0018-h6-previous-year-ndvi.md
       - "0019 H7 basal area": adr/0019-h7-basal-area.md
       - "0020 H9 lithology": adr/0020-h9-lithology.md
+      - "0021 M2 station rain": adr/0021-m2-station-rain.md
 
 not_in_nav: |
   /literature/notes/*.md

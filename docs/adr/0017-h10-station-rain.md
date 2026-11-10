@@ -107,13 +107,14 @@
     2. **Model skill:** M1 with each arm's rain features; spatial-CV deviance, September–December. A paired fold rule with margins, following the [lessons](../modeling/lessons.md).
 6. **Data layout:** per-arm daily rain at cell level in `data/processed/rain_arm_<arm>.nc` (date × cell, mm, zlib). The weekly rain features are rebuilt per arm with the same definitions as the [weekly table](../data/weekly-table.md).
 7. **Outcome and owner's decision (2026-11-06):** H10 is supported at the threshold. Arm B beats ERA5-Land in 8 of 10 folds with 1.14% lower deviance ([H10b](../modeling/hypothesis-tests.md#h10b-the-verdict-data)).
-    - **ERA5-Land stays the rain source of M1 and later models for now** (ADR-0013 and ADR-0016 unchanged).
+    - **ERA5-Land stays the rain source of M1** (ADR-0013 and ADR-0016 unchanged). Later models kept it too, until M2 ([ADR-0021](0021-m2-station-rain.md), below).
     - **Why `[INF]`:**
         - the gain is about 1% and rests on the minimum fold count;
         - arm B amplifies extremes through the elevation factor;
         - each build takes about 46 min;
         - operational use would need XEMA data up to the forecast week.
     - **Arm B is kept as the documented alternative**, with its code, calibration and built files. Revisit it if the model's rain terms gain weight or a later test needs local rain.
+    - **2026-11-10:** [ADR-0021](0021-m2-station-rain.md) (Proposed) takes the arm-B method, on XEMA alone, as M2's rain, and keeps ERA5-Land rain in the frozen M1.
 
 ## Consequences
 
