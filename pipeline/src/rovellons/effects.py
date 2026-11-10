@@ -169,13 +169,19 @@ def phenology(gam: LogisticGAM, rows: pl.DataFrame) -> list[dict]:
 
 
 def linear_contrast(
-    gam: LogisticGAM, X: np.ndarray, name: str, terms: tuple[str, ...], rows_mask=None
+    gam: LogisticGAM,
+    X: np.ndarray,
+    name: str,
+    terms: tuple[str, ...],
+    rows_mask=None,
+    n_smooth: int = len(models.SMOOTH),
 ) -> dict:
     """5th→95th contrast of a parametric P + √P pair (``terms`` = (P, √P) in ``LINEAR``).
 
-    ``rows_mask`` limits the percentiles to the rows where the pair is active.
+    ``rows_mask`` limits the percentiles to the rows where the pair is active; ``n_smooth`` is the
+    number of single smooths before the tensor.
     """
-    n_s = len(models.SMOOTH)
+    n_s = n_smooth
     j = [models.LINEAR.index(t) for t in terms]
     col = n_s + 2 + j[0]  # X column of P; √P follows
     values = X[rows_mask, col] if rows_mask is not None else X[:, col]

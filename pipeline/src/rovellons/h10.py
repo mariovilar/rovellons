@@ -461,11 +461,15 @@ def h10b_rows(columns: list[str]) -> pl.DataFrame:
 
 def with_arm_rain(rows: pl.DataFrame, arm: str) -> pl.DataFrame:
     """``rows`` with the M1 rain inputs recomputed from the arm's daily rain per cell."""
-    from rovellons import rain_arms
-
     if arm == "A":
         return rows
-    days, rain, cells = arm_daily_cells(arm)
+    return with_rain(rows, *arm_daily_cells(arm))
+
+
+def with_rain(rows: pl.DataFrame, days: list, rain: np.ndarray, cells: np.ndarray) -> pl.DataFrame:
+    """``rows`` with the M1 rain inputs recomputed from daily rain per cell (days × cells)."""
+    from rovellons import rain_arms
+
     weeks = sorted(rows["week_start"].unique().to_list())
     feats = rain_arms.rain_features(days, rain, weeks)
     col = {int(c): j for j, c in enumerate(cells)}
