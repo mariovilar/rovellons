@@ -50,6 +50,7 @@ nav:
       - Baselines: modeling/baselines.md
       - Heuristic score: modeling/heuristic.md
       - "M1: first model": modeling/m1.md
+      - "M2: station rain": modeling/m2.md
       - Final evaluation: modeling/final-evaluation.md
       - Hypothesis tests: modeling/hypothesis-tests.md
       - Lessons: modeling/lessons.md

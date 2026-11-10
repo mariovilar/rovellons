@@ -42,6 +42,15 @@ All facts below are from the training seasons (≤ 2022); the test seasons are u
 5. **Final evaluation:** M1 and M2 are refitted once on all training seasons with their own penalties, then frozen. Both are scored on the test seasons next to the baselines.
     - The final evaluation's protocol is pre-registered separately, before any test-season row is loaded.
 
+## Result (2026-11-10) `[DATA]`
+
+Details in [M2](../modeling/m2.md).
+
+- **Rain product:** 236 XEMA stations, 10,957 consecutive days with no missing values. A first build lost three days to a status-filter bug, which was fixed (commit 8f425a9).
+- **Penalties:** (1000, 1) for both candidates, as for M1.
+- **Decision: M2 is M2-lean.** Its pooled deviance is below M2-full's in all three schemes: −0.15% spatial, −0.50% environmental, −0.05% leave-one-season-out.
+- **M2 against M1 (no verdict):** −1.26% spatial (7 of 10 folds), −2.08% environmental (8 of 9), −1.68% leave-one-season-out (17 of 23 seasons with presences).
+
 ## Consequences
 
 - **Optimism:** M2's changes were chosen on the training seasons, so its training-CV scores are optimistic. Only the test seasons can show whether M2 beats M1.

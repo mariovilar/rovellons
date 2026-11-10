@@ -19,7 +19,7 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 |---|---|
 | Constant, climatology, climatology by cluster × week, rain rule, heuristic | The baselines of [ADR-0015](../adr/0015-presence-only-validation.md) ([baselines](baselines.md)) |
 | **M1** | [ADR-0016](../adr/0016-first-model.md) with amendment 2: ERA5-Land rain, penalties from `m1.json` |
-| **M2** | [ADR-0021](../adr/0021-m2-station-rain.md): XEMA rain, terms and penalties from `m2.json` |
+| **M2** | [ADR-0021](../adr/0021-m2-station-rain.md): XEMA rain, terms and penalties from `m2.json`. Selected 2026-11-10 as M2-lean, λ = (1000, 1) ([M2](m2.md)) |
 
 ## Rows
 
