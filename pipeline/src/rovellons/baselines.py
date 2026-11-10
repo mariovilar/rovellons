@@ -245,23 +245,37 @@ def evaluate(oof: pl.DataFrame, fold_col: str, names: list[str]) -> list[dict]:
     return rows
 
 
-def training_rows(columns: list[str] = COLUMNS) -> pl.DataFrame:
-    """Training cell-weeks with effort, joined to their folds. Test seasons never load here."""
+def split_rows(columns: list[str], split: str) -> pl.DataFrame:
+    """Cell-weeks with effort of one split, joined to their folds; missing values left as is.
+
+    Only ``training_rows`` and the final evaluation (``final.test_rows``) call this.
+    """
     out_dir = paths.processed()
     folds = pl.read_parquet(out_dir / "h3r7_folds.parquet")
     rows = (
         splits.effort_rows(pl.scan_parquet(out_dir / "h3r7_week.parquet"))
-        .filter(pl.col("split") == "train")
+        .filter(pl.col("split") == split)
         .select(columns)
         .collect()
     )
-    counts = zip(columns, rows.null_count().row(0), strict=True)
-    nulls = {c: n for c, n in counts if n and c not in NULLABLE}
-    if nulls:  # a null rain window would silently count as "dry" in the rain rule
-        raise ValueError(f"missing values in training rows: {nulls}")
     return rows.join(folds.select("cell", "spatial_fold", "env_fold", "clim_tmax"), on="cell").join(
         augsep_means(), on="cell", how="left"
     )
+
+
+def missing(rows: pl.DataFrame, columns: list[str]) -> dict[str, int]:
+    """Null counts of ``columns`` outside ``NULLABLE``."""
+    counts = zip(columns, rows.select(columns).null_count().row(0), strict=True)
+    return {c: n for c, n in counts if n and c not in NULLABLE}
+
+
+def training_rows(columns: list[str] = COLUMNS) -> pl.DataFrame:
+    """Training cell-weeks with effort, joined to their folds. Test seasons never load here."""
+    rows = split_rows(columns, "train")
+    nulls = missing(rows, columns)
+    if nulls:  # a null rain window would silently count as "dry" in the rain rule
+        raise ValueError(f"missing values in training rows: {nulls}")
+    return rows
 
 
 def augsep_means() -> pl.DataFrame:

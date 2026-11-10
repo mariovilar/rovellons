@@ -71,6 +71,8 @@ def main(argv: list[str] | None = None) -> None:
         choices=[
             "baselines",
             "m1",
+            "m2",
+            "final",
             "effects",
             "hypotheses",
             "day-alignment",
@@ -86,6 +88,11 @@ def main(argv: list[str] | None = None) -> None:
             "h11",
             "h12",
         ],
+    )
+    e.add_argument(
+        "--final-evaluation",
+        action="store_true",
+        help="allow `evaluate final` to load the frozen test seasons; it runs once",
     )
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
     x.add_argument("what", choices=["m1-reference"])
@@ -219,6 +226,14 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import models
 
         print(json.dumps(models.run(), indent=2))
+    elif args.command == "evaluate" and args.what == "m2":
+        from rovellons import m2
+
+        print(json.dumps(m2.run(), indent=2))
+    elif args.command == "evaluate" and args.what == "final":
+        from rovellons import final
+
+        print(json.dumps(final.run(confirm=args.final_evaluation), indent=2, default=str))
     elif args.command == "evaluate" and args.what == "effects":
         from rovellons import effects
 

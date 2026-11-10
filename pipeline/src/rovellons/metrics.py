@@ -10,14 +10,19 @@ import polars as pl
 EPS = 1e-12
 
 
-def binomial_deviance(y: np.ndarray, n: np.ndarray, p: np.ndarray) -> float:
-    """Binomial deviance per observer-day (lower is better; 0 for a perfect fit)."""
+def deviance_terms(y: np.ndarray, n: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """Binomial deviance of each cell-week (not divided by observer-days)."""
     y, n = np.asarray(y, dtype=float), np.asarray(n, dtype=float)
     p = np.clip(np.asarray(p, dtype=float), EPS, 1 - EPS)
     with np.errstate(divide="ignore", invalid="ignore"):
         hit = np.where(y > 0, y * np.log(y / (n * p)), 0.0)
         miss = np.where(n > y, (n - y) * np.log((n - y) / (n * (1 - p))), 0.0)
-    return float(2 * (hit + miss).sum() / n.sum())
+    return 2 * (hit + miss)
+
+
+def binomial_deviance(y: np.ndarray, n: np.ndarray, p: np.ndarray) -> float:
+    """Binomial deviance per observer-day (lower is better; 0 for a perfect fit)."""
+    return float(deviance_terms(y, n, p).sum() / np.asarray(n, dtype=float).sum())
 
 
 def _ranks(x: np.ndarray) -> np.ndarray:
