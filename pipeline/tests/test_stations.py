@@ -42,3 +42,18 @@ def test_day_alignment_tells_utc_days_from_0707_days():
     assert out["utc"]["D"] == pytest.approx(1.0) and out["utc"]["share_mix_beats_D"] == 0.0
     assert out["0707"]["share_mix_beats_D"] == 1.0
     assert out["0707"]["D+1"] > out["0707"]["D-1"]
+
+
+def test_xema_daily_keeps_values_with_a_missing_status(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    raw = tmp_path / "raw" / "xema"
+    raw.mkdir(parents=True)
+    pl.DataFrame(
+        {
+            "codi_estacio": ["A", "A", "A", "A"],
+            "data_lectura": [date(2025, 6, 26) + timedelta(days=i) for i in range(4)],
+            "valor": [0.0, 1.5, 2.0, None],
+            "estat": ["Representatiu", None, "No representatiu", "Representatiu"],
+        }
+    ).write_parquet(raw / "daily_1300.parquet")
+    assert stations.xema_daily()["p_mm"].to_list() == [0.0, 1.5]

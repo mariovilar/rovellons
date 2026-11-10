@@ -23,7 +23,10 @@ MIX_D, MIX_NEXT = 17 / 24, 7 / 24  # share of a 07–07 UTC day falling on UTC d
 
 def xema_daily() -> pl.DataFrame:
     x = pl.read_parquet(paths.raw("xema") / "daily_1300.parquet")
-    return x.filter(pl.col("valor").is_not_null() & (pl.col("estat") != "No representatiu")).select(
+    # A missing status is not a flag: only "No representatiu" drops a value (ne_missing keeps
+    # nulls, which ``!=`` would turn into null and ``filter`` would drop).
+    keep = pl.col("valor").is_not_null() & pl.col("estat").ne_missing("No representatiu")
+    return x.filter(keep).select(
         pl.lit("xema").alias("network"),
         pl.col("codi_estacio").alias("station"),
         pl.col("data_lectura").alias("date"),

@@ -177,7 +177,10 @@ XEMA_FILE = "rain_xema.nc"
 def build_xema(end: date) -> str:
     """M2's rain (ADR-0021): the arm-B method on XEMA alone, 1 August 1996 to ``end``, with the
     calibration of ADR-0017 unchanged. Stations need ≥ ``h10.MIN_DAYS`` valid days in the span."""
-    days, rain, cells = interpolate_cells(("xema",), (h10.PERIOD[0], end))
-    if days[-1] != end:
-        raise ValueError(f"XEMA rain ends on {days[-1]}, before {end}")
+    start = h10.PERIOD[0]
+    _, P, _ = _station_inputs(("xema",), (start, end))
+    expected = (end - start).days + 1
+    if P.shape[0] != expected:  # a day without any station would leave a gap in the product
+        raise ValueError(f"XEMA rain has {P.shape[0]} of {expected} days in {start} … {end}")
+    days, rain, cells = interpolate_cells(("xema",), (start, end))
     return _write(days, rain, cells, XEMA_FILE, {"arm": "B", "adr": "ADR-0021"})
