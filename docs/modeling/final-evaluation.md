@@ -81,3 +81,5 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 - **Where test rows load:** only through this command. The training loader keeps refusing them.
 - **Data versions:** the output records the GBIF DOIs and the weather files named in the table manifest, and the creation dates of `rain_xema.nc`, `m1.json` and `m2.json`.
 - **Check before running:** the code is checked against this text before the run.
+    - **Dry run (2026-11-10):** the whole code path ran on training seasons only, fitted on seasons ≤ 2019 and scored on 2020–2022. These data had been seen, so the run is no evidence. It found one bug, a presence count on a Boolean column, which was fixed before any test-season row was loaded.
+- **Clarification (2026-11-10, before the run):** in H14 and the H11 binary episode, the maximum-likelihood fit of β may not converge. For example, no presence among the episode rows sends β̂ to −∞, and then there is no Wald interval. The outcome is then `inconclusive (not converged)`, and β̂ is reported. The dry run met this case for the H11 episode on 2020–2022 rows. The original texts had not covered it.

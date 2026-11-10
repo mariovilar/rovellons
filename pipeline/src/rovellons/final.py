@@ -250,7 +250,7 @@ def scores(df: pl.DataFrame) -> dict:
         },
         "all_weeks": {
             "cell_weeks": df.height,
-            "presence_cell_weeks": int((df["pres"] > 0).sum()),
+            "presence_cell_weeks": int((df["n_pres_obsdays"] > 0).sum()),
             "metrics": _metrics(df),
         },
     }

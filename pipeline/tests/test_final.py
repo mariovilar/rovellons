@@ -72,3 +72,10 @@ def test_confirmatory_rules():
 def test_profile_interval_contiguity():
     assert final.contiguous([60, 70, 80])
     assert not final.contiguous([20, 120, 170])
+
+
+def test_fit_offset_reports_separation_as_not_converged():
+    x = np.r_[np.ones(30), np.zeros(70)]
+    k = np.r_[np.zeros(30), np.ones(70)]  # no success where x = 1
+    beta, se, ok = final.fit_offset(x, k, np.full(100, 3.0), np.full(100, -1.0))
+    assert not ok and beta < -5 and np.isnan(se)
