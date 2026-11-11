@@ -1,13 +1,13 @@
 # Model card
 
 !!! note "Status"
-    Template. No model has been trained yet. Sections marked **TBD** are filled when a model is released; pre-filled sections reflect decisions already taken and limitations already known from the literature.
+    Draft. Two models, M1 and M2, were evaluated on held-out seasons on 2026-11-11. Neither is released yet. Sections marked **TBD** are filled at release.
 
 ## Model details
 
 - **Name / version**: TBD
 - **Date**: TBD
-- **Type**: two-part model — weekly probability of fruiting × conditional yield — on an H3 grid over Catalan pine forests (planned; see [ADR-0007](adr/0007-target-and-resolution.md)).
+- **Type**: binomial GAM of the weekly share of rovellon records among fungal records, per H3 cell over Catalan pine forests ([ADR-0015](adr/0015-presence-only-validation.md), [ADR-0016](adr/0016-first-model.md), [ADR-0021](adr/0021-m2-station-rain.md)). The two-part yield model of [ADR-0007](adr/0007-target-and-resolution.md) needs plot data, which this project does not use.
 - **Authors**: Mario (project owner).
 - **Licence**: code MIT; documentation CC BY 4.0. Training data licences: see [data sources](data/sources.md).
 
@@ -28,15 +28,29 @@
 
 - **Taxon**: *Lactarius* sect. *Deliciosi* on pines as a group (*L. deliciosus*, *L. sanguifluus*, *L. semisanguifluus*, *L. vinosus*; *L. quieticolor* and *L. cyanopus* minor). Fir/spruce associates (*L. salmonicolor*, *L. deterrimus*) excluded.
 - **Temporal unit**: ISO week; features built from daily weather.
-- **Response**: occurrence (presence/absence or presence vs background) and, when plot data are available, fresh mass (kg/ha/week).
+- **Response**: the share of rovellon observer-days among fungal observer-days in a cell-week ([ADR-0015](adr/0015-presence-only-validation.md)). Fresh mass (kg/ha/week) would need plot data.
 
 ## Training data
 
-TBD. Planned: GBIF presences (filtered by coordinate uncertainty), weather (Meteocat, AEMET, ERA5-Land), forest/terrain/soil layers; CTFC–UdL plot data if access is granted (see [access requests](data/access-requests.md)).
+Seasons 1996–2022, as cell-weeks with fungal effort.
+
+- **Records:** GBIF *Deliciosi* and fungal records.
+- **Weather:** ERA5-Land for temperature, and for rain in M1. M2 takes its rain from Meteocat XEMA stations, interpolated.
+- **Details:** [M1](modeling/m1.md), [M2](modeling/m2.md), [data sources](data/sources.md).
 
 ## Evaluation
 
-TBD. Protocol fixed in [validation](modeling/validation.md): environmental and spatial block CV, held-out seasons, calibration, baselines (climatology, rain rule, heuristic score). Benchmark for kg-scale models: RMSE 30.03 kg/ha/yr for *L. deliciosus* [@morera2024ecoinf], only comparable at annual-per-plot scale with environmental CV.
+Held-out seasons 2023–2025, scored once on 2026-11-11 by a pre-registered protocol ([final evaluation](modeling/final-evaluation.md)) `[DATA]`. Window: weeks starting September–December, 1,486 cell-weeks, 61 of them with a presence.
+
+| Model | Deviance per observer-day | vs climatology (95% CI) | AUC | Calibration slope |
+|---|---|---|---|---|
+| Climatology | 0.314 | — | 0.51 | 0.68 |
+| M1 | 0.289 | −8.0% (−11.5%, −4.3%) | 0.73 | 1.36 |
+| M2 | 0.290 | −7.5% (−12.1%, −2.7%) | 0.73 | 1.07 |
+
+- **Baselines:** both models beat all three mandatory baselines: climatology, rain rule and heuristic.
+- **M2 vs M1:** inconclusive.
+- **No kg-scale benchmark:** the RMSE of 30.03 kg/ha/yr for *L. deliciosus* [@morera2024ecoinf] needs annual per-plot yields, so these scores are not comparable with it.
 
 ## Known limitations (from the literature review)
 

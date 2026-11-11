@@ -3,7 +3,7 @@
 Tests of register entries ([hypotheses](hypotheses.md)) built as models nested on M1 ([ADR-0016](../adr/0016-first-model.md), [M1](m1.md)).
 
 - **Pre-registration:** each test's specification and decision rules were committed **before** the test was run. The results sections were added afterwards. The specification is our own design `[INF]`: ADR-0005 asks for a test plan, not for these thresholds.
-- **Data:** training seasons only (≤ 2022), cell-weeks with fungal effort, the binomial share of ADR-0015.
+- **Data:** training seasons only (≤ 2022), cell-weeks with fungal effort, the binomial share of ADR-0015. The exception is the three confirmatory runs (H5, H14, the H11 binary episode), run once on the test seasons at the [final evaluation](final-evaluation.md) ([results](#confirmatory-runs-on-the-test-seasons-data)).
 - **Settings:** M1's tuned penalties, read from `m1.json`. Since the ADR-0016 amendment of 2026-11-05 these are λ_smooth = 100 and λ_tensor = 1. The first run used λ = 100 for every term.
 - **Intervals:** 95% model-based intervals from `pygam`'s covariance, conditional on λ.
 - **Effect sizes:** a smooth's effect is its 5th → 95th training-percentile contrast on the logit scale, other inputs at their medians, as in [M1](m1.md#partial-effects-and-the-effort-sensitivity-model).
@@ -881,7 +881,7 @@ Run 2026-11-06 (`rovellons evaluate h5`, output `data/processed/h5.json`).
     - −2.1 weeks per 100 km from the coast (−4.7, +0.8).
 - **Decision: supported** on the training seasons. The interval of Δ lies above 0 and reaches past the 1-week margin.
     - This run is **not confirmatory**: the direction along elevation had been seen through M1's phenology.
-    - The confirmatory run on the test seasons waits for the final evaluation.
+    - The confirmatory run on the test seasons (2026-11-11) also gives **supported**: Δ = +5.5 weeks (+1.9, +10.2) ([below](#confirmatory-runs-on-the-test-seasons-data)).
 
 **By elevation tercile of the cells** (weighted mean week from 1 August):
 
@@ -1090,7 +1090,7 @@ Run 2026-11-09 (`rovellons evaluate h11`, output `data/processed/h11.json`), aft
     - On a slightly different M1, the verdict could flip, as H1's did ([lessons](#lessons-for-later-pre-registrations-inf)). Read it as "probably negative, size uncertain".
 - **It adds no predictive skill.** The spatial-CV deviance is unchanged (5 of 10 folds), so M1 does not take the index for now.
 - **The moon question stays open.** The point estimate puts a higher share at full moon. Its interval holds no effect and also effects beyond the margin, so neither "no effect" nor an effect can be claimed. No mechanism is known, and recording behaviour (more outings on bright nights) could also act.
-- **The binary episode** keeps its confirmatory run on the test seasons.
+- **The binary episode** was tested on the test seasons (2026-11-11): inconclusive ([below](#confirmatory-runs-on-the-test-seasons-data)).
 
 ### H12 `[DATA]`
 
@@ -1214,12 +1214,64 @@ Run 2026-11-06 (`rovellons evaluate h10b`): 7,958 training cell-weeks with effor
     2. The profile interval spans the whole grid, so its overlap with 60–80 mm says nothing.
     3. "Not worse" has been decided by ties.
 
-**Owner's decision (2026-11-05): H14 is `inconclusive`** (option A), overriding the pre-registered rule. A confirmatory test of a corrected rule is possible only on data not yet seen. The frozen test seasons 2023–2025 qualify, and the corrected rule is pre-registered [above](#h14-confirmatory-test-on-the-frozen-test-seasons).
+**Owner's decision (2026-11-05): H14 is `inconclusive`** (option A), overriding the pre-registered rule. A confirmatory test of a corrected rule is possible only on data not yet seen. The frozen test seasons 2023–2025 qualify, and the corrected rule is pre-registered [above](#h14-confirmatory-test-on-the-frozen-test-seasons). Its run (2026-11-11) gives **not supported** ([below](#confirmatory-runs-on-the-test-seasons-data)).
 
 **Reading `[INF]`:**
 
 - **No evidence of a 60–80 mm September step in this estimand.** At 70 mm the step is −0.12 [−0.49, +0.24] (run 3) and −0.21 [−0.58, +0.15] (run 2).
 - **This does not contradict [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md):** their step is in annual yield, while ours is the share of fungal records. A threshold in rain that is common to all fungi would cancel in the share (ADR-0015).
+
+### Confirmatory runs on the test seasons `[DATA]`
+
+Run once on 2026-11-11, at the [final evaluation](final-evaluation.md), by the specifications above, unchanged. Test seasons: weeks whose Monday falls 2023-08-01 … 2026-07-31. Frozen M1: fitted on the training seasons only.
+
+#### H5, test seasons
+
+- **Data:** 1,676 test cell-weeks with effort, weeks starting August–January; 962 cells, 133 blocks, 63 presence cell-weeks.
+- **Fit:** IRLS converged. β₂ = −0.036. All 2,000 resamples converged and had a hump.
+
+| Site profile | E (m) | C (km) | Peak week from 1 August (95% CI) | Approx. date |
+|---|---|---|---|---|
+| Low coastal (10th percentiles) | 71 | 4 | 15.1 (12.5, 17.7) | 14 November |
+| High inland (90th percentiles) | 1,544 | 120 | 9.6 (6.7, 11.5) | 7 October |
+| **Δ, low coastal − high inland** | | | **+5.5 weeks (+1.9, +10.2)** | |
+
+- **Peak shift per covariate:** −1.3 weeks per km of elevation (−4.7, +2.3); −3.1 weeks per 100 km from the coast (−8.0, +1.5). They are collinear, and neither interval excludes 0 on its own.
+- **Decision: supported.** The lower bound of Δ is above 0, and the upper bound is above the 1-week margin.
+
+| Tercile (elevation) | Presence week | Fungal-effort week | Presence / effort cell-weeks |
+|---|---|---|---|
+| 1 (≤ 273 m) | 13.0 | 13.5 | 7 / 614 |
+| 2 (273–794 m) | 13.7 | 12.6 | 18 / 565 |
+| 3 (> 794 m) | 9.1 | 9.1 | 38 / 497 |
+
+#### H14, test seasons
+
+- **Rows:** 1,078 cell-weeks starting October–December, 44 with a presence.
+- **Preconditions:** met. 77% of rows lie at or above 70 mm (23% below), and there are 44 presence cell-weeks.
+- **Step at 70 mm:** β = **−0.21** (Wald −0.53, +0.11); the fit converged.
+- **Decision: not supported.** The upper bound (+0.11) is below the 0.223 margin, so a step of practical size (odds ratio ≥ 1.25) is excluded.
+- **Profile, descriptive:**
+    - β is negative at every breakpoint from 50 to 120 mm. At 40 mm, fewer than 10% of rows lie below, so it is left out.
+    - b̂ = 110 mm, where β = −1.18. It is the only breakpoint within 3.84 deviance units of the minimum.
+
+#### H11 binary episode, test seasons
+
+- **Rows:** 1,486 cell-weeks starting September–December; 86 follow an episode, and 61 hold a presence. Both preconditions are met.
+- **Estimate:** β = **−0.80** (Wald −2.21, +0.61); the fit converged.
+- **Decision: inconclusive.** The interval includes 0, and it also reaches below −0.223.
+
+#### Reading `[INF]`
+
+- **H5 holds out of sample.** The low-coastal peak is later than the high-inland one in the test seasons too.
+    - The delay is about 5.5 weeks, against 7.8 in training; the two intervals overlap.
+    - As in training, rovellon records follow the fungal recording season to within about a week in each tercile (0.0–1.1 weeks), so the other recorded fungi shift with them.
+- **No September step at 60–80 mm in the share.**
+    - Training gave −0.12 at 70 mm and the test seasons −0.21, so the signs agree.
+    - This is the result for the share of fungal records, not for yield. A threshold common to all fungi would cancel in the share (ADR-0015), so it does not contradict [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md).
+- **The dry-wind episode points the expected way, but the test seasons are too small to decide.**
+    - The estimate (−0.80) agrees in sign with H11a's training result.
+    - Its interval spans from a large drop to a moderate rise.
 
 ### Lessons for later pre-registrations `[INF]`
 

@@ -50,10 +50,13 @@ Details in [M2](../modeling/m2.md).
 - **Penalties:** (1000, 1) for both candidates, as for M1.
 - **Decision: M2 is M2-lean.** Its pooled deviance is below M2-full's in all three schemes: −0.15% spatial, −0.50% environmental, −0.05% leave-one-season-out.
 - **M2 against M1 (no verdict):** −1.26% spatial (7 of 10 folds), −2.08% environmental (8 of 9), −1.68% leave-one-season-out (17 of 23 seasons with presences).
+- **Test seasons ([final evaluation](../modeling/final-evaluation.md#results-2026-11-11-data), 2026-11-11):**
+    - M2 vs M1 is **inconclusive**: R = +0.49% (−3.9%, +7.1%).
+    - Both models beat all three ADR-0008 baselines.
 
 ## Consequences
 
-- **Optimism:** M2's changes were chosen on the training seasons, so its training-CV scores are optimistic. Only the test seasons can show whether M2 beats M1.
+- **Optimism:** M2's changes were chosen on the training seasons, so its training-CV scores are optimistic. The test seasons neither confirmed nor excluded the gain.
 - **Live forecasts with M2 depend on XEMA's open data arriving in time.** On 2026-10-28 the mirror held data to 2026-10-24 ([sources](../data/sources.md)) `[DATA]`, a lag of a few days.
 - **Run time:** the rain product takes about 50 minutes to build; the arm-B build to 2022 took 46 minutes. The selection then runs two penalty grids.
 - **Tests nested on M1 stay on M1.** H1–H14 were tested against M1, and their verdicts are not rerun on M2.
