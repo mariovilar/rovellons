@@ -5,7 +5,7 @@
 
 ## Model details
 
-- **Name / version**: TBD
+- **Name / version**: M2 ([ADR-0021](adr/0021-m2-station-rain.md)), the live model by the owner's decision of 2026-11-11; frozen in `m2.json`. Not yet released.
 - **Date**: TBD
 - **Type**: binomial GAM of the weekly share of rovellon records among fungal records, per H3 cell over Catalan pine forests ([ADR-0015](adr/0015-presence-only-validation.md), [ADR-0016](adr/0016-first-model.md), [ADR-0021](adr/0021-m2-station-rain.md)). The two-part yield model of [ADR-0007](adr/0007-target-and-resolution.md) needs plot data, which this project does not use.
 - **Authors**: Mario (project owner).

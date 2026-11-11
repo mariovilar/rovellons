@@ -184,4 +184,4 @@ Details in [hypothesis tests](hypothesis-tests.md#confirmatory-runs-on-the-test-
     - A slope above 1 means the model's spread of predictions is too narrow. M2's is close to right.
     - No verdict was pre-registered on calibration, so this is descriptive.
 - **The cluster climatology is the strongest baseline.** Neither model's interval against it clears 0. It was not one of the judged baselines.
-- **For live use:** both models pass ADR-0008's requirement. The test seasons give no ground to prefer either on deviance. Choosing one is an owner's decision, not part of this protocol.
+- **For live use:** both models pass ADR-0008's requirement. The test seasons give no ground to prefer either on deviance. Choosing one was an owner's decision, outside this protocol: **M2** (2026-11-11, [ADR-0021](../adr/0021-m2-station-rain.md#decision-owner-2026-11-11-m2-is-the-live-model)).

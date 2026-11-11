@@ -54,6 +54,12 @@ Details in [M2](../modeling/m2.md).
     - M2 vs M1 is **inconclusive**: R = +0.49% (−3.9%, +7.1%).
     - Both models beat all three ADR-0008 baselines.
 
+## Decision (owner, 2026-11-11): M2 is the live model
+
+- **Live forecasts use M2,** as frozen for the final evaluation (`m2.json`, XEMA rain).
+- **Why `[INF]`:** on the test seasons M2 ties M1 on deviance (R +0.49%, −3.9% to +7.1%) and beats all three ADR-0008 baselines. It is also better calibrated (slope 1.07 vs 1.36) and simpler, with two smooths fewer.
+- **M1 stays frozen** as the reference model of the H-tests nested on it.
+
 ## Consequences
 
 - **Optimism:** M2's changes were chosen on the training seasons, so its training-CV scores are optimistic. The test seasons neither confirmed nor excluded the gain.
