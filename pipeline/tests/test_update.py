@@ -7,6 +7,7 @@ every network function is a recording no-op. ``weather.FIRST_WEEK`` is moved to 
 (season 2020) so a full run predicts seven seasons, not thirty-one, and stays fast.
 """
 
+import hashlib
 import json
 import pickle
 from dataclasses import dataclass, field
@@ -295,7 +296,11 @@ def test_update_blocks_on_overlap_failure(world, monkeypatch):
         _run(world, date(2026, 11, 16))
     run = fs.read_runs()[-1]
     assert blocked.value.log == run
-    assert run["status"] == "blocked" and run["reason"] == "temperature overlap"
+    assert run["status"] == "blocked"
+    assert run["reason"] == (
+        "temperature overlap: 4 shared days, max |Δtmax| 0.90 K, max |Δtmin| 0.10 K "
+        "(limit 0.25 K); check cds_tail.nc, then delete it so the tail is fetched again"
+    )
     assert run["tail_overlap"]["ok"] is False and run["edh_refreshed"] is True
     assert ("refresh", date(2026, 11, 8) - timedelta(days=31)) in world.calls
     assert not fs.live_path(date(2026, 11, 16)).exists()
@@ -353,6 +358,10 @@ def test_a_failed_fetch_is_logged_and_nothing_past_the_data_on_disk_is_computed(
     assert log["last_week"] == "2026-11-09"
     text = "".join(f.read_text() for f in (fs.root() / "runs").iterdir())
     assert "s3cret" not in text
+    # the printed summary shows the failed source and what the run waits for
+    short = update.summary(log)
+    assert short["fetch_errors"] == ["cds"]
+    assert "temperature" in short["waiting"] and "2026-11-13" in short["waiting"]
 
 
 def test_no_fetch_calls_no_network_function(world, monkeypatch):
@@ -506,7 +515,10 @@ def test_cli_prints_a_summary_and_exits_2_when_blocked(world, frozen_dir, capsys
         "weeks_added",
         "live_written",
         "bundle_hash",
+        "waiting",
+        "fetch_errors",
     }
+    assert out["waiting"] is None and out["fetch_errors"] == []
     assert out["status"] == "published" and out["last_week"] == "2026-11-16"
     assert out["weeks_added"] == len(_weeks(FIRST_WEEK, date(2026, 11, 16)))
     assert out["live_written"] == 16
@@ -517,3 +529,147 @@ def test_cli_prints_a_summary_and_exits_2_when_blocked(world, frozen_dir, capsys
     assert stop.value.code == 2
     out = json.loads(capsys.readouterr().out)
     assert out["status"] == "blocked" and out["reason"].startswith("bands missing")
+
+
+# --- fix round 1 ------------------------------------------------------------------------------
+
+
+def _bundle_bytes() -> dict:
+    root = bundle.bundle_dir()
+    return {f.relative_to(root): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()}
+
+
+def _store_bytes() -> dict:
+    """Every file of the forecast store except the run logs."""
+    root = fs.root()
+    return {
+        f.relative_to(root): f.read_bytes()
+        for f in sorted(root.rglob("*"))
+        if f.is_file() and "runs" not in f.relative_to(root).parts
+    }
+
+
+def _sha(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+PROVENANCE = "store_provenance.json"
+
+
+def test_update_waits_for_temperature_while_the_rain_moves_on(world):
+    """Review Focus 4 with CDS down for days: XEMA keeps moving, the run still says it waits."""
+    world.weather_end = world.edh_end = date(2026, 11, 13)
+    world.rain_end = date(2026, 11, 15)
+    first = _run(world, date(2026, 11, 16))
+    assert first["status"] == "published"
+    assert "temperature" in first["waiting"]  # recorded whatever the status
+    world.rain_end = date(2026, 11, 17)
+    log = _run(world, date(2026, 11, 18))
+    assert not fs.live_path(date(2026, 11, 16)).exists()
+    assert log["status"] == "no-change" and log["changed"] is False
+    assert log["live_written"] == [] and log["weeks_added"] == []
+    for text in (log["waiting"], log["reason"], update.summary(log)["waiting"]):
+        assert "temperature" in text and "2026-11-13" in text and "2026-11-16" in text
+
+
+def test_a_failed_log_has_no_bundle_hash(world, monkeypatch):
+    _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+
+    def unreadable():
+        raise RuntimeError("runs unreadable")
+
+    with monkeypatch.context() as m:
+        m.setattr(fs, "read_runs", unreadable)  # fails after the bundle is written
+        with pytest.raises(RuntimeError, match="runs unreadable"):
+            _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    failed = fs.read_runs()[-1]
+    assert failed["status"] == "failed" and failed["bundle_hash"] is None
+
+
+def test_the_change_check_ignores_failed_and_blocked_logs(world):
+    first = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    later = first["run_id"] + "x"  # sorts after the first run and before the next one
+    fs.write_run({"run_id": later, "status": "failed", "bundle_hash": "f" * 64})
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["status"] == "no-change" and log["bundle_hash"] == first["bundle_hash"]
+
+
+def test_an_invalid_bundle_blocks_and_keeps_the_previous_one(world, monkeypatch):
+    _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    before = _bundle_bytes()
+    monkeypatch.setattr(bundle, "SEASON_MAX_GZIP_BYTES", 10)
+    with pytest.raises(update.UpdateBlocked, match=r"^bundle invalid: seasons/") as blocked:
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert len(str(blocked.value)) <= update.BUNDLE_REASON_CHARS
+    assert blocked.value.log["status"] == "blocked" and blocked.value.log["bundle_hash"] is None
+    assert _bundle_bytes() == before
+    assert [p.name for p in fs.root().iterdir() if p.name.startswith(".")] == []
+
+
+def test_a_weather_end_that_moves_back_blocks_before_the_store(world):
+    _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    before = _store_bytes()
+    world.rain_end = date(2026, 11, 10)  # a XEMA revision thins the last days
+    with pytest.raises(update.UpdateBlocked) as blocked:
+        _run(world, date(2026, 11, 17))
+    assert str(blocked.value) == (
+        "weather end moved back: last computable week 2026-11-09, newest live week 2026-11-16 "
+        "(rain complete to 2026-11-10, temperature to 2026-11-15)"
+    )
+    assert _store_bytes() == before
+
+
+def test_a_full_run_records_provenance_and_a_changed_input_forces_a_full_run(world, frozen_dir):
+    _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    path = fs.root() / "model" / PROVENANCE
+    assert json.loads(path.read_text()) == {
+        "pickle_sha256": frozen.manifest()["pickle_sha256"],
+        "aoa_sha256": _sha(aoa.aoa_path()),
+        "cells_sha256": _sha(frozen_dir / "cells.json"),
+    }
+    assert _run(world, date(2026, 11, 9))["seasons_recomputed"] == [2025, 2026]
+    aoa.save(aoa.AOA(AOA_MODEL.mean, AOA_MODEL.sd, AOA_MODEL.train, 1.0, 2.5))
+    log = _run(world, date(2026, 11, 9))
+    assert log["seasons_recomputed"] == SEASONS
+    assert json.loads(path.read_text())["aoa_sha256"] == _sha(aoa.aoa_path())
+
+
+def test_a_full_run_that_crashes_leaves_no_provenance(world, monkeypatch):
+    _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    path = fs.root() / "model" / PROVENANCE
+    assert path.is_file()
+    real, calls = forecast.predict, []
+
+    def flaky(rows, model):
+        calls.append(1)
+        if len(calls) == 5:
+            raise RuntimeError("boom")
+        return real(rows, model)
+
+    with monkeypatch.context() as m:
+        m.setattr(forecast, "predict", flaky)
+        with pytest.raises(RuntimeError, match="boom"):
+            _run(world, date(2026, 11, 9), full=True)
+    assert not path.exists()
+    assert _run(world, date(2026, 11, 9))["seasons_recomputed"] == SEASONS
+    assert path.is_file()
+
+
+def test_url_user_info_is_redacted_from_fetch_errors(world, monkeypatch):
+    def down(since):
+        raise ConnectionError("cannot reach https://someone:pw123@host.example/x\nmore")
+
+    monkeypatch.setattr(xema, "fetch_since", down)
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["fetch_errors"] == {
+        "xema": "ConnectionError: cannot reach https://[redacted]@host.example/x"
+    }
+
+
+def test_an_overlap_that_agrees_goes_through(world, monkeypatch):
+    _tail_file(date(2026, 11, 15))
+    good = {"days": 3, "max_abs_tmax_k": 0.1, "max_abs_tmin_k": 0.05, "max_abs_tp_mm": 0.2}
+    monkeypatch.setattr(era5land, "tail_overlap", lambda: good | {"ok": True})
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["status"] == "published" and log["tail_overlap"] == good | {"ok": True}
+    assert log["live_written"][-1] == "2026-11-16"

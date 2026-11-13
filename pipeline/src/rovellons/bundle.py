@@ -8,8 +8,9 @@ Layout of ``forecast_store.root() / "bundle"`` (models in ``contract``, copies o
 
 Season and detail files are compact JSON compressed with gzip level 9 and ``mtime=0``, so equal
 content gives equal bytes. Only forest cells are in the bundle, in ``cells.json`` order (H3 string
-order). ``write`` builds in a temporary sibling directory and swaps it in at the end, so a failed
-write leaves the previous bundle. ``validate`` re-reads everything from disk.
+order). ``write`` builds in a temporary sibling directory, validates it and swaps it in at the
+end, so a failed or invalid write leaves the previous bundle. ``validate`` re-reads everything
+from disk.
 
 e4 encoding: ``p_e4 = round(p*1e4)``, ``lo_e4 = floor(p_lo*1e4)``, ``hi_e4 = ceil(p_hi*1e4)``,
 clipped to [0, 10000]; this keeps ``lo_e4 <= p_e4 <= hi_e4`` and a small probability is never
@@ -52,6 +53,14 @@ ATTRIBUTION = [
 
 class BandsMissing(FileNotFoundError):
     """``bands.json`` does not exist; ``write`` never computes bands."""
+
+
+class BundleInvalid(ValueError):
+    """The bundle ``write`` built does not pass ``validate``; ``errors`` lists the problems."""
+
+    def __init__(self, errors: list[str]):
+        super().__init__("; ".join(errors))
+        self.errors = errors
 
 
 # --- encoding ---------------------------------------------------------------------------------
@@ -263,7 +272,8 @@ def write(
     """Write the bundle to ``out_dir`` (default ``bundle_dir()``) and return it.
 
     ``data_through`` defaults to ``data_through()``. The bundle is built in a temporary sibling
-    directory and swapped in at the end; on any error the previous bundle is left as it was.
+    directory, checked with ``validate`` and swapped in at the end; on any error, or
+    ``BundleInvalid`` when the check fails, the previous bundle is left as it was.
     """
     out_dir = bundle_dir() if out_dir is None else out_dir
     through = _data_through() if data_through is None else data_through
@@ -273,6 +283,9 @@ def write(
     old = out_dir.parent / f".{out_dir.name}.old-{tag}"
     try:
         _build(tmp, run_id, through)
+        errors = validate(tmp)
+        if errors:
+            raise BundleInvalid(errors)
         _swap(tmp, out_dir, old)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -444,13 +457,19 @@ def validate(bundle_dir: Path) -> list[str]:
 
 
 def content_hash(bundle_dir: Path) -> str:
-    """SHA-256 over every file (relative path and content), ``generated_at`` and ``run_id`` of the
-    manifest blanked and season files decompressed."""
+    """SHA-256 over every file (relative path and content), season files decompressed.
+
+    The manifest's ``generated_at``, ``run_id`` and ``data_through`` are blanked: the dates of the
+    inputs are metadata, not forecast content, so a day on which only an input file grew gives the
+    same hash (design §5.5: no new week and no new finds is no change) [INF]. Any change of a
+    forecast value, label, find, mask, live file hash or other manifest field changes the hash.
+    """
     digest = hashlib.sha256()
     for f in sorted(p for p in bundle_dir.rglob("*") if p.is_file()):
         rel = f.relative_to(bundle_dir).as_posix()
         if rel == "manifest.json":
-            obj = json.loads(f.read_text()) | {"generated_at": "", "run_id": ""}
+            blank = {"generated_at": "", "run_id": "", "data_through": ""}
+            obj = json.loads(f.read_text()) | blank
             data = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
         elif rel.endswith(".gz"):
             data = gzip.decompress(f.read_bytes())

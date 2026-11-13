@@ -293,7 +293,7 @@ def test_schemas_committed_match_models(tmp_path):
         assert file.read_bytes() == (committed / file.name).read_bytes(), file.name
 
 
-def test_content_hash_ignores_generated_at(store):
+def test_content_hash_ignores_generated_at_run_id_and_data_through(store):
     path = bundle.write(run_id="r1", data_through=THROUGH)
     first = bundle.content_hash(path)
     manifest = json.loads((path / "manifest.json").read_text())
@@ -301,6 +301,12 @@ def test_content_hash_ignores_generated_at(store):
     manifest["run_id"] = "other"
     (path / "manifest.json").write_text(json.dumps(manifest))
     assert bundle.content_hash(path) == first
+    later = {
+        "xema": date(2026, 8, 25),
+        "era5land": date(2026, 8, 22),
+        "gbif_created": date(2026, 10, 27),
+    }
+    assert bundle.content_hash(bundle.write(run_id="r2", data_through=later)) == first
     manifest["first_week"] = "2020-01-06"
     (path / "manifest.json").write_text(json.dumps(manifest))
     assert bundle.content_hash(path) != first
@@ -548,14 +554,65 @@ def _rewrite_2025(change):
 
 def test_content_hash_sees_season_and_detail_changes(store):
     first = bundle.content_hash(bundle.write(data_through=THROUGH))
-    # season file only: one p moves by 0.1 (p_lo and p_hi stay the same)
-    _rewrite_2025(lambda df: df.with_columns(p=pl.col("p").shift(1).fill_null(0.3)))
+    # season file only: p moves inside its interval (p_lo and p_hi stay the same; the bundle
+    # stays valid, which ``write`` now checks)
+    _rewrite_2025(lambda df: df.with_columns(p=(pl.col("p_lo") + pl.col("p_hi")) / 2))
     second = bundle.content_hash(bundle.write(data_through=THROUGH))
     assert second != first
     # detail file only: rain moves by 50 mm
     _rewrite_2025(lambda df: df.with_columns(p_28d=pl.col("p_28d") + 50))
     third_path = bundle.write(data_through=THROUGH)
     assert bundle.content_hash(third_path) not in (first, second)
+
+
+@pytest.mark.parametrize(
+    ("name", "change"),
+    [
+        ("2026.json.gz", lambda s: s["weeks"][0].update(label="retro")),
+        ("2025.json.gz", lambda s: s["finds"].pop()),
+        ("2025.json.gz", lambda s: s["outside_aoa"][0].append(3)),
+    ],
+)
+def test_content_hash_sees_labels_finds_and_masks(store, name, change):
+    path = bundle.write(data_through=THROUGH)
+    first = bundle.content_hash(path)
+    season = _read(path / "seasons" / name)
+    change(season)
+    _write_gz(path / "seasons" / name, season)
+    assert bundle.content_hash(path) != first
+
+
+def test_content_hash_sees_a_live_file_change(store):
+    path = bundle.write(data_through=THROUGH)
+    first = bundle.content_hash(path)
+    manifest = json.loads((path / "manifest.json").read_text())
+    manifest["live_sha256"][WEEKS_B[0].isoformat()] = "0" * 64
+    (path / "manifest.json").write_text(json.dumps(manifest))
+    assert bundle.content_hash(path) != first
+
+
+def test_write_validates_before_the_swap_and_keeps_the_old_bundle(store, monkeypatch):
+    path = bundle.write(run_id="old", data_through=THROUGH)
+    before = {f.relative_to(path): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+    monkeypatch.setattr(bundle, "SEASON_MAX_GZIP_BYTES", 10)
+    with pytest.raises(bundle.BundleInvalid) as invalid:
+        bundle.write(run_id="new", data_through=THROUGH)
+    assert invalid.value.errors and all("bytes" in e for e in invalid.value.errors)
+    after = {f.relative_to(path): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+    assert before == after
+    assert [p.name for p in path.parent.iterdir() if p.name.startswith(".")] == []
+
+
+def test_cli_bundle_reports_an_invalid_write(store, capsys, monkeypatch):
+    from rovellons import cli
+
+    monkeypatch.setattr(bundle, "_data_through", lambda: THROUGH)
+    monkeypatch.setattr(bundle, "SEASON_MAX_GZIP_BYTES", 10)
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["bundle"])
+    assert stop.value.code == 1
+    assert "2025.json.gz" in capsys.readouterr().out
+    assert not bundle.bundle_dir().exists()
 
 
 def test_validate_requires_every_live_week_in_live_sha256(store):

@@ -8,7 +8,11 @@ from datetime import date
 def _bundle(validate_only: bool) -> None:
     from rovellons import bundle
 
-    path = bundle.bundle_dir() if validate_only else bundle.write()
+    try:
+        path = bundle.bundle_dir() if validate_only else bundle.write()
+    except bundle.BundleInvalid as invalid:
+        print("\n".join(invalid.errors))
+        raise SystemExit(1) from None
     errors = bundle.validate(path)
     if errors:
         print("\n".join(errors))

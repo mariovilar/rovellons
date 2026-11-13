@@ -10,24 +10,35 @@ One call, run daily by a scheduler, goes through these steps in this order:
    what can be computed, so a week is never computed from partial data [INF]. GBIF is not
    requested here (the weekly workflow does it).
    Then the **overlap gate**: when a CDS tail exists, ``era5land.tail_overlap()``; a failure on at
-   least one shared day blocks. It runs in every run with a tail, not only after a refresh, so
-   that a disagreement keeps blocking until someone looks at it; without a shared day nothing is
-   verified and nothing blocks. The gate sits before any file of the forecast store is written,
-   so a run blocked on it writes no hindcast, no live file and no bundle.
+   least one shared day blocks. It runs in every run with a tail, not only after a refresh. After
+   a refresh ``load_daily`` serves the days up to ``edh_end`` from the Earth Data Hub files, but
+   the later tail days come from the same source as the days that disagreed and were never
+   compared [INF], so the block stays until a person checks and deletes ``cds_tail.nc`` (the
+   reason says so). Without a shared day nothing is verified and nothing blocks. The gate sits
+   before any file of the forecast store is written, so a run blocked on it writes no hindcast,
+   no live file and no bundle.
 2. ``rain_arms.extend_xema(rain_arms.last_complete_day())``.
 3. ``table.build(today)`` with the newest GBIF downloads.
 4. ``weather_end = min(XEMA last complete day, era5land.weather_end())``;
-   ``last_week = forecast.last_forecast_week(weather_end)``.
+   ``last_week = forecast.last_forecast_week(weather_end)``. When ``last_week`` is before the
+   week ``today`` allows (``last_forecast_week(today − 1 day)``), ``waiting`` says which week waits
+   for which input, whatever the status. A ``last_week`` earlier than the newest live week blocks
+   here, before the store changes (a XEMA revision thinned days that were complete).
 5. Predict seasons (season by season, never all at once) and write their hindcasts: all of them
-   in a full run (``full``, no hindcast, or no saved push baseline), else the season of
-   ``last_week``, the one before and any missing one. Other seasons only get their counts
-   refreshed from the new table. A full run first computes the push baseline from the training
-   seasons and saves it to ``forecast/model/push_baseline.parquet``.
+   in a full run, else the season of ``last_week``, the one before and any missing one. Other
+   seasons only get their counts refreshed from the new table. A run is full with ``full``, with
+   no hindcast, no saved push baseline, or a ``forecast/model/store_provenance.json`` that is
+   missing or names another frozen pickle, ``aoa.npz`` or frozen ``cells.json`` (SHA-256). A
+   full run removes that file first, computes the push baseline from the training seasons, saves
+   it to ``forecast/model/push_baseline.parquet``, and writes the provenance file only after every
+   season is written, so a crashed full run is followed by another full run.
 6. Write each week of a season >= 2026 up to ``last_week`` that has no live file, with
    ``computed_at = _now()``. An existing live file is never opened for writing.
-7. ``bundle.write`` then ``bundle.validate``.
-8. ``changed``: the bundle's ``content_hash`` differs from the latest earlier run log's
-   ``bundle_hash`` (or there is none).
+7. ``bundle.write``, which validates the new bundle before swapping it in; an invalid one blocks
+   and leaves the previous bundle.
+8. ``changed``: the bundle's ``content_hash`` (which ignores the input dates) differs from the
+   ``bundle_hash`` of the latest earlier ``published`` or ``no-change`` log (or there is none).
+   Failed and blocked logs carry no hash.
 
 The run log is written by ``forecast_store.write_run`` in every outcome. ``UpdateBlocked`` is
 raised after a blocked log; an unexpected exception is logged as ``failed`` and re-raised. The
@@ -35,6 +46,8 @@ clock is ``_now()`` (real UTC); ``today`` only drives the date logic. Credential
 log or a reason: known credential values and URL user info are redacted from error texts.
 """
 
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -215,7 +228,13 @@ def _overlap_gate(log: dict) -> None:
     result = era5land.tail_overlap()
     log["tail_overlap"] = result
     if result["days"] and not result["ok"]:
-        raise _Blocked("temperature overlap")
+        raise _Blocked(
+            f"temperature overlap: {result['days']} shared days, "
+            f"max |Δtmax| {result['max_abs_tmax_k']:.2f} K, "
+            f"max |Δtmin| {result['max_abs_tmin_k']:.2f} K "
+            f"(limit {era5land.TEMP_OVERLAP_MAX_K} K); "
+            f"check {era5land.TAIL_FILE}, then delete it so the tail is fetched again"
+        )
 
 
 # --- step 5: predictions ----------------------------------------------------------------------
@@ -268,13 +287,46 @@ def _old_weeks(season: int) -> set[date]:
     return set(pl.read_parquet(path, columns=["week_start"])["week_start"].to_list())
 
 
+def _provenance_path() -> Path:
+    return fs.root() / "model" / "store_provenance.json"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _provenance() -> dict:
+    """What the hindcast store was predicted with: the frozen pickle, the AOA and the cells."""
+    return {
+        "pickle_sha256": frozen.manifest()["pickle_sha256"],
+        "aoa_sha256": _sha256(aoa.aoa_path()),
+        "cells_sha256": _sha256(frozen.frozen_dir() / "cells.json"),
+    }
+
+
+def _stored_provenance() -> dict | None:
+    path = _provenance_path()
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
+def _write_provenance(provenance: dict) -> None:
+    path = _provenance_path()
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(json.dumps(provenance, indent=2))
+    os.replace(tmp, path)
+
+
 def _hindcast(log: dict, last_week: date, full: bool) -> None:
     model, area = _load_models()
     first, last = _season(weather.FIRST_WEEK), _season(last_week)
     seasons = range(first, last + 1)
     existing = _hindcast_seasons()
-    full = full or not existing or not _baseline_path().is_file()
+    provenance = _provenance()
+    full = (
+        full or not existing or not _baseline_path().is_file() or _stored_provenance() != provenance
+    )
     if full:
+        _provenance_path().unlink(missing_ok=True)  # until every season is written again
         todo = list(seasons)
         baseline = _computed_baseline(model, last_week)
         _save_baseline(baseline)
@@ -297,6 +349,8 @@ def _hindcast(log: dict, last_week: date, full: bool) -> None:
         if span is not None:
             fs.refresh_counts(season, forecast._counts(*span, cells))
     log["weeks_added"] = _iso(sorted(added))
+    if full:
+        _write_provenance(provenance)
 
 
 # --- step 6: live weeks -----------------------------------------------------------------------
@@ -324,16 +378,16 @@ def _publish(log: dict) -> str:
         path = bundle.write(run_id=log["run_id"])
     except bundle.BandsMissing as exc:
         raise _Blocked("bands missing: run rovellons freeze bands") from exc
-    errors = bundle.validate(path)
-    if errors:
-        reason = _scrub("bundle invalid: " + "; ".join(errors[:5]))
-        raise _Blocked(reason[:BUNDLE_REASON_CHARS])
+    except bundle.BundleInvalid as exc:  # the previous bundle stays on disk
+        reason = _scrub("bundle invalid: " + "; ".join(exc.errors[:5]))
+        raise _Blocked(reason[:BUNDLE_REASON_CHARS]) from exc
     return bundle.content_hash(path)
 
 
 def _previous_hash() -> str | None:
+    """The hash of the latest earlier run that wrote a valid bundle."""
     for run in reversed(fs.read_runs()):
-        if run.get("bundle_hash"):
+        if run.get("status") in ("published", "no-change") and run.get("bundle_hash"):
             return run["bundle_hash"]
     return None
 
@@ -341,7 +395,7 @@ def _previous_hash() -> str | None:
 def _waiting(last_week: date, xema_last: date, era5_end: date) -> str:
     nxt = last_week + timedelta(days=7)
     return (
-        f"no change: the week of {nxt} needs weather to {nxt - timedelta(days=1)}; "
+        f"the week of {nxt} needs weather to {nxt - timedelta(days=1)}; "
         f"temperature (ERA5-Land) ends {era5_end}, rain (XEMA) is complete to {xema_last}"
     )
 
@@ -372,6 +426,14 @@ def _steps(log: dict, today: date, full: bool, fetch: bool) -> None:
 
     last_week = forecast.last_forecast_week(min(xema_last, era5_end))
     log["last_week"] = last_week.isoformat()
+    if last_week < forecast.last_forecast_week(today - timedelta(days=1)):
+        log["waiting"] = _waiting(last_week, xema_last, era5_end)
+    live = fs.live_weeks()
+    if live and last_week < live[-1]:
+        raise _Blocked(
+            f"weather end moved back: last computable week {last_week}, newest live week "
+            f"{live[-1]} (rain complete to {xema_last}, temperature to {era5_end})"
+        )
     _hindcast(log, last_week, full)
     _live(log, last_week)
 
@@ -380,7 +442,7 @@ def _steps(log: dict, today: date, full: bool, fetch: bool) -> None:
     log["changed"] = previous is None or previous != log["bundle_hash"]
     log["status"] = "published" if log["changed"] else "no-change"
     if not log["changed"]:
-        log["reason"] = _waiting(last_week, xema_last, era5_end)
+        log["reason"] = "no change: " + _waiting(last_week, xema_last, era5_end)
 
 
 def _finish(log: dict) -> None:
@@ -414,6 +476,7 @@ def run(today: date | None = None, full: bool = False, fetch: bool = True) -> di
         "edh_refreshed": False,
         "tail_overlap": None,
         "last_week": None,
+        "waiting": None,
         "weeks_added": [],
         "live_written": [],
         "seasons_recomputed": [],
@@ -429,7 +492,12 @@ def run(today: date | None = None, full: bool = False, fetch: bool = True) -> di
         _finish(log)
         raise UpdateBlocked(str(blocked), log) from blocked.__cause__
     except Exception as exc:
-        log |= {"status": "failed", "reason": _error_text(exc)}
+        log |= {
+            "status": "failed",
+            "reason": _error_text(exc),
+            "bundle_hash": None,
+            "changed": False,
+        }
         _finish(log)
         raise
     _finish(log)
@@ -446,4 +514,6 @@ def summary(log: dict) -> dict:
         "weeks_added": len(log["weeks_added"]),
         "live_written": len(log["live_written"]),
         "bundle_hash": log["bundle_hash"],
+        "waiting": log["waiting"],
+        "fetch_errors": sorted(log["fetch_errors"]),
     }
