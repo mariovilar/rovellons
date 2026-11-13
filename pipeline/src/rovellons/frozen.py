@@ -313,13 +313,32 @@ def check_reference(gam: LogisticGAM) -> float:
     return float(np.max(np.abs(gam.predict_proba(X) - p)))
 
 
+def sidecar_path() -> Path:
+    """``m2_model.rebuilt.json``, written by ``rebuild`` beside the pickle it refitted."""
+    return model_path().with_name("m2_model.rebuilt.json")
+
+
 def load() -> FrozenM2:
+    """The frozen model, after two checks.
+
+    The pickle's SHA-256 must equal the manifest's, or the sidecar's when ``rebuild`` wrote one
+    (a refit on another machine pickles to other bytes [INF]). The reference predictions must
+    match within ``REFERENCE_TOL``; only a sidecar pickle whose sidecar says
+    ``accepted_differences`` may differ, and then by at most the sidecar's ``reference_max_abs``.
+    The returned manifest is always the committed one.
+    """
     manifest = _read("manifest")
     path = model_path()
-    if _sha256(path) != manifest["pickle_sha256"]:
+    sidecar = json.loads(sidecar_path().read_text()) if sidecar_path().is_file() else None
+    digest = _sha256(path)
+    rebuilt = sidecar is not None and digest == sidecar["pickle_sha256"]
+    if digest != manifest["pickle_sha256"] and not rebuilt:
         raise FrozenMismatch(f"{path} differs from the manifest's pickle_sha256")
     gam = pickle.loads(path.read_bytes())  # noqa: S301 - our own artifact, see module docstring
+    tol = REFERENCE_TOL
+    if rebuilt and sidecar["accepted_differences"]:
+        tol = max(tol, float(sidecar["reference_max_abs"]))
     diff = check_reference(gam)
-    if not diff <= REFERENCE_TOL:
-        raise FrozenMismatch(f"reference predictions differ by {diff:.3g} (> {REFERENCE_TOL})")
+    if not diff <= tol:
+        raise FrozenMismatch(f"reference predictions differ by {diff:.3g} (> {tol})")
     return FrozenM2(gam, list(manifest["smooth"]), tuple(manifest["lams"]), manifest)

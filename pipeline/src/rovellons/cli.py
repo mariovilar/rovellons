@@ -3,6 +3,7 @@
 import argparse
 import json
 from datetime import date
+from pathlib import Path
 
 
 def _bundle(validate_only: bool) -> None:
@@ -155,6 +156,21 @@ def main(argv: list[str] | None = None) -> None:
     )
     up.add_argument("--full", action="store_true", help="re-predict every season")
     up.add_argument("--no-fetch", action="store_true", help="use the data on disk; no network")
+    rb = sub.add_parser(
+        "rebuild",
+        help="rebuild the whole forecast state from public sources into a new data root",
+    )
+    rb.add_argument("--root", type=Path, required=True, help="the new, empty data root")
+    rb.add_argument(
+        "--accept-differences",
+        action="store_true",
+        help="go on when the refit differs from the frozen reference (log it in the changelog)",
+    )
+    rb.add_argument(
+        "--chunk-days",
+        type=int,
+        help="days per interpolation chunk of the rain step (default: rebuild.CHUNK_DAYS)",
+    )
     bd = sub.add_parser("bundle", help="write and validate the web data bundle")
     bd.add_argument("--validate-only", action="store_true", help="only validate the bundle")
     ct = sub.add_parser("contract", help="the bundle's JSON Schemas (contracts/bundle/)")
@@ -336,6 +352,23 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(update.summary(blocked.log)))
             raise SystemExit(2) from None
         print(json.dumps(update.summary(log)))
+    elif args.command == "rebuild":
+        from rovellons import rebuild, update
+
+        try:
+            log = rebuild.run(
+                args.root,
+                accept_differences=args.accept_differences,
+                chunk_days=args.chunk_days or rebuild.CHUNK_DAYS,
+            )
+        except rebuild.RebuildMismatch as mismatch:
+            print(json.dumps(rebuild.summary(mismatch.log)))
+            raise SystemExit(3) from None
+        except update.UpdateBlocked as blocked:
+            blocked_summary = {"status": "blocked", "update_run_id": blocked.log.get("run_id")}
+            print(json.dumps(blocked_summary | {"reason": str(blocked)}))
+            raise SystemExit(2) from None
+        print(json.dumps(rebuild.summary(log)))
     elif args.command == "bundle":
         _bundle(args.validate_only)
     elif args.command == "contract":

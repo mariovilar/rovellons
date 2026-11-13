@@ -2,6 +2,7 @@
 
 import json
 import math
+import pickle
 from datetime import date, timedelta
 
 import h3
@@ -141,3 +142,86 @@ def test_forest_cells_threshold(synthetic):
     )
     frozen.write_cells(cells)
     assert frozen.forest_cells()["forest_share"].to_list() == [0.10, 0.5]
+
+
+# --- a rebuilt pickle (rebuild.py): sidecar m2_model.rebuilt.json ---------------------------------
+
+
+def _rebuilt(synthetic, **sidecar):
+    """Freeze, then replace the pickle by one with other bytes (protocol 4) and a sidecar."""
+    frozen.freeze()
+    path = frozen.model_path()
+    gam = pickle.loads(path.read_bytes())  # noqa: S301 - written just above
+    path.write_bytes(pickle.dumps(gam, protocol=4))
+    meta = {
+        "pickle_sha256": frozen._sha256(path),
+        "created": "2026-11-13T10:00:00+00:00",
+        "reference_max_abs": 0.0,
+        "clim_tmax_max_abs": 0.0,
+        "stations_equal": True,
+        "accepted_differences": False,
+    } | sidecar
+    path.with_name("m2_model.rebuilt.json").write_text(json.dumps(meta))
+    return path
+
+
+def _shift_reference(synthetic, delta: float) -> None:
+    path = synthetic / "reference.json"
+    ref = json.loads(path.read_text())
+    ref["rows"][0]["p"] += delta
+    path.write_text(json.dumps(ref, indent=2) + "\n")
+
+
+def test_load_refuses_other_pickle_without_sidecar(synthetic):
+    path = _rebuilt(synthetic)
+    path.with_name("m2_model.rebuilt.json").unlink()
+    with pytest.raises(frozen.FrozenMismatch, match="pickle_sha256"):
+        frozen.load()
+
+
+def test_load_accepts_the_sidecar_pickle_and_keeps_the_committed_manifest(synthetic):
+    path = _rebuilt(synthetic)
+    committed = json.loads((synthetic / "manifest.json").read_text())
+    assert frozen._sha256(path) != committed["pickle_sha256"]
+    loaded = frozen.load()
+    assert loaded.manifest == committed
+    assert frozen.manifest() == committed
+
+
+def test_load_refuses_a_pickle_that_matches_neither_hash(synthetic):
+    path = _rebuilt(synthetic)
+    data = bytearray(path.read_bytes())
+    data[-5] ^= 1
+    path.write_bytes(bytes(data))
+    with pytest.raises(frozen.FrozenMismatch, match="pickle_sha256"):
+        frozen.load()
+
+
+def test_sidecar_does_not_loosen_the_reference_check(synthetic):
+    _rebuilt(synthetic, reference_max_abs=1e-3, accepted_differences=False)
+    _shift_reference(synthetic, 1e-6)
+    with pytest.raises(frozen.FrozenMismatch, match="reference"):
+        frozen.load()
+
+
+def test_accepted_differences_allow_up_to_the_recorded_maximum(synthetic):
+    _rebuilt(synthetic, reference_max_abs=2e-6, accepted_differences=True)
+    _shift_reference(synthetic, 1e-6)
+    assert frozen.load().gam is not None
+
+
+def test_accepted_differences_refuse_more_than_the_recorded_maximum(synthetic):
+    _rebuilt(synthetic, reference_max_abs=5e-7, accepted_differences=True)
+    _shift_reference(synthetic, 1e-6)
+    with pytest.raises(frozen.FrozenMismatch, match="reference"):
+        frozen.load()
+
+
+def test_committed_pickle_keeps_the_strict_tolerance_beside_a_sidecar(synthetic):
+    frozen.freeze()
+    path = frozen.model_path()
+    meta = {"pickle_sha256": "0" * 64, "reference_max_abs": 1.0, "accepted_differences": True}
+    path.with_name("m2_model.rebuilt.json").write_text(json.dumps(meta))
+    _shift_reference(synthetic, 1e-6)
+    with pytest.raises(frozen.FrozenMismatch, match="reference"):
+        frozen.load()

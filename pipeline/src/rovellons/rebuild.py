@@ -1,0 +1,284 @@
+"""``rovellons rebuild``: if the stored state is ever lost, rebuild it from public sources.
+
+Into a fresh data root (``ROVELLONS_DATA`` is set to it for the call and restored afterwards, also
+on error; a root that already holds files is refused) the run goes through these steps:
+
+1. boundary and DEM; 2. the two frozen GBIF downloads by their manifest keys; 3. ERA5-Land
+precipitation and temperature (Earth Data Hub); 4. the XEMA mirror (full); 5. the weekly table with
+the frozen GBIF keys; 6. elevation; 7. folds; 8. ``rain_xema.nc`` to ``FROZEN_END`` with the frozen
+stations; 9. the M2 refit (``frozen.fit_m2``, the only fit) and its comparison with the frozen
+reference; 10. the rebuilt pickle, its sidecar ``m2_model.rebuilt.json`` and the AOA; 11. new GBIF
+downloads for both queries (requested together; ``gbif.fetch`` waits for each); 12.
+``update.run(full=True)``.
+
+The gate is the comparison (``compare``): the refit's predictions on the frozen reference rows,
+the study cells' ``clim_tmax`` (the folds file) and the XEMA station list must equal the frozen
+ones within ``frozen.REFERENCE_TOL``. Another machine pickles to other bytes [INF], so the
+sidecar carries the rebuilt pickle's SHA-256 and ``frozen.load`` accepts it. A mismatch stops the
+run (``RebuildMismatch``) unless ``accept_differences``; the acceptance is then recorded in the
+sidecar and in the log, and the owner must log it in ``docs/research/changelog.md`` (the log's
+``reminder`` says so).
+
+A log ``forecast/runs/rebuild-<run_id>.json`` is written in every outcome: the steps with seconds
+and peak resident memory so far, the comparison (with the five largest reference differences when
+it is not ok), the final update's run id and status. Error texts are scrubbed of credentials.
+The final evaluation is never touched: this module does not import ``rovellons.final``.
+"""
+
+import json
+import os
+import pickle
+import resource
+import sys
+import time
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+from pygam import LogisticGAM
+
+from rovellons import aoa, frozen, paths, rain_arms, splits, table, terrain, update
+from rovellons import forecast_store as fs
+from rovellons.ingest import boundary, dem, era5land, gbif, xema
+
+ENV = "ROVELLONS_DATA"
+CHUNK_DAYS = 1500  # days per interpolation chunk of the rain step (peak memory, see the report)
+WORST = 5  # reference differences listed when the comparison is not ok
+REMINDER = (
+    "differences accepted: record the acceptance and the numbers in docs/research/changelog.md"
+)
+
+
+class RebuildMismatch(Exception):
+    """The refit does not reproduce the frozen reference; ``log`` is the written run log."""
+
+    def __init__(self, reason: str, log: dict):
+        super().__init__(reason)
+        self.log = log
+
+
+def _peak_rss_bytes() -> int:
+    """Peak resident memory of this process so far (macOS reports bytes, Linux kilobytes)."""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return int(peak if sys.platform == "darwin" else peak * 1024)
+
+
+def compare(
+    rebuilt_gam: LogisticGAM, rebuilt_cells: pl.DataFrame, rebuilt_stations: list[str]
+) -> dict:
+    """Rebuilt against frozen: reference predictions, ``clim_tmax`` of the cells, station list.
+
+    ``rebuilt_cells`` has the columns ``cell`` and ``clim_tmax``. Another cell set gives an
+    infinite ``clim_tmax_max_abs``. ``ok`` needs both maxima <= ``REFERENCE_TOL`` and equal
+    stations.
+    """
+    reference = frozen.check_reference(rebuilt_gam)
+    want = frozen.cells().select("cell", "clim_tmax").sort("cell")
+    got = rebuilt_cells.select("cell", "clim_tmax").sort("cell")
+    if want["cell"].to_list() == got["cell"].to_list():
+        clim = float(np.max(np.abs(want["clim_tmax"].to_numpy() - got["clim_tmax"].to_numpy())))
+    else:
+        clim = float("inf")
+    equal = sorted(rebuilt_stations) == sorted(frozen.xema_stations())
+    ok = reference <= frozen.REFERENCE_TOL and clim <= frozen.REFERENCE_TOL and equal
+    return {
+        "reference_max_abs": reference,
+        "clim_tmax_max_abs": clim,
+        "stations_equal": equal,
+        "ok": bool(ok),
+    }
+
+
+def _largest_differences(gam: LogisticGAM, n: int = WORST) -> list[dict]:
+    ref = frozen._read("reference")
+    X = np.array([r["x"] for r in ref["rows"]], dtype=float)
+    expected = np.array([r["p"] for r in ref["rows"]], dtype=float)
+    got = gam.predict_proba(X)
+    worst = np.argsort(-np.abs(got - expected), kind="stable")[:n]
+    return [
+        {
+            "cell": ref["rows"][i]["cell"],
+            "week_start": ref["rows"][i]["week_start"],
+            "expected": float(expected[i]),
+            "got": float(got[i]),
+        }
+        for i in worst
+    ]
+
+
+@contextmanager
+def _step(log: dict, name: str):
+    """Time ``name``; a step that raises is remembered in ``log["failed_step"]``."""
+    started = time.monotonic()
+    try:
+        yield
+    except BaseException:
+        log["failed_step"] = name
+        raise
+    log["steps"].append(
+        {
+            "step": name,
+            "seconds": round(time.monotonic() - started, 3),
+            "peak_rss_bytes": _peak_rss_bytes(),
+        }
+    )
+
+
+def _write_pickle(gam: LogisticGAM) -> Path:
+    path = frozen.model_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(pickle.dumps(gam, protocol=5))
+    part.replace(path)
+    return path
+
+
+def _write_sidecar(pickle_path: Path, comparison: dict, accepted: bool) -> None:
+    sidecar = {
+        "pickle_sha256": frozen._sha256(pickle_path),
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+        "reference_max_abs": comparison["reference_max_abs"],
+        "clim_tmax_max_abs": comparison["clim_tmax_max_abs"],
+        "stations_equal": comparison["stations_equal"],
+        "accepted_differences": accepted,
+    }
+    frozen.sidecar_path().write_text(json.dumps(sidecar, indent=2) + "\n")
+
+
+def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
+    manifest = frozen.manifest()
+    keys = {q: manifest["gbif"][q]["key"] for q in gbif.QUERIES}
+
+    with _step(log, "boundary_dem"):
+        boundary.download()
+        dem.fetch()
+    with _step(log, "gbif_frozen"):
+        for query, key in keys.items():
+            gbif.fetch(query, key)
+    with _step(log, "era5land"):
+        era5land.fetch_precip()
+        era5land.fetch_temperature()
+    with _step(log, "xema"):
+        xema.fetch()
+    with _step(log, "table"):
+        table.build(update._now().date(), keys)
+    with _step(log, "elevation"):
+        terrain.build()
+    with _step(log, "folds"):
+        splits.build()
+    with _step(log, "rain"):
+        rain_arms.build_xema(
+            rain_arms.FROZEN_END, stations=frozen.xema_stations(), chunk_days=chunk_days
+        )
+
+    with _step(log, "refit"):
+        rows = frozen.training_rows()
+        gam, log["training"] = frozen.fit_m2(rows)
+        folds = pl.read_parquet(
+            paths.processed() / "h3r7_folds.parquet", columns=["cell", "clim_tmax"]
+        )
+        comparison = compare(gam, folds, frozen._stations())
+        if not comparison["ok"]:
+            comparison["largest_differences"] = _largest_differences(gam)
+        log["comparison"] = comparison
+    if not comparison["ok"]:
+        if not accept_differences:
+            raise RebuildMismatch("the refit does not reproduce the frozen reference", log)
+        log["accepted_differences"] = True
+        log["reminder"] = REMINDER
+
+    with _step(log, "model_and_aoa"):
+        _write_sidecar(_write_pickle(gam), comparison, log["accepted_differences"])
+        aoa.save(aoa.fit(rows))
+    with _step(log, "gbif_newest"):
+        new = {q: gbif.request(q) for q in gbif.QUERIES}
+        for query, key in new.items():
+            gbif.fetch(query, key)
+    with _step(log, "update"):
+        try:
+            done = update.run(full=True)
+        except update.UpdateBlocked as blocked:
+            log["update"] = {
+                "run_id": blocked.log.get("run_id"),
+                "status": blocked.log.get("status"),
+                "reason": update._scrub(str(blocked)),
+            }
+            raise
+        log["update"] = {"run_id": done["run_id"], "status": done["status"]}
+
+
+def _run(accept_differences: bool, chunk_days: int | None) -> dict:
+    log = {
+        "run_id": fs.new_run_id(),
+        "started": datetime.now(UTC).isoformat(),
+        "finished": None,
+        "chunk_days": chunk_days,
+        "steps": [],
+        "training": None,
+        "comparison": None,
+        "accepted_differences": False,
+        "update": None,
+        "status": None,
+        "reason": None,
+        "failed_step": None,
+    }
+    try:
+        _steps(log, accept_differences, chunk_days)
+        log["status"] = "ok"
+    except RebuildMismatch as mismatch:
+        log |= {"status": "mismatch", "reason": str(mismatch)}
+        raise
+    except update.UpdateBlocked as blocked:
+        log |= {"status": "blocked", "reason": update._scrub(str(blocked))}
+        raise
+    except Exception as exc:
+        log |= {"status": "failed", "reason": update._error_text(exc)}
+        raise
+    finally:
+        log["finished"] = datetime.now(UTC).isoformat()
+        dest = fs.root() / "runs" / f"rebuild-{log['run_id']}.json"
+        fs._publish_new(lambda tmp: tmp.write_text(json.dumps(log, indent=2)), dest)
+    return log
+
+
+def run(root: Path, accept_differences: bool = False, chunk_days: int | None = CHUNK_DAYS) -> dict:
+    """Rebuild everything into the new data root ``root``; return the run log.
+
+    Raises ``ValueError`` for a ``root`` that exists and is not an empty directory,
+    ``RebuildMismatch`` (log in ``.log``) when the comparison is not ok and the differences are
+    not accepted, ``update.UpdateBlocked`` when the final update is blocked, and any other error
+    of a step after logging it. ``ROVELLONS_DATA`` is restored in every case.
+    """
+    root = Path(root).resolve()
+    if root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise ValueError(f"{root} is not empty: a rebuild never writes into existing state")
+    root.mkdir(parents=True, exist_ok=True)
+    previous = os.environ.get(ENV)
+    os.environ[ENV] = str(root)
+    try:
+        return _run(accept_differences, chunk_days)
+    finally:
+        if previous is None:
+            os.environ.pop(ENV, None)
+        else:
+            os.environ[ENV] = previous
+
+
+def summary(log: dict) -> dict:
+    """The short form the command line prints."""
+    comparison = log["comparison"] and {
+        k: v for k, v in log["comparison"].items() if k != "largest_differences"
+    }
+    return {
+        "run_id": log["run_id"],
+        "status": log["status"],
+        "reason": log["reason"],
+        "failed_step": log["failed_step"],
+        "comparison": comparison,
+        "accepted_differences": log["accepted_differences"],
+        "reminder": log.get("reminder"),
+        "update": log["update"],
+        "peak_rss_bytes": max((s["peak_rss_bytes"] for s in log["steps"]), default=None),
+    }
