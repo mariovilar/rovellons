@@ -4,6 +4,7 @@ import json
 from datetime import date
 
 import polars as pl
+import pytest
 
 from rovellons.ingest import xema
 
@@ -155,3 +156,55 @@ def test_get_json_retries_then_raises(monkeypatch):
     else:
         raise AssertionError("expected HTTPError")
     assert len(calls) == xema.RETRIES + 1
+
+
+def _seed_daily(out, rows):
+    out.mkdir(parents=True)
+    for code in xema.VARIABLES:
+        xema._daily_page([daily_row("VK", code, d, v) for d, v in rows]).write_parquet(
+            out / f"daily_{code}.parquet"
+        )
+
+
+def test_fetch_since_replaces_only_new_dates(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    out = tmp_path / "raw" / "xema"
+    _seed_daily(out, [("2026-10-01", "1.0"), ("2026-10-02", "2.0"), ("2026-10-03", "3.0")])
+    seen = []
+
+    def fake(dataset, params):
+        seen.append(params["$where"])
+        code = params["$where"].split("'")[1]
+        if params["$offset"]:
+            return []
+        return [
+            daily_row("VK", code, "2026-10-03", "30.0"),
+            daily_row("VK", code, "2026-10-05", "50.0"),
+        ]
+
+    monkeypatch.setattr(xema, "_get_json", fake)
+    assert xema.fetch_since(date(2026, 10, 3)) == out
+    assert all("data_lectura >= '2026-10-03T00:00:00.000'" in w for w in seen)
+    df = pl.read_parquet(out / "daily_1300.parquet")
+    assert df["data_lectura"].dt.day().to_list() == [1, 2, 3, 5]
+    assert df["valor"].to_list() == [1.0, 2.0, 30.0, 50.0]
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["variables"]["1001"] == {"rows": 4, "max_date": "2026-10-05"}
+    assert not list(out.glob("*.part"))
+
+
+def test_fetch_since_failure_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    out = tmp_path / "raw" / "xema"
+    _seed_daily(out, [("2026-10-01", "1.0")])
+    before = {p.name: p.read_bytes() for p in out.glob("*.parquet")}
+
+    def fake(dataset, params):
+        if "'1002'" in params["$where"]:
+            raise OSError("down")
+        return [daily_row("VK", params["$where"].split("'")[1], "2026-10-02", "2.0")]
+
+    monkeypatch.setattr(xema, "_get_json", fake)
+    with pytest.raises(OSError):
+        xema.fetch_since(date(2026, 10, 2))
+    assert {p.name: p.read_bytes() for p in out.glob("*.parquet")} == before

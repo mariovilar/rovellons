@@ -62,8 +62,13 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument(
         "--end",
         type=date.fromisoformat,
-        default=date(2026, 7, 31),
-        help="last day of M2's XEMA rain (rain-xema, ADR-0021; default: end of the test seasons)",
+        help="last day of M2's XEMA rain (rain-xema, ADR-0021; default: 2026-07-31, the end of "
+        "the test seasons; required with --extend)",
+    )
+    b.add_argument(
+        "--extend",
+        action="store_true",
+        help="rain-xema: extend rain_xema.nc to --end with the frozen stations and calibration",
     )
     e = sub.add_parser("evaluate", help="cross-validate on the training seasons (ADR-0015)")
     e.add_argument(
@@ -215,7 +220,12 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "build" and args.what == "rain-xema":
         from rovellons import rain_arms
 
-        print(rain_arms.build_xema(args.end))
+        if args.extend:
+            if args.end is None:
+                parser.error("build rain-xema --extend needs --end")
+            print(json.dumps(rain_arms.extend_xema(args.end), default=str))
+        else:
+            print(rain_arms.build_xema(args.end or rain_arms.FROZEN_END))
     elif args.command == "build":
         from rovellons import splits
 

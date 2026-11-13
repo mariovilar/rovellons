@@ -12,7 +12,7 @@ Raw ingestion only: one Parquet file per variable plus ``manifest.json`` under d
 import json
 import time
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -105,16 +105,7 @@ def _daily_page(rows: list[dict]) -> pl.DataFrame:
     )
 
 
-def fetch_daily() -> Path:
-    """Full history of each variable to ``daily_<code>.parquet``, plus ``manifest.json``."""
-    out = paths.raw("xema")
-    summary = {}
-    for code in VARIABLES:
-        frames = [_daily_page(p) for p in pages(DAILY, f"codi_variable='{code}'", "id")]
-        df = pl.concat(frames) if frames else _daily_page([])
-        _atomic_parquet(df, out / f"daily_{code}.parquet")
-        last = df["data_lectura"].max()
-        summary[code] = {"rows": df.height, "max_date": None if last is None else last.isoformat()}
+def _write_manifest(out: Path, summary: dict) -> None:
     manifest = {
         "retrieved": datetime.now(UTC).isoformat(timespec="seconds"),
         "datasets": {"daily": DAILY, "stations": STATIONS},
@@ -123,6 +114,45 @@ def fetch_daily() -> Path:
     tmp = out / "manifest.json.part"
     tmp.write_text(json.dumps(manifest, indent=2))
     tmp.replace(out / "manifest.json")
+
+
+def _summary(df: pl.DataFrame) -> dict:
+    last = df["data_lectura"].max()
+    return {"rows": df.height, "max_date": None if last is None else last.isoformat()}
+
+
+def fetch_daily() -> Path:
+    """Full history of each variable to ``daily_<code>.parquet``, plus ``manifest.json``."""
+    out = paths.raw("xema")
+    summary = {}
+    for code in VARIABLES:
+        frames = [_daily_page(p) for p in pages(DAILY, f"codi_variable='{code}'", "id")]
+        df = pl.concat(frames) if frames else _daily_page([])
+        _atomic_parquet(df, out / f"daily_{code}.parquet")
+        summary[code] = _summary(df)
+    _write_manifest(out, summary)
+    return out
+
+
+def fetch_since(since: date) -> Path:
+    """Replace the days from ``since`` on in each ``daily_<code>.parquet`` with fresh rows.
+
+    Rows with ``data_lectura < since`` are kept as they are. All variables are fetched before
+    any file is written, and each file is replaced atomically, so a failed fetch changes nothing.
+    """
+    out = paths.raw("xema")
+    merged = {}
+    for code in VARIABLES:
+        where = f"codi_variable='{code}' AND data_lectura >= '{since.isoformat()}T00:00:00.000'"
+        frames = [_daily_page(p) for p in pages(DAILY, where, "id")]
+        fresh = pl.concat(frames) if frames else _daily_page([])
+        old = pl.read_parquet(out / f"daily_{code}.parquet")
+        merged[code] = pl.concat(
+            [old.filter(pl.col("data_lectura") < since), fresh.select(old.columns)]
+        )
+    for code, df in merged.items():
+        _atomic_parquet(df, out / f"daily_{code}.parquet")
+    _write_manifest(out, {code: _summary(df) for code, df in merged.items()})
     return out
 
 
