@@ -190,6 +190,11 @@ def armb_params() -> interp.Params:
 # --- fitting, freezing, loading ---------------------------------------------------------------
 
 
+def training_rows() -> pl.DataFrame:
+    """The rows ``fit_m2`` fits on by default (with ``spatial_fold``); the fit is not run."""
+    return _training_rows()
+
+
 def fit_m2(rows: pl.DataFrame | None = None) -> tuple[LogisticGAM, dict]:
     """The M2 fit of the final evaluation: training seasons, ``SMOOTH``, ``LAMS``, XEMA rain."""
     rows = _training_rows() if rows is None else rows

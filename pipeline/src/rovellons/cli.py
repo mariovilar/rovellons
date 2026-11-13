@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> None:
         help="allow `evaluate final` to load the frozen test seasons; it runs once",
     )
     fz = sub.add_parser("freeze", help="fit and freeze the live model (ADR-0022)")
-    fz.add_argument("what", choices=["m2"])
+    fz.add_argument("what", choices=["m2", "aoa"], help="aoa: area of applicability of M2")
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
     x.add_argument("what", choices=["m1-reference"])
 
@@ -285,6 +285,18 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.run(), indent=2))
+    elif args.command == "freeze" and args.what == "aoa":
+        from rovellons import aoa, frozen
+
+        train = frozen.training_rows()
+        model = aoa.fit(train)
+        aoa.save(model)
+        summary = {
+            "training_rows": train.height,
+            "d_mean": model.d_mean,
+            "threshold": model.threshold,
+        }
+        print(json.dumps(summary, indent=2))
     elif args.command == "freeze":
         from rovellons import frozen
 

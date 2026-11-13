@@ -76,6 +76,11 @@ def test_freeze_then_load_round_trips(synthetic):
     assert loaded.smooth == frozen.SMOOTH and loaded.lams == frozen.LAMS
 
 
+def test_training_rows_are_the_fit_rows(synthetic):
+    rows = frozen.training_rows()
+    assert rows.height == frozen.fit_m2()[1]["rows"] == 300
+
+
 def test_frozen_files_and_inputs(synthetic):
     frozen.freeze()
     assert frozen.xema_stations() == ["a", "b"]
