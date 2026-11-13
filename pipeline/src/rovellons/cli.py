@@ -21,6 +21,12 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--end", type=date.fromisoformat)
     d = src.add_parser("era5-dry", help="ERA5-Land daily max VPD and wind (EDH hourly, H11)")
     d.add_argument("--end", type=date.fromisoformat)
+    tl = src.add_parser(
+        "era5-tail",
+        help="ERA5-Land live tail from the CDS (days after Earth Data Hub) into cds_tail.nc",
+    )
+    tl.add_argument("--start", type=date.fromisoformat, required=True)
+    tl.add_argument("--end", type=date.fromisoformat, required=True)
     so = src.add_parser("era5-soil", help="ERA5-Land daily Jun–Aug soil layer 1 (H12)")
     so.add_argument("--end", type=date.fromisoformat)
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
@@ -136,6 +142,10 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import era5land
 
             print(era5land.fetch_soil(args.end))
+        elif args.source == "era5-tail":
+            from rovellons.ingest import cds
+
+            print(f"last complete day: {cds.fetch_tail(args.start, args.end)}")
         elif args.source == "xema":
             from rovellons.ingest import xema
 

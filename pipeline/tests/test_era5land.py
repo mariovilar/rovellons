@@ -1,9 +1,14 @@
 """Daily Tmax/Tmin from hourly Earth Data Hub t2m (ADR-0013)."""
 
+import netrc
+import os
+import stat
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import polars as pl
 import pytest
 import xarray as xr
 
@@ -231,3 +236,281 @@ def test_daily_soil_means_full_days_only():
     # hours 19..42 since the start: mean 250 + 30.5
     assert float(out.stl1[0, 0, 0]) == pytest.approx(280.5)
     assert float(out.swvl1[0, 0, 0]) == pytest.approx(0.2)
+
+
+# --- live tail, catch-up and credentials (Task 3) ---
+
+
+def _edh_grid(root):
+    with xr.open_dataset(root / "raw" / "era5land" / "edh_t2m_daily.nc", engine="h5netcdf") as ds:
+        return ds.latitude.values.copy(), ds.longitude.values.copy()
+
+
+def _write_tail(root, first, last, dk=0.0, dtp=0.0, mutate=None):
+    """A ``cds_tail.nc`` on the EDH grid: EDH values on shared days, else those of the last day."""
+    raw = root / "raw" / "era5land"
+    with (
+        xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as t,
+        xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf") as p,
+    ):
+        days = pd.date_range(first, last, freq="D")
+        source = pd.DatetimeIndex(t.valid_time.values)
+        idx = [min(source.searchsorted(d), len(source) - 1) for d in days]
+        ds = xr.Dataset(
+            {
+                "tmax": (t.tmax.dims, t.tmax.values[idx] + dk),
+                "tmin": (t.tmin.dims, t.tmin.values[idx] + dk),
+                "tp": (p.tp.dims, p.tp.values[idx] + dtp),
+            },
+            coords={
+                "valid_time": days,
+                "latitude": t.latitude.values,
+                "longitude": t.longitude.values,
+            },
+        ).astype("float32")
+    if mutate:
+        mutate(ds)
+    ds.to_netcdf(raw / "cds_tail.nc", engine="h5netcdf")
+    return ds
+
+
+def test_load_daily_without_tail_has_no_tail_entry(data_root):
+    daily, prov = era5land.load_daily()
+    assert "tail" not in prov
+    assert prov["last_day"] == "1997-03-31"
+
+
+def test_load_daily_appends_tail_after_edh_end(data_root):
+    base, base_prov = era5land.load_daily()
+    _write_tail(data_root, "1997-03-25", "1997-04-05", dk=0.2)
+    daily, prov = era5land.load_daily()
+    assert prov["last_day"] == "1997-04-05"
+    assert prov["tail"] == {
+        "source": "CDS reanalysis-era5-land",
+        "first": "1997-04-01",
+        "last": "1997-04-05",
+    }
+    assert prov["points"] == base_prov["points"]
+    assert daily["date"].n_unique() == base["date"].n_unique() + 5
+    # days up to edh_end() come from EDH untouched, even where the tail overlaps them
+    assert daily.filter(pl.col("date") <= date(1997, 3, 31)).equals(base)
+    new = daily.filter(pl.col("date") > date(1997, 3, 31))
+    assert new["date"].min() == date(1997, 4, 1)
+    # the tail was built from the EDH values of 03-31 plus 0.2 K, converted to degrees C
+    ref = base.filter(pl.col("date") == date(1997, 3, 31)).sort("point_id")
+    got = new.filter(pl.col("date") == date(1997, 4, 1)).sort("point_id")
+    assert got["tmax_c"].to_list() == pytest.approx((ref["tmax_c"] + 0.2).to_list(), abs=1e-4)
+    assert got["p_mm"].to_list() == pytest.approx(ref["p_mm"].to_list(), abs=1e-4)
+
+
+def test_load_daily_tail_ending_inside_edh_adds_nothing(data_root):
+    base, _ = era5land.load_daily()
+    _write_tail(data_root, "1997-03-20", "1997-03-31")
+    daily, prov = era5land.load_daily()
+    assert daily.equals(base) and "tail" not in prov
+
+
+def test_load_daily_fails_when_a_land_point_lacks_tail_values(data_root):
+    def hole(ds):
+        ds["tmax"][3, 1, 1] = np.nan  # 1997-04-03 at one land point
+
+    _write_tail(data_root, "1997-03-31", "1997-04-05", mutate=hole)
+    with pytest.raises(ValueError, match=r"1 grid point.*1997-04-03"):
+        era5land.load_daily()
+
+
+def test_load_daily_ignores_sea_points_without_tail_values(data_root):
+    _write_tail(data_root, "1997-03-31", "1997-04-02")  # the sea point is NaN in the EDH files
+    _, prov = era5land.load_daily()
+    assert prov["tail"]["last"] == "1997-04-02"
+
+
+def test_load_daily_fails_on_a_tail_on_another_grid(data_root):
+    def shift(ds):
+        ds.coords["longitude"] = ds.longitude + 0.1
+
+    _write_tail(data_root, "1997-03-31", "1997-04-02", mutate=shift)
+    with pytest.raises(ValueError, match="grid"):
+        era5land.load_daily()
+
+
+def test_load_daily_fails_on_a_gap_between_edh_and_tail(data_root):
+    _write_tail(data_root, "1997-04-03", "1997-04-05")
+    with pytest.raises(ValueError, match="1997-04-01"):
+        era5land.load_daily()
+
+
+def test_tail_overlap_flags_large_difference(data_root):
+    _write_tail(data_root, "1997-03-25", "1997-04-05", dk=0.3, dtp=0.001)
+    out = era5land.tail_overlap()
+    assert out["ok"] is False and out["days"] == 7
+    assert out["max_abs_tmax_k"] == pytest.approx(0.3, abs=1e-4)
+    assert out["max_abs_tmin_k"] == pytest.approx(0.3, abs=1e-4)
+    assert out["max_abs_tp_mm"] == pytest.approx(1.0, abs=1e-4)
+    _write_tail(data_root, "1997-03-25", "1997-04-05", dk=0.2)
+    assert era5land.tail_overlap()["ok"] is True
+    assert era5land.tail_overlap(max_abs_k=0.1)["ok"] is False
+    assert era5land.TEMP_OVERLAP_MAX_K == 0.25
+
+
+def test_tail_overlap_precipitation_does_not_decide_ok(data_root):
+    _write_tail(data_root, "1997-03-25", "1997-04-05", dtp=0.05)
+    assert era5land.tail_overlap()["ok"] is True
+
+
+def test_tail_overlap_without_shared_days_is_not_ok(data_root):
+    _write_tail(data_root, "1997-04-01", "1997-04-05")
+    out = era5land.tail_overlap()
+    assert out["days"] == 0 and out["ok"] is False
+
+
+def test_edh_end_is_the_last_day_of_the_local_files(data_root):
+    assert era5land.edh_end() == date(1997, 3, 31)
+
+
+def _remote(monkeypatch, tp_last, hourly_last, root=None):
+    lats, lons = (tuple(v) for v in _edh_grid(root)) if root else ((41.7,), (1.8,))
+    tp_t = pd.date_range("1997-03-01", tp_last, freq="D")
+    shape = (len(tp_t), len(lats), len(lons))
+    tp = xr.Dataset(
+        {"tp": (("valid_time", "latitude", "longitude"), np.full(shape, 0.5, "float32"))},
+        coords={"valid_time": tp_t, "latitude": list(lats), "longitude": list(lons)},
+    )
+    t2m = hourly("1997-03-01T00", hourly_last, lats=lats, lons=lons).to_dataset()
+    monkeypatch.setattr(
+        era5land, "_open", lambda url: tp if url == era5land.EDH_URL else pytest.fail(url)
+    )
+    monkeypatch.setattr(era5land, "_open_hourly", lambda: t2m)
+    return tp, t2m
+
+
+def test_edh_remote_end_is_the_earlier_of_the_two_stores(monkeypatch):
+    _remote(monkeypatch, "1997-04-10", "1997-04-08T23")
+    assert era5land.edh_remote_end() == date(1997, 4, 8)
+    _remote(monkeypatch, "1997-04-06", "1997-04-08T23")
+    assert era5land.edh_remote_end() == date(1997, 4, 6)
+
+
+def test_edh_remote_end_needs_all_24_hours(monkeypatch):
+    _remote(monkeypatch, "1997-04-10", "1997-04-08T22")  # 04-08 has 23 hours
+    assert era5land.edh_remote_end() == date(1997, 4, 7)
+
+
+def test_refresh_edh_keeps_earlier_days_and_replaces_later_ones(data_root, monkeypatch):
+    monkeypatch.setattr(era5land, "bbox", lambda: (41.5, 1.6, 41.9, 2.0))
+    raw = data_root / "raw" / "era5land"
+    with xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf") as p:
+        tp_before = p.load()
+    with xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as t:
+        t_before = t.load()
+    # the remote stores end on 04-04 (rain) and 04-06 05 UTC (hourly, partial last day)
+    _remote(monkeypatch, "1997-04-04", "1997-04-06T05", root=data_root)
+
+    end = era5land.refresh_edh(date(1997, 3, 20))
+
+    assert end == date(1997, 4, 4)
+    assert era5land.edh_end() == date(1997, 4, 4)
+    assert not list(raw.glob("*.part"))
+    with (
+        xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf") as p,
+        xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as t,
+    ):
+        for after, before in ((p, tp_before), (t, t_before)):
+            assert after.valid_time.values[-1] == np.datetime64("1997-04-04")
+            assert after.sizes["valid_time"] == before.sizes["valid_time"] + 4
+            xr.testing.assert_equal(
+                after.sel(valid_time=slice(None, "1997-03-19")),
+                before.sel(valid_time=slice(None, "1997-03-19")),
+            )
+            assert (after.latitude.values == before.latitude.values).all()
+        assert float(p.tp.sel(valid_time="1997-03-25").isel(latitude=1, longitude=1)) == 0.5
+        assert float(p.tp.sel(valid_time="1997-03-19").isel(latitude=1, longitude=1)) != 0.5
+        # hourly t2m = 250 + hours since 03-01 (+ 0.25 per longitude column); 04-04 is hours
+        # 816..839 and point (lat 1, lon 1) adds 0.25
+        point = {"latitude": 1, "longitude": 1}
+        assert float(t.tmax.sel(valid_time="1997-04-04").isel(point)) == pytest.approx(250.25 + 839)
+        assert float(t.tmin.sel(valid_time="1997-03-20").isel(point)) == pytest.approx(250.25 + 456)
+
+
+def test_refresh_edh_refuses_a_gap(data_root, monkeypatch):
+    monkeypatch.setattr(era5land, "bbox", lambda: (41.5, 1.6, 41.9, 2.0))
+    _remote(monkeypatch, "1997-04-04", "1997-04-06T23", root=data_root)
+    with pytest.raises(ValueError, match="1997-04-02"):
+        era5land.refresh_edh(date(1997, 4, 2))  # the local files end on 03-31
+
+
+def test_refresh_edh_refuses_another_grid(data_root, monkeypatch):
+    monkeypatch.setattr(era5land, "bbox", lambda: (41.5, 1.6, 41.9, 2.0))
+    lats, lons = _edh_grid(data_root)
+    _remote(monkeypatch, "1997-04-04", "1997-04-06T23", root=data_root)
+    store = hourly("1997-03-01T00", "1997-04-06T23", lats=tuple(lats), lons=tuple(lons + 0.01))
+    monkeypatch.setattr(era5land, "_open_hourly", lambda: store.to_dataset())
+    with pytest.raises(ValueError, match="grid"):
+        era5land.refresh_edh(date(1997, 3, 20))
+
+
+NETRC_HOST = "api.earthdatahub.destine.eu"
+
+
+def test_edh_key_from_env_writes_temp_netrc(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))  # no ~/.netrc
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", "fake-key-for-test")
+    with era5land.edh_credentials():
+        path = Path(os.environ["NETRC"])
+        assert path.exists() and stat.S_IMODE(path.stat().st_mode) == 0o600
+        _, _, password = netrc.netrc(str(path)).authenticators(NETRC_HOST)
+        assert password == "fake-key-for-test"
+    assert not path.exists()
+    assert "NETRC" not in os.environ
+
+
+def test_edh_temp_netrc_is_removed_after_an_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", "fake-key-for-test")
+    with pytest.raises(RuntimeError), era5land.edh_credentials():
+        path = Path(os.environ["NETRC"])
+        raise RuntimeError("boom")
+    assert not path.exists() and "NETRC" not in os.environ
+
+
+def test_edh_home_netrc_wins_over_the_env_key(tmp_path, monkeypatch):
+    (tmp_path / ".netrc").write_text(f"machine {NETRC_HOST} login edh password x\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", "fake-key-for-test")
+    with era5land.edh_credentials():
+        assert "NETRC" not in os.environ
+
+
+def test_edh_credentials_do_nothing_without_a_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.delenv("EDH_API_KEY", raising=False)
+    with era5land.edh_credentials():
+        assert "NETRC" not in os.environ
+
+
+def test_edh_credentials_nest(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", "fake-key-for-test")
+    with era5land.edh_credentials():
+        outer = os.environ["NETRC"]
+        with era5land.edh_credentials():
+            assert os.environ["NETRC"] == outer
+        assert Path(outer).exists()  # the inner exit leaves it for the outer
+    assert not Path(outer).exists()
+
+
+def test_open_runs_under_the_credentials(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", "fake-key-for-test")
+    seen = []
+    monkeypatch.setattr(
+        era5land.xr, "open_dataset", lambda *a, **k: seen.append(os.environ.get("NETRC")) or "ds"
+    )
+    assert era5land._open("https://example.invalid/x.zarr") == "ds"
+    assert seen[0] is not None

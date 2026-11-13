@@ -22,8 +22,13 @@ Tmax/Tmin and ≈4× for rain `[DATA: 2026-10-29]`) and read back as one long ta
 ``load_daily``.
 """
 
+import functools
+import os
 import shutil
-from datetime import UTC, date, datetime
+import tempfile
+from collections.abc import Callable
+from contextlib import contextmanager
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from time import sleep
 
@@ -42,6 +47,53 @@ EDH_HOURLY_URL = "https://api.earthdatahub.destine.eu/era5/era5-land-v0.zarr"
 GRID_STEP = 0.1
 NC_ENCODING = {"zlib": True, "complevel": 4, "shuffle": True}  # lossless
 RETRY_WAIT = (30, 60, 120)  # seconds before each retry of a year that failed to download
+EDH_HOST = "api.earthdatahub.destine.eu"
+TAIL_FILE = "cds_tail.nc"
+TAIL_SOURCE = "CDS reanalysis-era5-land"
+TEMP_OVERLAP_MAX_K = 0.25  # EDH t2m is within 0.125 K of the CDS (docs/data/sources.md) [DATA]
+
+
+_temp_netrc: Path | None = None  # set while ``edh_credentials`` owns a temporary netrc
+
+
+@contextmanager
+def edh_credentials():
+    """Earth Data Hub credentials for the process, for the duration of the block.
+
+    ``~/.netrc`` when present (local use). Otherwise ``EDH_API_KEY`` (cloud use) goes into a
+    temporary netrc with mode 600, pointed to by ``NETRC`` for this process only, and removed on
+    exit. The key is never logged. Nested blocks share the outer file. Zarr reads are lazy, so
+    wrap the loading too, not only ``_open``.
+    """
+    global _temp_netrc
+    key = os.environ.get("EDH_API_KEY")
+    if _temp_netrc or not key or os.environ.get("NETRC") or (Path.home() / ".netrc").exists():
+        yield
+        return
+    fd, name = tempfile.mkstemp(prefix="edh-netrc-")  # created with mode 600
+    path = Path(name)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(f"machine {EDH_HOST} login edh password {key}\n")
+        path.chmod(0o600)
+        _temp_netrc = path
+        os.environ["NETRC"] = name
+        yield
+    finally:
+        os.environ.pop("NETRC", None)
+        _temp_netrc = None
+        path.unlink(missing_ok=True)
+
+
+def _with_edh[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
+    """Run ``fn`` inside ``edh_credentials``."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        with edh_credentials():
+            return fn(*args, **kwargs)
+
+    return wrapper
 
 
 def bbox(margin: float = 0.2) -> tuple[float, float, float, float]:
@@ -66,6 +118,7 @@ def _dims(ds: xr.Dataset) -> tuple[str, str, str]:
     return time, lat, lon
 
 
+@_with_edh
 def fetch_precip(end: date | None = None) -> Path:
     """Subset the Earth Data Hub Zarr to Catalonia and save it as NetCDF."""
     s, w, n, e = bbox()
@@ -94,12 +147,13 @@ def fetch_precip(end: date | None = None) -> Path:
 
 
 def _open(url: str) -> xr.Dataset:
-    return xr.open_dataset(
-        url,
-        engine="zarr",
-        chunks=None,  # lazy without dask; only the Catalonia subset is read
-        storage_options={"client_kwargs": {"trust_env": True}},  # reads ~/.netrc
-    )
+    with edh_credentials():
+        return xr.open_dataset(
+            url,
+            engine="zarr",
+            chunks=None,  # lazy without dask; only the Catalonia subset is read
+            storage_options={"client_kwargs": {"trust_env": True}},  # reads the netrc
+        )
 
 
 def _open_hourly() -> xr.Dataset:
@@ -116,6 +170,7 @@ def daily_extremes(t2m: xr.DataArray) -> xr.Dataset:
     return xr.Dataset({"tmax": daily.max(), "tmin": daily.min()}).sel({time: full})
 
 
+@_with_edh
 def fetch_temperature(end: date | None = None) -> Path:
     """Daily Tmax/Tmin of Catalonia from the Earth Data Hub hourly Zarr, one year at a time."""
     s, w, n, e = bbox()
@@ -177,6 +232,7 @@ def daily_dryness(hourly: xr.Dataset) -> xr.Dataset:
     return out.sel({time: full}).astype("float32")
 
 
+@_with_edh
 def fetch_dryness(end: date | None = None) -> Path:
     """Daily VPD and wind of Catalonia from the Earth Data Hub hourly Zarr, one year at a time."""
     s, w, n, e = bbox()
@@ -230,6 +286,7 @@ def daily_soil(hourly: xr.Dataset) -> xr.Dataset:
     return daily.sel({time: full}).astype("float32")
 
 
+@_with_edh
 def fetch_soil(end: date | None = None) -> Path:
     """Daily June–August soil temperature and moisture (layer 1) from the EDH hourly Zarr."""
     s, w, n, e = bbox()
@@ -322,7 +379,9 @@ def _to_long(da: xr.DataArray, name: str) -> pl.DataFrame:
 def load_daily() -> tuple[pl.DataFrame, dict]:
     """One row per grid point and day: p_mm, tmax_c, tmin_c. Sea points are dropped.
 
-    Returns the table and a provenance dict.
+    Days after ``edh_end()`` come from ``cds_tail.nc`` when it exists (``cds.fetch_tail``); the
+    provenance then has a ``tail`` entry. Days up to ``edh_end()`` always come from the Earth
+    Data Hub files. Returns the table and a provenance dict.
     """
     raw = paths.raw("era5land")
     tp_ds = xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf")
@@ -344,6 +403,11 @@ def load_daily() -> tuple[pl.DataFrame, dict]:
         .drop("ok")
     )
     df = df.join(complete, on=["lat", "lon"], how="semi")
+    tail_prov = None
+    if (raw / TAIL_FILE).exists():
+        tail, tail_prov = _tail_rows(raw / TAIL_FILE, tp_ds, df["date"].max(), complete)
+        if tail is not None:
+            df = pl.concat([df, tail.select(df.columns)])
     df = df.with_columns(
         pl.Series("point_id", point_id(df["lat"].to_numpy(), df["lon"].to_numpy()))
     ).select("point_id", "lat", "lon", "date", "p_mm", "tmax_c", "tmin_c")
@@ -354,4 +418,193 @@ def load_daily() -> tuple[pl.DataFrame, dict]:
         "last_day": str(df["date"].max()),
         "points": df["point_id"].n_unique(),
     }
+    if tail_prov:
+        provenance["tail"] = tail_prov
     return df.sort("point_id", "date"), provenance
+
+
+def _on_edh_grid(tail: xr.Dataset, edh: xr.Dataset) -> xr.Dataset:
+    """``tail`` with the exact coordinates of ``edh``; the 0.1° grids must match point by point."""
+    t_lat, t_lon = _dims(tail)[1:]
+    e_lat, e_lon = _dims(edh)[1:]
+    same = all(
+        np.array_equal(np.round(tail[t].values, 1), np.round(edh[e].values, 1))
+        for t, e in ((t_lat, e_lat), (t_lon, e_lon))
+    )
+    if not same:
+        raise ValueError("the CDS tail is not on the Earth Data Hub grid (latitudes or longitudes)")
+    return tail.rename({t_lat: e_lat, t_lon: e_lon}).assign_coords(
+        {e_lat: edh[e_lat].values, e_lon: edh[e_lon].values}
+    )
+
+
+def _tail_rows(
+    path: Path, edh: xr.Dataset, edh_last: date, complete: pl.DataFrame
+) -> tuple[pl.DataFrame | None, dict | None]:
+    """Rows of the CDS tail after ``edh_last`` for the points complete in the EDH files."""
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        tail = _on_edh_grid(ds.load(), edh)
+    time = _dims(tail)[0]
+    first = edh_last + timedelta(days=1)
+    tail = tail.sel({time: slice(str(first), None)})
+    if tail.sizes[time] == 0:
+        return None, None
+    days = pd.DatetimeIndex(tail[time].values)
+    if not days.equals(pd.date_range(first, periods=len(days), freq="D")):
+        raise ValueError(
+            f"the CDS tail must continue the Earth Data Hub files without a gap: "
+            f"expected {first}, found {days[0].date()}"
+        )
+    rows = (
+        _to_long(tail["tp"], "p_mm")
+        .with_columns((pl.col("p_mm") * 1000).clip(lower_bound=0))
+        .join(
+            _to_long(tail["tmax"], "tmax_c").with_columns(pl.col("tmax_c") - 273.15),
+            on=["date", "lat", "lon"],
+            how="inner",
+        )
+        .join(
+            _to_long(tail["tmin"], "tmin_c").with_columns(pl.col("tmin_c") - 273.15),
+            on=["date", "lat", "lon"],
+            how="inner",
+        )
+        .join(complete, on=["lat", "lon"], how="semi")
+    )
+    # A point complete in the EDH files must have a tail value on every day: never drop it.
+    missing = rows.filter(pl.any_horizontal(pl.col("p_mm", "tmax_c", "tmin_c").is_null()))
+    if missing.height:
+        n = missing.select("lat", "lon").unique().height
+        raise ValueError(
+            f"{n} grid point(s) complete in the Earth Data Hub files lack CDS tail values; "
+            f"first day {missing['date'].min()}"
+        )
+    return rows, {"source": TAIL_SOURCE, "first": str(days[0].date()), "last": str(days[-1].date())}
+
+
+def _last_day(path: Path) -> date:
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        return pd.Timestamp(ds[_dims(ds)[0]].values[-1]).date()
+
+
+def edh_end() -> date:
+    """The last day of the local Earth Data Hub files (the earlier end of rain and temperature)."""
+    raw = paths.raw("era5land")
+    return min(_last_day(raw / "edh_tp_daily.nc"), _last_day(raw / "edh_t2m_daily.nc"))
+
+
+def _remote_end(tp: xr.Dataset, hourly_ds: xr.Dataset) -> date:
+    """Last day covered by both stores: daily rain, and hourly temperature with all 24 hours."""
+    tp_last = pd.Timestamp(tp[_dims(tp)[0]].values[-1])
+    h_last = pd.Timestamp(hourly_ds[_dims(hourly_ds)[0]].values[-1])
+    h_day = h_last.date() if h_last.hour == 23 else h_last.date() - timedelta(days=1)
+    return min(tp_last.date(), h_day)
+
+
+@_with_edh
+def edh_remote_end() -> date:
+    """The last day both Earth Data Hub Zarrs cover completely (a full UTC day of 24 hours)."""
+    return _remote_end(_open(EDH_URL), _open_hourly())
+
+
+def _replace_from(path: Path, new: xr.Dataset, since: date, end: date) -> xr.Dataset:
+    """The local file at ``path`` with its days from ``since`` replaced by ``new``."""
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        old = ds.load()
+    time, lat, lon = _dims(old)
+    n_time, n_lat, n_lon = _dims(new)
+    new = new.rename({n_time: time, n_lat: lat, n_lon: lon})
+    if not all(
+        np.array_equal(np.round(new[d].values, 1), np.round(old[d].values, 1)) for d in (lat, lon)
+    ):
+        raise ValueError(f"the fetched data are not on the grid of {path.name}")
+    new = new.assign_coords({lat: old[lat].values, lon: old[lon].values})
+    days = pd.DatetimeIndex(new[time].values)
+    if not days.equals(pd.date_range(since, end, freq="D")):
+        raise ValueError(f"the fetched data for {path.name} do not cover {since} to {end}")
+    kept = old.isel({time: old[time].values < np.datetime64(since)})
+    new = new.astype({v: old[v].dtype for v in new.data_vars})
+    merged = xr.concat([kept, new[list(old.data_vars)]], dim=time)
+    merged.attrs = old.attrs | {"retrieved": datetime.now(UTC).isoformat(timespec="seconds")}
+    return merged
+
+
+@_with_edh
+def refresh_edh(since: date) -> date:
+    """Re-fetch the Earth Data Hub days from ``since`` and replace them in the local files.
+
+    Rain (daily Zarr) goes to ``edh_tp_daily.nc`` and temperature (hourly Zarr through
+    ``daily_extremes``) to ``edh_t2m_daily.nc``, up to the last day both Zarrs cover
+    (``edh_remote_end``). Days before ``since`` are kept as they are; both files end on the same
+    day; each write is atomic. Returns the new end.
+    """
+    s, w, n, e = bbox()
+    if w < 0:
+        raise ValueError(
+            "the Zarr uses 0–360° longitudes; a western margin below 0° is unsupported"
+        )
+    raw = paths.raw("era5land")
+    local_end = edh_end()
+    if since > local_end + timedelta(days=1):
+        raise ValueError(f"since {since} leaves a gap: the local files end on {local_end}")
+    tp_ds, hourly_ds = _open(EDH_URL), _open_hourly()
+    end = _remote_end(tp_ds, hourly_ds)
+    if end < local_end:
+        raise ValueError(f"the remote data end on {end}, before the local files ({local_end})")
+
+    def subset(var: xr.DataArray, stop: str) -> xr.DataArray:
+        time, lat, lon = _dims(var.to_dataset(name="v"))
+        lat_slice = slice(n, s) if var[lat][0] > var[lat][-1] else slice(s, n)
+        return var.sel({time: slice(str(since), stop), lat: lat_slice, lon: slice(w, e)})
+
+    tp = _load_with_retries(subset(tp_ds["tp"], str(end))).to_dataset()
+    t2m = daily_extremes(_load_with_retries(subset(hourly_ds["t2m"], str(end))))
+    tp_path, t_path = raw / "edh_tp_daily.nc", raw / "edh_t2m_daily.nc"
+    merged_tp = _replace_from(tp_path, tp, since, end)
+    merged_t = _replace_from(t_path, t2m, since, end)
+    _write_nc(merged_tp, tp_path)
+    _write_nc(merged_t, t_path)
+    return end
+
+
+def tail_overlap(max_abs_k: float = TEMP_OVERLAP_MAX_K) -> dict:
+    """Compare the CDS tail with the Earth Data Hub files on the days both cover.
+
+    ``max_abs_tmax_k`` and ``max_abs_tmin_k`` are in K, ``max_abs_tp_mm`` in mm; ``ok`` holds
+    when both temperature differences are at most ``max_abs_k`` (rain does not decide it).
+    With no shared day nothing is verified: ``days`` is 0, the maxima are ``None`` and ``ok`` is
+    false.
+    """
+    raw = paths.raw("era5land")
+    with (
+        xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf") as tp_ds,
+        xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as t_ds,
+        xr.open_dataset(raw / TAIL_FILE, engine="h5netcdf") as tail_ds,
+    ):
+        tail = _on_edh_grid(tail_ds.load(), t_ds)
+        time = _dims(t_ds)[0]
+        shared = pd.DatetimeIndex(tail[time].values)
+        for ds in (tp_ds, t_ds):
+            shared = shared.intersection(pd.DatetimeIndex(ds[time].values))
+        if len(shared) == 0:
+            return {
+                "days": 0,
+                "max_abs_tmax_k": None,
+                "max_abs_tmin_k": None,
+                "max_abs_tp_mm": None,
+                "ok": False,
+            }
+        tail = tail.sel({time: shared})
+
+        def worst(a: xr.DataArray, b: xr.DataArray, scale: float = 1.0) -> float:
+            return float(np.nanmax(np.abs(a.values.astype(float) - b.values.astype(float)))) * scale
+
+        tmax = worst(tail["tmax"], t_ds["tmax"].sel({time: shared}))
+        tmin = worst(tail["tmin"], t_ds["tmin"].sel({time: shared}))
+        tp = worst(tail["tp"], tp_ds["tp"].sel({time: shared}), 1000.0)
+    return {
+        "days": len(shared),
+        "max_abs_tmax_k": tmax,
+        "max_abs_tmin_k": tmin,
+        "max_abs_tp_mm": tp,
+        "ok": bool(tmax <= max_abs_k and tmin <= max_abs_k),
+    }
