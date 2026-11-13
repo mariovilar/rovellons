@@ -1,6 +1,6 @@
 # ADR-0013: ERA5-Land daily as the base weather source
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-10-24
 
 ## Context
@@ -62,7 +62,7 @@
 
 ## Amendment 2026-10-29: Tmax and Tmin from Earth Data Hub hourly
 
-The owner moved the historical Tmax/Tmin from the CDS daily statistics to Earth Data Hub after the measurements below. Status stays Proposed.
+The owner moved the historical Tmax/Tmin from the CDS daily statistics to Earth Data Hub after the measurements below. Status then stayed Proposed; accepted by the owner on 2026-11-13.
 
 | Fact (checked 2026-10-28/29) | Evidence |
 |---|---|

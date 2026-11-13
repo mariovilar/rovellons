@@ -1,6 +1,6 @@
 # ADR-0015: Presence-only response and validation splits
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-10-29
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0017: Station-based rain for H10
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-11-06
 
 ## Context
@@ -23,7 +23,7 @@
     - `meteoland` is GPL; this repository is MIT. Porting its source would make our code a derivative work. Implementing the published method and using the R package only as a black box for checking avoids that `[INF]`.
     - ICGC's 15 × 15 m terrain model is CC BY 4.0 ([ICGC](https://www.icgc.cat/en/Data-and-products/Bessons-digitals-Elevacions/15x15-m-Terrain-elevation-model)) `[INST]`.
 
-## Decision (proposed)
+## Decision
 
 1. **Four rain arms,** all at H3 res 7, compared on the same M1:
 
@@ -114,7 +114,7 @@
         - each build takes about 46 min;
         - operational use would need XEMA data up to the forecast week.
     - **Arm B is kept as the documented alternative**, with its code, calibration and built files. Revisit it if the model's rain terms gain weight or a later test needs local rain.
-    - **2026-11-10:** [ADR-0021](0021-m2-station-rain.md) (Proposed) takes the arm-B method, on XEMA alone, as M2's rain, and keeps ERA5-Land rain in the frozen M1.
+    - **2026-11-10:** [ADR-0021](0021-m2-station-rain.md) takes the arm-B method, on XEMA alone, as M2's rain, and keeps ERA5-Land rain in the frozen M1.
 
 ## Consequences
 

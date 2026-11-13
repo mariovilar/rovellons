@@ -1,6 +1,6 @@
 # ADR-0016: First model: binomial GAM with a boosting reference
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-11-05
 
 ## Context
@@ -56,7 +56,7 @@
 
 ## Amendment 2026-11-05: two smoothing penalties
 
-The owner approved replacing the single shared penalty after the `mgcv` cross-check ([M1](../modeling/m1.md#cross-check-with-mgcv-adr-0010)). Status stays Proposed.
+The owner approved replacing the single shared penalty after the `mgcv` cross-check ([M1](../modeling/m1.md#cross-check-with-mgcv-adr-0010)). Status then stayed Proposed; accepted by the owner on 2026-11-13.
 
 | Fact (2026-11-05) | Evidence |
 |---|---|
@@ -67,7 +67,7 @@ Decision: tune λ_smooth ∈ {10, 100, 1000, 10000} × λ_tensor ∈ {0.1, 1, 10
 
 ## Amendment 2 (2026-11-05): parametric rain terms
 
-The owner approved two changes to M1's terms after the pre-registered H3 tests ([hypothesis tests](../modeling/hypothesis-tests.md#h3a-data)). Status stays Proposed.
+The owner approved two changes to M1's terms after the pre-registered H3 tests ([hypothesis tests](../modeling/hypothesis-tests.md#h3a-data)). Status then stayed Proposed; accepted by the owner on 2026-11-13.
 
 | Fact (2026-11-05, training seasons) | Evidence |
 |---|---|

@@ -1,6 +1,6 @@
 # ADR-0014: `pipeline/` is a standalone uv project with a src layout
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-10-24
 
 ## Context

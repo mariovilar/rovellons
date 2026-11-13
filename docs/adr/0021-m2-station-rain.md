@@ -1,6 +1,6 @@
 # ADR-0021: M2: M1 with station rain, and leaner if no worse
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-11-10
 
 ## Context

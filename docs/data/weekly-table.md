@@ -9,7 +9,7 @@ Definition of `data/processed/h3r7_week.parquet`, built by `rovellons build tabl
 
 | Item | Rule | Source |
 |---|---|---|
-| Spatial unit | H3 resolution 7 | [ADR-0012](../adr/0012-h3-resolution.md) (proposed) |
+| Spatial unit | H3 resolution 7 | [ADR-0012](../adr/0012-h3-resolution.md) |
 | Cells | Centroid inside the ICGC Catalonia polygon (1:50,000, v2r2 2026-01-20): **6,453 cells**; plus cells of kept presences in the 1 km buffer | ICGC boundary `[DATA]`; owner |
 | Time unit | ISO week (Monday–Sunday), from **1997-W01** (Mon 1996-12-30) to the last week that has ended, has weather to its cutoff, and ended before both GBIF downloads were created | [ADR-0007](../adr/0007-target-and-resolution.md); owner |
 | Rows | ≈6,450 cells × ≈1,550 weeks ≈ **10 M** `[INF]` | — |

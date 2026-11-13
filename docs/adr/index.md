@@ -15,15 +15,15 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0009](0009-study-track.md) | Study track (notebooks as percent-format `.py`, separate from production) | Accepted |
 | [0010](0010-r-verification.md) | Python in production and study; R only in `reference/` for verification (benchmark replication, GLMM/GAM cross-checks) | Accepted |
 | [0011](0011-python-tooling.md) | Python tooling: uv-only, PEP 723 scripts, pyproject deferred until `pipeline/` | Accepted |
-| [0012](0012-h3-resolution.md) | H3 grid resolution 7 | Proposed |
-| [0013](0013-weather-base-source.md) | ERA5-Land daily as the base weather source; Meteocat only for H10 | Proposed |
-| [0014](0014-pipeline-project-layout.md) | `pipeline/` as a standalone uv project with src layout | Proposed |
-| [0015](0015-presence-only-validation.md) | Presence-only response (binomial share of fungal observer-days) and validation splits | Proposed |
-| [0016](0016-first-model.md) | First model: binomial GAM (pygam, week × cell-climate tensor) with a gradient-boosting reference; two smoothing penalties and parametric rain terms (amended 2026-11-05) | Proposed |
-| [0017](0017-h10-station-rain.md) | H10 station rain: own Daymet-method interpolation of XEMA + AEMET (checked against meteoland), ERA5 + station residuals, and ROCIO_IBEB, vs ERA5-Land | Proposed |
+| [0012](0012-h3-resolution.md) | H3 grid resolution 7 | Accepted |
+| [0013](0013-weather-base-source.md) | ERA5-Land daily as the base weather source; Meteocat only for H10 | Accepted |
+| [0014](0014-pipeline-project-layout.md) | `pipeline/` as a standalone uv project with src layout | Accepted |
+| [0015](0015-presence-only-validation.md) | Presence-only response (binomial share of fungal observer-days) and validation splits | Accepted |
+| [0016](0016-first-model.md) | First model: binomial GAM (pygam, week × cell-climate tensor) with a gradient-boosting reference; two smoothing penalties and parametric rain terms (amended 2026-11-05) | Accepted |
+| [0017](0017-h10-station-rain.md) | H10 station rain: own Daymet-method interpolation of XEMA + AEMET (checked against meteoland), ERA5 + station residuals, and ROCIO_IBEB, vs ERA5-Land | Accepted |
 | [0018](0018-h6-previous-year-ndvi.md) | H6 previous-year NDVI: MODIS MOD13Q1 via AppEEARS, CORINE 2018 coniferous and mixed forest mask, monthly means per H3 cell | Proposed |
 | [0019](0019-h7-basal-area.md) | H7 basal area: ICGC–CREAF 2016–2017 map (20 m, LiDAR), CORINE 312/313 mask, mean per H3 cell | Proposed |
 | [0020](0020-h9-lithology.md) | H9 lithology: ICGC lithological groups 1:250,000 classed siliceous / carbonate / mixed from `QUIMISME`, fractions of each cell's CORINE 312/313 forest | Proposed |
-| [0021](0021-m2-station-rain.md) | M2: M1 with XEMA rain (arm-B method to 2026-07-31), without the `wet_28d` and `p_season` smooths if no worse by 0.5% in three CV schemes; M1 stays frozen | Proposed |
+| [0021](0021-m2-station-rain.md) | M2: M1 with XEMA rain (arm-B method to 2026-07-31), without the `wet_28d` and `p_season` smooths if no worse by 0.5% in three CV schemes; M1 stays frozen | Accepted |
 
 Pending decisions (to become ADRs): hosting of static exports.

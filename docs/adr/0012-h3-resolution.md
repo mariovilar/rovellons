@@ -1,6 +1,6 @@
 # ADR-0012: H3 grid resolution 7
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-10-24
 
 "H3" in this ADR is the hexagonal grid, not hypothesis H3 of the [register](../modeling/hypotheses.md).
@@ -10,7 +10,7 @@
 - [ADR-0007](0007-target-and-resolution.md) fixes the H3 grid as the spatial unit and leaves the resolution open (candidates 7 and 8).
 - Plot data from the CTFC–UdL network are not expected. The response is GBIF presences against a target-group background ([validation](../modeling/validation.md)), so the cell size must match the **location error of GBIF records**, not the 10 × 10 m plots.
 - Typical coordinate uncertainty of Catalan *Deliciosi* records is 700–707 m, the half-diagonal of a 1 km UTM square whose centroid is published [`docs/data/sources.md`](../data/sources.md) `[DATA]`.
-- The base weather grid is ERA5-Land at 0.1° ([ADR-0013](0013-weather-base-source.md), proposed). At 41.7° N that is ≈11.1 × 8.3 km ≈ 92 km² `[INF: 111.3 km × cos 41.7°]`.
+- The base weather grid is ERA5-Land at 0.1° ([ADR-0013](0013-weather-base-source.md)). At 41.7° N that is ≈11.1 × 8.3 km ≈ 92 km² `[INF: 111.3 km × cos 41.7°]`.
 
 Cell geometry (H3 v4 library, `average_hexagon_area`, `cell_area` at 41.7° N 1.8° E) `[INF]`. Cell counts: cells whose centroid lies inside the ICGC Catalonia polygon (1:50,000, v2r2 2026-01-20; area 32,104.6 km²) `[DATA]`:
 
