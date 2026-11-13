@@ -4,7 +4,7 @@ These plans implement the [design](../specs/2026-11-13-cloud-forecast-design.md)
 
 | # | Plan | Tasks | Needs the owner |
 |---|---|---|---|
-| 1 | [Engine](2026-11-13-1-engine.md): frozen M2, incremental inputs, forecasts, live archive, bundle, `update`, `rebuild` | 12 | The CDS key in the environment for Task 3, Step 5 |
+| 1 | [Engine](2026-11-13-1-engine.md): frozen M2, incremental inputs, forecasts, live archive, bundle, `update`, `rebuild` | 13 | The CDS key in the environment for Task 3, Step 5 |
 | 2 | [Map and "a prop meu"](2026-11-13-2-map.md): the static Next.js site on the bundle | 8 | — |
 | 3 | [Findings page and public docs](2026-11-13-3-findings.md) | 5 | Review the findings content (Task 2) and the docs review (Task 5) |
 | 4 | [Cloud operation](2026-11-13-4-cloud.md): R2, GitHub Actions, Vercel, launch | 8 | Account setup (Task 1); the launch gates of Task 8 |
