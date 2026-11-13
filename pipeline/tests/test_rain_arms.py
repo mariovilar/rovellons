@@ -1,6 +1,6 @@
 """Weekly rain features of the H10 arms (same definitions as the weekly table)."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
 import polars as pl
@@ -259,3 +259,182 @@ def test_build_xema_default_rule_uses_calibrated_params_on_frozen_cells(xema_roo
     with xr.open_dataset(paths.processed() / "rain_xema.nc", engine="h5netcdf") as ds:
         assert json.loads(ds.attrs["params"]) == calibrated.__dict__
         assert ds["cell"].values.tolist() == frozen.cells()["cell"].to_list()
+
+
+# --- holes of the daily mirror filled from the sub-daily data (Task 13) ---------------------
+
+
+def _shape_mirror(holes=(61, 62), thin=(71, 72), last=72) -> pl.DataFrame:
+    """Empty the ``holes`` days, thin the ``thin`` days (S0 only) and cut after ``last``.
+    Returns the mirror as it was before."""
+    from rovellons import paths
+
+    path = paths.raw("xema") / "daily_1300.parquet"
+    full = pl.read_parquet(path)
+    day = pl.col("data_lectura")
+    gone = (
+        day.is_in([_day(n) for n in holes])
+        | (day.is_in([_day(n) for n in thin]) & (pl.col("codi_estacio") != "S0"))
+        | (day > _day(last))
+    )
+    full.filter(~gone).write_parquet(path)
+    return full
+
+
+def _subdaily_api(monkeypatch, full: pl.DataFrame, bump: dict[int, float] | None = None):
+    """Patch ``_get_json``: each station's readings of a day add up to the mirror's original
+    value (plus ``bump[n]`` mm on day ``n``)."""
+    from rovellons.ingest import xema
+
+    extra = {_day(n): mm for n, mm in (bump or {}).items()}
+
+    def fake(dataset, params):
+        assert dataset == xema.SUBDAILY and "codi_variable='35'" in params["$where"]
+        day = date.fromisoformat(params["$where"].split("data_lectura >= '")[1][:10])
+        rows = []
+        for station, value in (
+            full.filter(pl.col("data_lectura") == day).select("codi_estacio", "valor").rows()
+        ):
+            for i in range(48):
+                stamp = datetime(day.year, day.month, day.day) + timedelta(minutes=30 * i)
+                rows.append(
+                    {
+                        "codi_estacio": station,
+                        "codi_variable": "35",
+                        "data_lectura": stamp.strftime("%Y-%m-%dT%H:%M:%S.000"),
+                        "valor_lectura": str((value + extra.get(day, 0.0)) / 48),
+                        "codi_estat": "V",
+                        "codi_base": "SH",
+                    }
+                )
+        return rows
+
+    monkeypatch.setattr(xema, "_get_json", fake)
+
+
+def _write_subdaily(rows: list[tuple[str, date, float]]) -> None:
+    from rovellons import paths
+
+    pl.DataFrame(
+        {
+            "station": [r[0] for r in rows],
+            "date": [r[1] for r in rows],
+            "p_mm": [r[2] for r in rows],
+            "n_readings": [48] * len(rows),
+            "retrieved": [datetime(2026, 11, 13, tzinfo=UTC)] * len(rows),
+        }
+    ).write_parquet(paths.raw("xema") / "subdaily_1300.parquet")
+
+
+def test_station_rain_prefers_the_mirror(xema_root):
+    from rovellons import paths
+
+    path = paths.raw("xema") / "daily_1300.parquet"
+    mirror = pl.read_parquet(path)
+    drop = (
+        (pl.col("codi_estacio") == "S0") & pl.col("data_lectura").is_in([_day(40), _day(80)])
+    ) | ((pl.col("codi_estacio") == "S2") & (pl.col("data_lectura") == _day(80)))
+    mirror.filter(~drop).write_parquet(path)
+    kept = mirror.filter((pl.col("codi_estacio") == "S1") & (pl.col("data_lectura") == _day(80)))
+    _write_subdaily(
+        [
+            ("S0", _day(40), 7.0),  # on or before FROZEN_END (day 50): never filled
+            ("S0", _day(80), 8.0),  # missing in the mirror, after FROZEN_END: filled
+            ("S1", _day(80), 99.0),  # in both: the mirror wins
+            ("S2", _day(50), 5.0),  # FROZEN_END itself is not filled either
+        ]
+    )
+    out = rain_arms.station_rain()
+    assert out.columns == ["station", "date", "p_mm", "source"]
+    assert out.select("station", "date").is_duplicated().sum() == 0
+
+    def row(station, n):
+        return out.filter((pl.col("station") == station) & (pl.col("date") == _day(n))).rows()
+
+    assert row("S0", 40) == []
+    assert row("S0", 80) == [("S0", _day(80), 8.0, "subdaily")]
+    assert row("S1", 80) == [("S1", _day(80), kept["valor"][0], "daily")]
+    assert row("S2", 50)[0][3] == "daily"
+    assert row("S3", 10)[0][3] == "daily"
+
+
+def test_station_rain_without_a_subdaily_file_is_the_mirror(xema_root):
+    out = rain_arms.station_rain()
+    assert out["source"].unique().to_list() == ["daily"]
+    assert out.height == 120 * N_STATIONS
+
+
+def test_holes_ignore_the_thin_tail(xema_root):
+    _shape_mirror()
+    assert rain_arms.holes() == [_day(61), _day(62)]
+    assert rain_arms.last_complete_day() == _day(60)
+
+
+def test_fill_holes_makes_the_days_complete(xema_root, monkeypatch):
+    full = _shape_mirror()
+    _subdaily_api(monkeypatch, full)
+    out = rain_arms.fill_holes()
+    assert out["holes"] == [_day(61), _day(62)]
+    assert out["filled"] == [_day(61), _day(62)]
+    assert out["check"] == {
+        "day": _day(60),
+        "stations": N_STATIONS,
+        "share_within_tol": 1.0,
+        "ok": True,
+    }
+    assert rain_arms.last_complete_day() == _day(70)
+    assert rain_arms.holes() == []
+    filled = rain_arms.station_rain().filter(pl.col("date") == _day(61)).sort("station")
+    want = full.filter(pl.col("data_lectura") == _day(61)).sort("codi_estacio")
+    assert filled["source"].unique().to_list() == ["subdaily"]
+    np.testing.assert_allclose(filled["p_mm"].to_numpy(), want["valor"].to_numpy(), atol=1e-9)
+
+
+def test_fill_holes_without_holes_fetches_nothing(xema_root, monkeypatch):
+    from rovellons.ingest import xema
+
+    def refuse(dataset, params):
+        raise AssertionError("no fetch expected")
+
+    monkeypatch.setattr(xema, "_get_json", refuse)
+    assert rain_arms.fill_holes() == {"holes": [], "filled": [], "check": None}
+
+
+def test_fill_holes_refuses_a_failed_check(xema_root, monkeypatch):
+    from rovellons import paths
+
+    full = _shape_mirror()
+    _subdaily_api(monkeypatch, full, bump={60: 5.0})  # the reference day is 5 mm too high
+    with pytest.raises(rain_arms.FillMismatch, match=r"1996-09-29.*5 stations.*share"):
+        rain_arms.fill_holes()
+    assert rain_arms.last_complete_day() == _day(60)
+    assert rain_arms.holes() == [_day(61), _day(62)]
+    sub = pl.read_parquet(paths.raw("xema") / "subdaily_1300.parquet")
+    assert sub["date"].unique().to_list() == [_day(60)]  # no day of the holes is kept
+
+
+def test_extend_records_subdaily_days(xema_root, monkeypatch):
+    import json
+
+    import xarray as xr
+
+    from rovellons import paths
+
+    rain_arms.build_xema(_day(60), stations=xema_root)
+    full = _shape_mirror()
+    _subdaily_api(monkeypatch, full)
+    rain_arms.fill_holes()
+    rain_arms.extend_xema(rain_arms.last_complete_day())
+    with xr.open_dataset(paths.processed() / "rain_xema.nc", engine="h5netcdf") as ds:
+        assert ds["date"].size == 70
+        assert json.loads(ds.attrs["subdaily_days"]) == [
+            _day(61).isoformat(),
+            _day(62).isoformat(),
+        ]
+    # the filled days equal a build from the mirror before it was holed
+    extended = _rain()
+    full.write_parquet(paths.raw("xema") / "daily_1300.parquet")
+    (paths.processed() / "rain_xema.nc").unlink()
+    rain_arms.build_xema(_day(70), stations=xema_root)
+    np.testing.assert_allclose(extended, _rain(), atol=1e-4)
+    assert (extended[60:62] > 0).any()

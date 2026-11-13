@@ -24,6 +24,10 @@ def main(argv: list[str] | None = None) -> None:
     so = src.add_parser("era5-soil", help="ERA5-Land daily Jun–Aug soil layer 1 (H12)")
     so.add_argument("--end", type=date.fromisoformat)
     src.add_parser("xema", help="Meteocat XEMA daily station data (open-data portal)")
+    src.add_parser(
+        "xema-fill",
+        help="fill holes of the daily XEMA mirror from the sub-daily data (rain_arms.fill_holes)",
+    )
     src.add_parser("rocio", help="AEMET ROCIO_IBEB v2 daily precipitation grid (ADR-0017)")
     src.add_parser("dem", help="ICGC MET-15 terrain model resampled to 90 m (ADR-0017)")
     src.add_parser("corine", help="CORINE 2018 forest polygons, classes 312/313 (ADR-0018)")
@@ -136,6 +140,15 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import xema
 
             print(xema.fetch())
+        elif args.source == "xema-fill":
+            import sys
+
+            from rovellons import rain_arms
+
+            try:
+                print(json.dumps(rain_arms.fill_holes(), default=str))
+            except rain_arms.FillMismatch as e:
+                sys.exit(str(e))
         elif args.source == "rocio":
             from rovellons.ingest import rocio
 

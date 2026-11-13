@@ -1,10 +1,11 @@
 """XEMA open-data ingestion: paging, parsing and files, with the network patched out."""
 
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import polars as pl
 import pytest
+import requests
 
 from rovellons.ingest import xema
 
@@ -208,3 +209,107 @@ def test_fetch_since_failure_changes_nothing(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         xema.fetch_since(date(2026, 10, 2))
     assert {p.name: p.read_bytes() for p in out.glob("*.parquet")} == before
+
+
+# --- sub-daily rain (nzvn-apee, variable 35) ------------------------------------------------
+
+
+def _readings(station, day, n=48, value=0.5, estat="V", base="SH"):
+    t0 = datetime(day.year, day.month, day.day)
+    return [
+        {
+            "codi_estacio": station,
+            "data_lectura": t0 + timedelta(minutes=30 * i),
+            "valor_lectura": value,
+            "codi_estat": estat,
+            "codi_base": base,
+        }
+        for i in range(n)
+    ]
+
+
+def test_subdaily_day_totals_sums_the_utc_day():
+    d = date(2026, 10, 25)
+    rows = _readings("VK", d) + _readings("VK", date(2026, 10, 26), n=1, value=9.0)
+    out = xema.subdaily_day_totals(pl.DataFrame(rows))
+    assert out.columns == ["station", "date", "p_mm", "n_readings"]
+    assert out.rows() == [("VK", d, 24.0, 48)]  # D+1 has 1 of 48 readings
+
+
+def test_subdaily_day_totals_drops_incomplete_and_invalid():
+    d = date(2026, 10, 25)
+    invalid = _readings("B", d)
+    invalid[3]["codi_estat"] = "N"
+    rows = _readings("A", d, n=47) + invalid + _readings("C", d) + _readings("H", d, 24, base="HO")
+    rows += _readings("X", d, 48, base="XX")
+    out = xema.subdaily_day_totals(pl.DataFrame(rows))
+    assert sorted(out["station"].to_list()) == ["C", "H"]
+    assert out.filter(pl.col("station") == "H")["n_readings"].to_list() == [24]
+
+
+def _subdaily_api(monkeypatch, per_day, calls=None):
+    """Patch ``_get_json``: 48 readings of ``per_day[day]`` mm / 48 for station ``S``."""
+
+    def fake(dataset, params):
+        assert dataset == xema.SUBDAILY
+        where = params["$where"]
+        assert "codi_variable='35'" in where
+        day = date.fromisoformat(where.split("data_lectura >= '")[1][:10])
+        assert f"data_lectura < '{(day + timedelta(days=1)).isoformat()}T00:00:00.000'" in where
+        if calls is not None:
+            calls.append(day)
+        if day not in per_day:
+            raise requests.ConnectionError("down")
+        return [
+            {
+                "codi_estacio": "S",
+                "codi_variable": "35",
+                "data_lectura": r["data_lectura"].strftime("%Y-%m-%dT%H:%M:%S.000"),
+                "valor_lectura": str(r["valor_lectura"]),
+                "codi_estat": "V",
+                "codi_base": "SH",
+            }
+            for r in _readings("S", day, value=per_day[day] / 48)
+        ]
+
+    monkeypatch.setattr(xema, "_get_json", fake)
+
+
+def test_fetch_subdaily_rain_replaces_days_and_writes_manifest(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    d1, d2 = date(2026, 10, 25), date(2026, 10, 26)
+    calls = []
+    _subdaily_api(monkeypatch, {d1: 2.4, d2: 4.8}, calls)
+    xema.fetch_subdaily_rain([d1, d2])
+    dest = xema.fetch_subdaily_rain([d2])
+    assert calls == [d1, d2, d2]
+    got = pl.read_parquet(dest).sort("date")
+    assert got["date"].to_list() == [d1, d2]
+    assert got["p_mm"].to_list() == pytest.approx([2.4, 4.8])
+    assert {"station", "date", "p_mm", "n_readings", "retrieved"} == set(got.columns)
+    sub = json.loads((dest.parent / "manifest.json").read_text())["subdaily"]
+    assert sub == {"dataset": xema.SUBDAILY, "rows": 2, "days": 2}
+
+
+def test_fetch_subdaily_rain_fails_whole(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    d1, d2 = date(2026, 10, 25), date(2026, 10, 26)
+    _subdaily_api(monkeypatch, {d1: 2.4, d2: 4.8})
+    dest = xema.fetch_subdaily_rain([d1])
+    before = dest.read_bytes()
+    _subdaily_api(monkeypatch, {d1: 9.9})  # d2 fails
+    with pytest.raises(requests.ConnectionError):
+        xema.fetch_subdaily_rain([d1, d2])
+    assert dest.read_bytes() == before
+
+
+def test_daily_refresh_keeps_the_subdaily_manifest_entry(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
+    out = tmp_path / "raw" / "xema"
+    out.mkdir(parents=True)
+    xema._write_manifest(out, {})
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["subdaily"] = {"dataset": xema.SUBDAILY, "rows": 1, "days": 1}
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    xema._write_manifest(out, {})
+    assert json.loads((out / "manifest.json").read_text())["subdaily"]["rows"] == 1

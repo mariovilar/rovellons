@@ -206,6 +206,32 @@ REVISE_DAYS = 30  # recomputed on every extension: the smoothing window and late
 XEMA_COMPLETE_SHARE = 0.8
 FROZEN_END = date(2026, 7, 31)  # last day of the M2 build; days up to it are accepted as built
 ACTIVE_DAYS = 365
+FILL_CHECK_TOL_MM = 0.2  # sub-daily vs daily totals differ by at most 0.1 mm [DATA]
+FILL_CHECK_SHARE = 0.95
+
+
+class FillMismatch(ValueError):
+    """The sub-daily totals of the reference day do not match the daily mirror."""
+
+
+def station_rain() -> pl.DataFrame:
+    """Daily rain of all XEMA stations: ``station``, ``date``, ``p_mm``, ``source``.
+
+    The daily mirror (``stations.xema_daily``, source ``daily``) plus the sub-daily day totals
+    (source ``subdaily``) for station-days the mirror lacks and whose date is after
+    ``FROZEN_END``; the mirror's value wins, and days up to ``FROZEN_END`` are never filled, so
+    the frozen product stays as built. One row per station and date.
+    """
+    from rovellons.ingest import xema
+
+    daily = stations.xema_daily().select("station", "date", "p_mm", pl.lit("daily").alias("source"))
+    extra = (
+        xema.read_subdaily()
+        .filter(pl.col("date") > FROZEN_END)
+        .join(daily.select("station", "date"), on=["station", "date"], how="anti")
+        .select("station", "date", "p_mm", pl.lit("subdaily").alias("source"))
+    )
+    return pl.concat([daily, extra.cast(daily.schema)])
 
 
 def _frozen_cell_inputs() -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
@@ -232,16 +258,17 @@ def _frozen_cell_inputs() -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
 
 
 def _listed_inputs(
-    names: list[str], period: tuple[date, date]
+    names: list[str], period: tuple[date, date], rain: pl.DataFrame | None = None
 ) -> tuple[list, np.ndarray, pl.DataFrame]:
     """Days, rain and metadata of exactly the XEMA stations ``names`` (their order of
-    ``terrain.stations``), whatever their number of valid days."""
+    ``terrain.stations``), whatever their number of valid days. ``rain`` (``station``, ``date``,
+    ``p_mm``) defaults to the daily mirror."""
     st = terrain.stations().filter(pl.col("network") == "xema")
     st = st.filter(pl.col("station").is_in(names))
     absent = set(names) - set(st["station"])
     if absent:
         raise ValueError(f"{len(absent)} listed XEMA stations lack metadata, e.g. {min(absent)}")
-    obs = stations.xema_daily().filter(
+    obs = (stations.xema_daily() if rain is None else rain).filter(
         pl.col("date").is_between(*period) & pl.col("station").is_in(names)
     )
     days, P, _ = h10.station_matrix(obs, st)
@@ -282,6 +309,10 @@ def extend_xema(end: date, revise_days: int = REVISE_DAYS) -> dict:
     of context before them) and replace the old ones; earlier days stay. The file never gets
     shorter: for an ``end`` before its last day only the revise window is recomputed. The result
     equals ``build_xema(end, frozen stations)`` on the days from the revise window on [INF].
+
+    Station rain is read through ``station_rain()``, so holes filled from the sub-daily data
+    count; the file attribute ``subdaily_days`` (JSON list of ISO dates) lists the days where at
+    least one frozen station's value came from it.
     """
     import xarray as xr
 
@@ -301,8 +332,20 @@ def extend_xema(end: date, revise_days: int = REVISE_DAYS) -> dict:
     new_last = max(end, last_day)
     first = max(start, last_day - timedelta(days=revise_days - 1))
     ctx_start = max(start, first - timedelta(days=prm.st))
-    days, P, st = _listed_inputs(frozen.xema_stations(), (ctx_start, new_last))
+    names = frozen.xema_stations()
+    rain_in = station_rain()
+    days, P, st = _listed_inputs(names, (ctx_start, new_last), rain_in)
     _require_days(days, ctx_start, new_last)
+    from_subdaily = (
+        rain_in.filter(
+            (pl.col("source") == "subdaily")
+            & pl.col("station").is_in(names)
+            & pl.col("date").is_between(start, new_last)
+        )["date"]
+        .unique()
+        .sort()
+    )
+    attrs["subdaily_days"] = json.dumps([d.isoformat() for d in from_subdaily])
     fresh = _interpolate(P, st, cxy, cz, prm, rows=slice((first - ctx_start).days, None))
     n_keep = (first - start).days
     total = (new_last - start).days + 1
@@ -319,30 +362,88 @@ def extend_xema(end: date, revise_days: int = REVISE_DAYS) -> dict:
     }
 
 
-def last_complete_day(min_share: float = XEMA_COMPLETE_SHARE) -> date:
-    """Last day of the unbroken run of complete days that starts after ``FROZEN_END``.
-
-    A frozen station is active on day D if it has a rain value in the ``ACTIVE_DAYS`` days before
-    D; D is complete if the stations with a value on D are ≥ ``min_share`` of the active ones
-    (owner, 2026-11-13). Days up to ``FROZEN_END`` are accepted as built. The share of all frozen
-    stations is not used because many are closed [DATA].
-    """
+def _day_status(min_share: float) -> tuple[date, list[bool]]:
+    """Completeness of each day from ``FROZEN_END + 1`` to the last day of ``station_rain()``,
+    for the frozen stations: ``(first day, flags)``. Empty flags when there is nothing after
+    ``FROZEN_END``."""
     names = frozen.xema_stations()
     first = FROZEN_END + timedelta(days=1) - timedelta(days=ACTIVE_DAYS)
-    obs = stations.xema_daily().filter(pl.col("station").is_in(names) & (pl.col("date") >= first))
-    raw_last = stations.xema_daily()["date"].max()
+    rain = station_rain()
+    obs = rain.filter(pl.col("station").is_in(names) & (pl.col("date") >= first))
+    raw_last = rain["date"].max()
     if obs.height == 0 or raw_last is None or raw_last <= FROZEN_END:
-        return FROZEN_END
+        return FROZEN_END + timedelta(days=1), []
     n = (raw_last - first).days + 1
     valid = np.zeros((n, len(names)), dtype=bool)
     row = (obs["date"] - first).dt.total_days().to_numpy()
     col = obs["station"].replace_strict(names, range(len(names)), return_dtype=pl.Int64)
     valid[row, col.to_numpy()] = True
     counts = np.vstack([np.zeros((1, len(names)), dtype=int), np.cumsum(valid, axis=0)])
-    result = FROZEN_END
+    flags = []
     for i in range(ACTIVE_DAYS, n):  # day index i is first + i
         active = int(((counts[i] - counts[i - ACTIVE_DAYS]) > 0).sum())
-        if active == 0 or valid[i].sum() < min_share * active:
+        flags.append(active > 0 and valid[i].sum() >= min_share * active)
+    return FROZEN_END + timedelta(days=1), flags
+
+
+def last_complete_day(min_share: float = XEMA_COMPLETE_SHARE) -> date:
+    """Last day of the unbroken run of complete days that starts after ``FROZEN_END``.
+
+    A frozen station is active on day D if it has a rain value in the ``ACTIVE_DAYS`` days before
+    D; D is complete if the stations with a value on D are ≥ ``min_share`` of the active ones
+    (owner, 2026-11-13). Days up to ``FROZEN_END`` are accepted as built. The share of all frozen
+    stations is not used because many are closed [DATA]. Values come from ``station_rain()``.
+    """
+    start, flags = _day_status(min_share)
+    result = FROZEN_END
+    for k, ok in enumerate(flags):
+        if not ok:
             break
-        result = first + timedelta(days=i)
+        result = start + timedelta(days=k)
     return result
+
+
+def holes(min_share: float = XEMA_COMPLETE_SHARE) -> list[date]:
+    """Days after ``FROZEN_END`` that are not complete in ``station_rain()`` and have a later
+    complete day. The thin days at the end of the mirror (its normal delay) are not holes."""
+    start, flags = _day_status(min_share)
+    last_ok = max((k for k, ok in enumerate(flags) if ok), default=-1)
+    return [start + timedelta(days=k) for k in range(last_ok) if not flags[k]]
+
+
+def fill_holes() -> dict:
+    """Fill the ``holes()`` of the daily mirror from the sub-daily data (ADR-0021 inputs).
+
+    With no holes nothing is fetched: ``{"holes": [], "filled": [], "check": None}``. Otherwise
+    the holes and one reference day (the last complete day before the first hole) are fetched.
+    The reference day's sub-daily totals are compared with the mirror's, station by station; the
+    check passes if at least ``FILL_CHECK_SHARE`` of the stations with both values differ by at
+    most ``FILL_CHECK_TOL_MM`` (sub-daily and daily totals agree within 0.1 mm [DATA]).
+
+    A failed check raises ``FillMismatch`` (day, number of stations, share within tolerance) and
+    removes the holes' days from the sub-daily file; the reference day's totals stay. A failed
+    fetch raises and leaves the file unchanged. ``filled`` lists the holes that are complete
+    afterwards.
+    """
+    from rovellons.ingest import xema
+
+    todo = holes()
+    if not todo:
+        return {"holes": [], "filled": [], "check": None}
+    ref = last_complete_day()
+    xema.fetch_subdaily_rain([*todo, ref])
+    sub = xema.read_subdaily().filter(pl.col("date") == ref).select("station", "p_mm")
+    daily = stations.xema_daily().filter(pl.col("date") == ref).select("station", "p_mm")
+    both = sub.join(daily, on="station", suffix="_daily")
+    n = both.height
+    within = int(((both["p_mm"] - both["p_mm_daily"]).abs() <= FILL_CHECK_TOL_MM).sum())
+    share = within / n if n else 0.0
+    check = {"day": ref, "stations": n, "share_within_tol": share, "ok": share >= FILL_CHECK_SHARE}
+    if not check["ok"]:
+        xema.drop_subdaily_days(todo)
+        raise FillMismatch(
+            f"sub-daily and daily rain disagree on {ref}: {n} stations, "
+            f"share within {FILL_CHECK_TOL_MM} mm = {share:.3f} (needs {FILL_CHECK_SHARE})"
+        )
+    remaining = set(holes())
+    return {"holes": todo, "filled": [d for d in todo if d not in remaining], "check": check}
