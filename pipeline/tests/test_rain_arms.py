@@ -145,13 +145,13 @@ def test_extend_equals_full_build(xema_root):
 
     rain_arms.build_xema(_day(90), stations=xema_root)
     out = rain_arms.extend_xema(_day(120))
-    assert out == {"first_recomputed": _day(61), "last_day": _day(120), "days_added": 30}
     extended = _rain()
     (paths.processed() / "rain_xema.nc").unlink()
     rain_arms.build_xema(_day(120), stations=xema_root)
     full = _rain()
     assert full.shape == (120, N_CELLS) and (full > 0).any()
     np.testing.assert_allclose(extended, full, atol=1e-6)
+    assert out == {"first_recomputed": _day(61), "last_day": _day(120), "days_added": 30}
 
 
 def test_extend_with_nothing_to_add_keeps_the_file(xema_root):
@@ -220,3 +220,42 @@ def test_last_complete_day_counts_only_active_stations(xema_root, monkeypatch):
     gone = pl.col("codi_estacio").is_in(["S3", "S4"]) & (pl.col("data_lectura") > _day(10))
     pl.read_parquet(path).filter(~gone).write_parquet(path)
     assert rain_arms.last_complete_day() == _day(120)
+
+
+def test_last_complete_day_never_passes_the_raw_data(xema_root):
+    from rovellons import paths
+
+    path = paths.raw("xema") / "daily_1300.parquet"
+    pl.read_parquet(path).filter(pl.col("data_lectura") <= _day(100)).write_parquet(path)
+    # Days after 100 are absent, not thin; even a share of 0 must not reach them.
+    assert rain_arms.last_complete_day() == _day(100)
+    assert rain_arms.last_complete_day(min_share=0.0) == _day(100)
+
+
+def test_build_xema_default_rule_uses_calibrated_params_on_frozen_cells(xema_root, monkeypatch):
+    import json
+
+    import xarray as xr
+
+    from rovellons import frozen, h10, paths
+
+    chosen = {"variant": "y", "n_event": 2.0, "n_amount": 3.0}
+    (paths.processed() / "h10_armb_calibration.json").write_text(json.dumps({"chosen": chosen}))
+    monkeypatch.setattr(h10, "MIN_DAYS", 100)  # S4 has fewer valid days and is dropped
+    path = paths.raw("xema") / "daily_1300.parquet"
+    pl.read_parquet(path).filter(
+        (pl.col("codi_estacio") != "S4") | (pl.col("data_lectura") <= _day(60))
+    ).write_parquet(path)
+
+    rain_arms.build_xema(_day(120))
+    days, P, st = rain_arms._listed_inputs(xema_root[:4], (START, _day(120)))
+    _, cxy, cz = rain_arms._frozen_cell_inputs()
+    calibrated = rain_arms.calibrated_params()
+    assert calibrated != frozen.armb_params()
+    expected = rain_arms._interpolate(P, st, cxy, cz, calibrated)
+    np.testing.assert_allclose(_rain(), expected, atol=1e-6)
+    other = rain_arms._interpolate(P, st, cxy, cz, frozen.armb_params())
+    assert not np.allclose(_rain(), other, atol=1e-6)
+    with xr.open_dataset(paths.processed() / "rain_xema.nc", engine="h5netcdf") as ds:
+        assert json.loads(ds.attrs["params"]) == calibrated.__dict__
+        assert ds["cell"].values.tolist() == frozen.cells()["cell"].to_list()
