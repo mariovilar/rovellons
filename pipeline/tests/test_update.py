@@ -1,0 +1,519 @@
+"""``rovellons update``: the date-driven incremental forecast run (ADR-0021, ADR-0022).
+
+The synthetic world: six frozen cells on two grid points (``test_forecast``'s helpers), daily
+weather and XEMA rain from 2020, a small fitted M2, a hand-made AOA and two GBIF downloads on
+disk. Weather and rain ends live in ``World`` and are read through monkeypatched functions;
+every network function is a recording no-op. ``weather.FIRST_WEEK`` is moved to 2020-12-28
+(season 2020) so a full run predicts seven seasons, not thirty-one, and stays fast.
+"""
+
+import json
+import pickle
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta
+
+import numpy as np
+import pandas as pd
+import polars as pl
+import pytest
+import xarray as xr
+
+from rovellons import aoa, bundle, cli, forecast, frozen, paths, rain_arms, table, update, weather
+from rovellons import forecast_store as fs
+from rovellons.ingest import cds, era5land, gbif, xema
+
+from .conftest import _write_gbif
+from .test_forecast import CELLS, EXTRA, _cell_point, _model_rows, _write_rain
+
+pytestmark = pytest.mark.filterwarnings("ignore:Bitwise inversion:DeprecationWarning:pygam")
+
+FIRST_WEEK = date(2020, 12, 28)  # Monday of ISO week 53 of 2020, season 2020
+DAILY = (date(2020, 7, 1), date(2026, 12, 31))
+RAIN_START = date(2020, 8, 1)
+THRESHOLDS = [1000, 2000, 3000, 4000]
+NO_OVERLAP = {
+    "days": 0,
+    "max_abs_tmax_k": None,
+    "max_abs_tmin_k": None,
+    "max_abs_tp_mm": None,
+    "ok": False,
+}
+AOA_MODEL = aoa.AOA(
+    mean=np.array([18.0, 9.0, 60.0, 20.0, 0.0, 0.0, 18.0]),
+    sd=np.array([4.0, 4.0, 40.0, 40.0, 0.7, 0.7, 2.0]),
+    train=np.zeros((1, 7)),
+    d_mean=1.0,
+    threshold=2.0,
+)
+SEASONS = list(range(2020, 2027))
+
+
+@dataclass
+class World:
+    rain_end: date = date(2026, 11, 15)  # rain_arms.last_complete_day
+    weather_end: date = date(2026, 11, 15)  # era5land.weather_end
+    edh_end: date = date(2026, 11, 15)
+    remote_end: date | None = None  # era5land.edh_remote_end; None: equal to edh_end
+    now: datetime = datetime(2026, 11, 16, 8, tzinfo=UTC)
+    extra_finds: dict = field(default_factory=dict)  # (cell, week) -> presence observer-days
+    calls: list = field(default_factory=list)
+
+
+@pytest.fixture(scope="module")
+def gam():
+    fitted, _ = frozen.fit_m2(_model_rows(300, 1, date(2020, 9, 7)))
+    return fitted
+
+
+@pytest.fixture(scope="module")
+def daily() -> pl.DataFrame:
+    days = pl.date_range(*DAILY, "1d", eager=True)
+    doy = days.dt.ordinal_day().to_numpy()
+    rng = np.random.default_rng(4)
+    frames = []
+    for pid, lat in ((1, 41.1), (2, 41.2)):
+        n = len(days)
+        tmax = 18 + 8 * np.cos(2 * np.pi * (doy - 200) / 365) + rng.normal(0, 3, n)
+        frames.append(
+            pl.DataFrame(
+                {
+                    "point_id": pl.Series([pid] * n, dtype=pl.Int64),
+                    "lat": [lat] * n,
+                    "lon": [1.5] * n,
+                    "date": days,
+                    "p_mm": rng.gamma(0.5, 4.0, n),
+                    "tmax_c": tmax,
+                    "tmin_c": tmax - 9 + rng.normal(0, 1, n),
+                }
+            )
+        )
+    return pl.concat(frames)
+
+
+def _fake_table(w: World):
+    def build(today=None, gbif_keys=None):
+        last = weather.last_complete_week(w.weather_end, today)
+        weeks = pl.date_range(FIRST_WEEK, last, "1w", eager=True)
+        cells = pl.DataFrame({"cell": pl.Series([*CELLS, EXTRA], dtype=pl.UInt64)})
+        t = cells.join(pl.DataFrame({"week_start": weeks}), how="cross")
+        k = (t["week_start"].dt.epoch("d").to_numpy() // 7) + (t["cell"].to_numpy() % 5)
+        n_bg = k % 3
+        n_pres = ((k % 7 == 0) & (n_bg > 0)).astype(int)
+        for (cell, week), n in w.extra_finds.items():
+            hit = ((t["cell"] == cell) & (t["week_start"] == week)).to_numpy()
+            n_pres[hit], n_bg[hit] = n, np.maximum(n_bg[hit], n)
+        t = t.with_columns(
+            pl.Series("n_pres_obsdays", n_pres, dtype=pl.UInt32),
+            pl.Series("n_bg_obsdays", n_bg, dtype=pl.UInt32),
+        )
+        out = paths.processed()
+        t.write_parquet(out / "h3r7_week.parquet")
+        _cell_point([*CELLS, EXTRA]).write_parquet(out / "h3r7_cell_point.parquet")
+        keys = {"deliciosi": "K1", "fungi": "K2"}
+        manifest = {"gbif": {q: {"doi": f"10.15468/dl.{k}", "key": k} for q, k in keys.items()}}
+        (out / "h3r7_week.manifest.json").write_text(json.dumps(manifest))
+        return manifest
+
+    return build
+
+
+@pytest.fixture
+def world(frozen_dir, monkeypatch, gam, daily) -> World:
+    w = World()
+    frozen.write_cells(
+        pl.DataFrame(
+            {
+                "cell": pl.Series(CELLS, dtype=pl.UInt64),
+                "clim_tmax": np.linspace(15, 21, len(CELLS)),
+                "forest_share": np.linspace(0, 1, len(CELLS)),
+            }
+        )
+    )
+    model = frozen.model_path()
+    model.parent.mkdir(parents=True, exist_ok=True)
+    model.write_bytes(pickle.dumps(gam, protocol=5))
+    frozen._write("reference", frozen._reference(gam, [_model_rows(50, 7, date(2021, 9, 6))]))
+    dois = {
+        q: {"doi": f"10.15468/dl.{k}", "key": k} for q, k in (("deliciosi", "K1"), ("fungi", "K2"))
+    }
+    frozen._write(
+        "manifest",
+        {
+            "pickle_sha256": frozen._sha256(model),
+            "smooth": list(frozen.SMOOTH),
+            "lams": list(frozen.LAMS),
+            "gbif": dois,
+        },
+    )
+    frozen._write("bands", {"thresholds_e4": THRESHOLDS})
+    aoa.save(AOA_MODEL)
+    _write_gbif(paths.data_root(), "deliciosi", "K1", [])
+    _write_gbif(paths.data_root(), "fungi", "K2", [])
+    pl.DataFrame(
+        {
+            "codi_estacio": ["X1"],
+            "data_lectura": [date(2026, 11, 1)],
+            "valor": [0.0],
+            "estat": pl.Series([None], dtype=pl.String),
+        }
+    ).write_parquet(paths.raw("xema") / "daily_1300.parquet")
+
+    def extend(end, revise_days=rain_arms.REVISE_DAYS):
+        w.calls.append(("extend", end))
+        _write_rain(end, first_day=RAIN_START)
+        return {"last_day": end}
+
+    def record(name, result=None):
+        def fn(*args, **kwargs):
+            w.calls.append((name, *args))
+            return result() if callable(result) else result
+
+        return fn
+
+    monkeypatch.setattr(weather, "FIRST_WEEK", FIRST_WEEK)
+    monkeypatch.setattr(update, "_now", lambda: w.now)
+    monkeypatch.setattr(
+        era5land, "load_daily", lambda: (daily.filter(pl.col("date") <= w.weather_end), {})
+    )
+    monkeypatch.setattr(era5land, "weather_end", lambda: w.weather_end)
+    monkeypatch.setattr(era5land, "edh_end", lambda: w.edh_end)
+    monkeypatch.setattr(rain_arms, "last_complete_day", lambda *a, **k: w.rain_end)
+    monkeypatch.setattr(rain_arms, "extend_xema", extend)
+    monkeypatch.setattr(table, "build", _fake_table(w))
+    monkeypatch.setattr(xema, "fetch_since", record("xema"))
+    monkeypatch.setattr(
+        rain_arms, "fill_holes", record("fill", lambda: {"holes": [], "filled": [], "check": None})
+    )
+    monkeypatch.setattr(cds, "fetch_tail", record("cds"))
+    monkeypatch.setattr(
+        era5land, "edh_remote_end", record("remote", lambda: w.remote_end or w.edh_end)
+    )
+    monkeypatch.setattr(era5land, "refresh_edh", record("refresh"))
+    monkeypatch.setattr(era5land, "tail_overlap", record("overlap", lambda: dict(NO_OVERLAP)))
+    return w
+
+
+def _run(w: World, today: date | None, end: date | None = None, now=None, **kwargs) -> dict:
+    """Run with all ends at ``end`` (when given) and the clock at ``now`` (default 08:00 UTC of
+    ``today``)."""
+    if end is not None:
+        w.rain_end = w.weather_end = w.edh_end = end
+    w.now = now or datetime.combine(today, time(8), UTC)
+    return update.run(today=today, **kwargs)
+
+
+def _live_bytes() -> dict[str, bytes]:
+    directory = fs.root() / "live"
+    return (
+        {f.name: f.read_bytes() for f in sorted(directory.iterdir())} if directory.is_dir() else {}
+    )
+
+
+def _tail_file(last: date) -> None:
+    """A CDS tail with only a time axis that ends on ``last`` (``update`` reads its end)."""
+    times = pd.date_range(last - timedelta(days=10), last, freq="D")
+    dims = ("valid_time", "latitude", "longitude")
+    coords = {"valid_time": times, "latitude": [41.1], "longitude": [1.5]}
+    xr.Dataset({"tmax": (dims, np.zeros((len(times), 1, 1)))}, coords=coords).to_netcdf(
+        paths.raw("era5land") / era5land.TAIL_FILE, engine="h5netcdf"
+    )
+
+
+def _weeks(first: date, last: date) -> list[date]:
+    return [first + timedelta(weeks=i) for i in range((last - first).days // 7 + 1)]
+
+
+# --- the brief's tests -------------------------------------------------------------------------
+
+
+def test_update_writes_live_for_new_weeks(world):
+    first = _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    assert first["status"] == "published"
+    assert fs.live_weeks()[-1] == date(2026, 11, 9)
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["live_written"] == ["2026-11-16"]
+    assert log["weeks_added"] == ["2026-11-16"]
+    assert log["seasons_recomputed"] == [2025, 2026]
+    assert log["status"] == "published" and log["changed"] is True and log["reason"] is None
+    live = pl.read_parquet(fs.live_path(date(2026, 11, 16)))
+    assert set(live["label"]) == {"live"}
+    assert live["cell"].to_list() == CELLS
+    assert bundle.validate(bundle.bundle_dir()) == []
+    saved = fs.read_runs()[-1]
+    assert saved == log
+    assert saved["inputs"]["gbif"] == {
+        "deliciosi": {"key": "K1", "doi": "10.15468/dl.K1"},
+        "fungi": {"key": "K2", "doi": "10.15468/dl.K2"},
+    }
+
+
+def test_update_twice_is_a_no_op(world):
+    first = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    before = _live_bytes()
+    assert len(before) == 16
+    second = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert second["status"] == "no-change" and second["changed"] is False
+    assert second["live_written"] == [] and second["weeks_added"] == []
+    assert second["bundle_hash"] == first["bundle_hash"]
+    assert second["run_id"] != first["run_id"]
+    assert _live_bytes() == before
+    assert [r["status"] for r in fs.read_runs()] == ["published", "no-change"]
+
+
+def test_update_waits_for_temperature(world):
+    _tail_file(date(2026, 11, 13))
+    world.rain_end, world.weather_end, world.edh_end = (
+        date(2026, 11, 16),
+        date(2026, 11, 13),
+        date(2026, 11, 6),
+    )
+    _run(world, date(2026, 11, 16))
+    assert fs.live_weeks()[-1] == date(2026, 11, 9)
+    world.calls.clear()
+    log = _run(world, date(2026, 11, 17))
+    assert not fs.live_path(date(2026, 11, 16)).exists()
+    assert log["status"] == "no-change" and log["live_written"] == []
+    assert "temperature" in log["reason"] and "2026-11-13" in log["reason"]
+    assert log["inputs"]["tail_end"] == "2026-11-13"
+    assert log["inputs"]["era5land_end"] == "2026-11-13"
+    assert log["inputs"]["xema_last_complete"] == "2026-11-16"
+    assert log["tail_overlap"] == NO_OVERLAP  # no shared day: recorded, not blocking
+    # the CDS tail is fetched from max(edh_end + 1, tail_end − 6) to today
+    assert ("cds", date(2026, 11, 7), date(2026, 11, 17)) in world.calls
+
+
+def test_update_blocks_on_overlap_failure(world, monkeypatch):
+    """The overlap gate sits in step 1, before any store file is written."""
+    _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    before = _live_bytes()
+    _tail_file(date(2026, 11, 15))
+    world.rain_end = world.weather_end = date(2026, 11, 15)
+    world.remote_end = date(2026, 11, 12)  # Earth Data Hub has newer days than the local files
+    bad = {"days": 4, "max_abs_tmax_k": 0.9, "max_abs_tmin_k": 0.1, "max_abs_tp_mm": 1.0}
+    monkeypatch.setattr(era5land, "tail_overlap", lambda: bad | {"ok": False})
+    with pytest.raises(update.UpdateBlocked, match="temperature overlap") as blocked:
+        _run(world, date(2026, 11, 16))
+    run = fs.read_runs()[-1]
+    assert blocked.value.log == run
+    assert run["status"] == "blocked" and run["reason"] == "temperature overlap"
+    assert run["tail_overlap"]["ok"] is False and run["edh_refreshed"] is True
+    assert ("refresh", date(2026, 11, 8) - timedelta(days=31)) in world.calls
+    assert not fs.live_path(date(2026, 11, 16)).exists()
+    assert _live_bytes() == before
+    assert run["live_written"] == [] and run["bundle_hash"] is None
+
+
+def test_backfill_weeks_are_retro(world):
+    log = _run(world, date(2026, 11, 30), end=date(2026, 11, 15))
+    weeks = _weeks(date(2026, 8, 3), date(2026, 11, 16))
+    assert len(weeks) == 16
+    assert log["live_written"] == [w.isoformat() for w in weeks]
+    assert fs.live_weeks() == weeks
+    for week in weeks:
+        assert set(pl.read_parquet(fs.live_path(week))["label"]) == {"retro"}
+
+
+# --- the controller's tests --------------------------------------------------------------------
+
+
+def test_first_run_without_bands_blocks_late_and_the_next_publishes(world, frozen_dir):
+    (frozen_dir / "bands.json").unlink()
+    with pytest.raises(update.UpdateBlocked, match="bands missing: run rovellons freeze bands"):
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert all(fs.hindcast_path(s).is_file() for s in SEASONS)
+    assert fs.live_weeks() == _weeks(date(2026, 8, 3), date(2026, 11, 16))
+    blocked = fs.read_runs()[-1]
+    assert blocked["status"] == "blocked" and blocked["bundle_hash"] is None
+    assert len(blocked["live_written"]) == 16
+    before = _live_bytes()
+    frozen._write("bands", {"thresholds_e4": THRESHOLDS})
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["status"] == "published" and log["changed"] is True
+    assert log["live_written"] == []
+    assert _live_bytes() == before
+    assert bundle.validate(bundle.bundle_dir()) == []
+
+
+def test_a_failed_fetch_is_logged_and_nothing_past_the_data_on_disk_is_computed(world, monkeypatch):
+    monkeypatch.setenv("CDSAPI_KEY", "s3cret-token-42")
+
+    def down(start, end):
+        raise RuntimeError("CDS is down for s3cret-token-42\nsecond line")
+
+    monkeypatch.setattr(cds, "fetch_tail", down)
+    world.rain_end, world.weather_end, world.edh_end = (
+        date(2026, 11, 15),
+        date(2026, 11, 13),
+        date(2026, 11, 13),
+    )
+    log = _run(world, date(2026, 11, 16))
+    assert log["fetch_errors"] == {"cds": "RuntimeError: CDS is down for [redacted]"}
+    assert log["status"] == "published"
+    assert fs.live_weeks()[-1] == date(2026, 11, 9)
+    assert log["last_week"] == "2026-11-09"
+    text = "".join(f.read_text() for f in (fs.root() / "runs").iterdir())
+    assert "s3cret" not in text
+
+
+def test_no_fetch_calls_no_network_function(world, monkeypatch):
+    called = []
+
+    def forbidden(name):
+        def fn(*args, **kwargs):
+            called.append(name)
+            raise AssertionError(f"{name} was called")
+
+        return fn
+
+    for module, name in (
+        (xema, "fetch_since"),
+        (xema, "fetch_subdaily_rain"),
+        (rain_arms, "fill_holes"),
+        (cds, "fetch_tail"),
+        (era5land, "edh_remote_end"),
+        (era5land, "refresh_edh"),
+        (gbif, "request"),
+        (gbif, "fetch"),
+    ):
+        monkeypatch.setattr(module, name, forbidden(name))
+    world.rain_end = world.weather_end = world.edh_end = date(2026, 11, 15)
+    log = _run(world, None, now=datetime(2026, 11, 16, 7, tzinfo=UTC), fetch=False)
+    assert called == []
+    assert log["fetch_errors"] == {} and log["edh_refreshed"] is False
+    assert log["today"] == "2026-11-16"  # today defaults to the date of _now()
+    assert log["inputs"]["xema_filled_days"] == []
+    assert log["status"] == "published" and log["live_written"][-1] == "2026-11-16"
+
+
+def test_computed_at_comes_from_now_not_from_today(world):
+    now = datetime(2026, 11, 16, 6, 30, tzinfo=UTC)
+    log = _run(world, date(2026, 11, 30), end=date(2026, 11, 15), now=now)
+    live = pl.read_parquet(fs.live_path(date(2026, 11, 16)))
+    assert live["computed_at"].unique().to_list() == [now]
+    assert set(live["label"]) == {"live"}
+    assert log["today"] == "2026-11-30"
+    assert log["started"] == now.isoformat() and log["finished"] == now.isoformat()
+
+
+def test_an_unexpected_failure_is_logged_and_keeps_live_files(world, monkeypatch):
+    _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    before = _live_bytes()
+    real = forecast.predict
+    calls = []
+
+    def flaky(rows, model):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("boom\nmore detail")
+        return real(rows, model)
+
+    monkeypatch.setattr(forecast, "predict", flaky)
+    with pytest.raises(RuntimeError, match="boom"):
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    run = fs.read_runs()[-1]
+    assert run["status"] == "failed" and run["reason"] == "RuntimeError: boom"
+    assert run["finished"] is not None
+    assert _live_bytes() == before
+
+
+def test_incremental_run_predicts_two_seasons_and_refreshes_older_counts(world, monkeypatch):
+    first = _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    assert first["seasons_recomputed"] == SEASONS
+    assert len(first["weeks_added"]) == len(_weeks(FIRST_WEEK, date(2026, 11, 9)))
+    assert (fs.root() / "model" / "push_baseline.parquet").is_file()
+    old = pl.read_parquet(fs.hindcast_path(2021))
+    cell, week = CELLS[2], date(2022, 1, 10)
+    key = (pl.col("cell") == cell) & (pl.col("week_start") == week)
+    assert old.filter(key)["n_pres_obsdays"].to_list() != [5]
+    world.extra_finds[(cell, week)] = 5
+    spans = []
+    real_rows = forecast.rows
+
+    def rows(first_week, last_week):
+        spans.append((first_week, last_week))
+        return real_rows(first_week, last_week)
+
+    def no_baseline(preds):
+        raise AssertionError("an incremental run loads the saved baseline")
+
+    monkeypatch.setattr(forecast, "rows", rows)
+    monkeypatch.setattr(forecast, "push_baseline", no_baseline)
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["seasons_recomputed"] == [2025, 2026]
+    assert spans == [
+        (date(2025, 8, 4), date(2026, 7, 27)),
+        (date(2026, 8, 3), date(2026, 11, 16)),
+    ]
+    new = pl.read_parquet(fs.hindcast_path(2021))
+    assert new.drop(fs.COUNTS).equals(old.drop(fs.COUNTS))
+    assert new.filter(key)["n_pres_obsdays"].to_list() == [5]
+
+
+def test_a_missing_baseline_or_full_makes_a_full_run(world):
+    _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    (fs.root() / "model" / "push_baseline.parquet").unlink()
+    log = _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    assert log["seasons_recomputed"] == SEASONS
+    assert (fs.root() / "model" / "push_baseline.parquet").is_file()
+    log = _run(world, date(2026, 11, 9), end=date(2026, 11, 8), full=True)
+    assert log["seasons_recomputed"] == SEASONS
+    assert log["status"] == "no-change" and log["weeks_added"] == []
+
+
+def _corrupt_pickle(frozen_dir, world, monkeypatch):
+    frozen.model_path().write_bytes(b"not the frozen model")
+
+
+def _remove_aoa(frozen_dir, world, monkeypatch):
+    aoa.aoa_path().unlink()
+
+
+def _fill_mismatch(frozen_dir, world, monkeypatch):
+    def mismatch():
+        raise rain_arms.FillMismatch("sub-daily and daily rain disagree")
+
+    monkeypatch.setattr(rain_arms, "fill_holes", mismatch)
+
+
+@pytest.mark.parametrize(
+    ("setup", "reason"),
+    [
+        (_corrupt_pickle, "frozen model: "),
+        (_remove_aoa, "aoa missing: run rovellons freeze aoa"),
+        (_fill_mismatch, "xema fill check"),
+    ],
+)
+def test_blocks_are_logged_before_any_store_write(world, frozen_dir, monkeypatch, setup, reason):
+    setup(frozen_dir, world, monkeypatch)
+    with pytest.raises(update.UpdateBlocked) as blocked:
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    run = fs.read_runs()[-1]
+    assert run["status"] == "blocked" and run["reason"].startswith(reason)
+    assert str(blocked.value) == run["reason"]
+    assert fs.live_weeks() == []
+    assert not (fs.root() / "hindcast").exists()
+
+
+def test_cli_prints_a_summary_and_exits_2_when_blocked(world, frozen_dir, capsys):
+    world.rain_end = world.weather_end = world.edh_end = date(2026, 11, 15)
+    cli.main(["update", "--today", "2026-11-16", "--no-fetch"])
+    out = json.loads(capsys.readouterr().out)
+    assert set(out) == {
+        "run_id",
+        "status",
+        "reason",
+        "last_week",
+        "weeks_added",
+        "live_written",
+        "bundle_hash",
+    }
+    assert out["status"] == "published" and out["last_week"] == "2026-11-16"
+    assert out["weeks_added"] == len(_weeks(FIRST_WEEK, date(2026, 11, 16)))
+    assert out["live_written"] == 16
+    assert out["bundle_hash"] == fs.read_runs()[-1]["bundle_hash"]
+    (frozen_dir / "bands.json").unlink()
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["update", "--today", "2026-11-16", "--no-fetch", "--full"])
+    assert stop.value.code == 2
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "blocked" and out["reason"].startswith("bands missing")

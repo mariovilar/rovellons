@@ -140,6 +140,17 @@ def main(argv: list[str] | None = None) -> None:
         choices=["m2", "aoa", "bands"],
         help="aoa: area of applicability of M2; bands: the website's four band thresholds",
     )
+    up = sub.add_parser(
+        "update",
+        help="daily run: fetch weather, predict new weeks, write live files and the bundle",
+    )
+    up.add_argument(
+        "--today",
+        type=date.fromisoformat,
+        help="pretend today is this date (date logic only; computed_at keeps the real clock)",
+    )
+    up.add_argument("--full", action="store_true", help="re-predict every season")
+    up.add_argument("--no-fetch", action="store_true", help="use the data on disk; no network")
     bd = sub.add_parser("bundle", help="write and validate the web data bundle")
     bd.add_argument("--validate-only", action="store_true", help="only validate the bundle")
     ct = sub.add_parser("contract", help="the bundle's JSON Schemas (contracts/bundle/)")
@@ -312,6 +323,15 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import frozen
 
         print(json.dumps({"thresholds_e4": frozen.freeze_bands()}))
+    elif args.command == "update":
+        from rovellons import update
+
+        try:
+            log = update.run(args.today, full=args.full, fetch=not args.no_fetch)
+        except update.UpdateBlocked as blocked:
+            print(json.dumps(update.summary(blocked.log)))
+            raise SystemExit(2) from None
+        print(json.dumps(update.summary(log)))
     elif args.command == "bundle":
         _bundle(args.validate_only)
     elif args.command == "contract":
