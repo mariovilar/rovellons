@@ -86,6 +86,17 @@ def _write_weather(root):
 
 
 @pytest.fixture
+def frozen_dir(tmp_path, monkeypatch):
+    """A temporary frozen-M2 directory and data root; the real ``pipeline/frozen/m2`` stays."""
+    from rovellons import frozen
+
+    path = tmp_path / "frozen_m2"
+    monkeypatch.setattr(frozen, "frozen_dir", lambda: path)
+    monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path / "root"))
+    return path
+
+
+@pytest.fixture
 def data_root(tmp_path, monkeypatch):
     monkeypatch.setenv("ROVELLONS_DATA", str(tmp_path))
     bdir = tmp_path / "raw" / "boundary"

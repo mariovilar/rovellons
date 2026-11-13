@@ -1,0 +1,276 @@
+"""The frozen M2 (ADR-0021, ADR-0022): the one place where the live model is fitted and loaded.
+
+``freeze`` fits M2 once on the training seasons (the fit that reproduces the final evaluation)
+and writes the pickle (local, not committed) and the small JSON files of ``pipeline/frozen/m2/``
+(committed). Nothing else may refit M2. ``load`` refuses a pickle or a reference prediction
+that differs from the manifest. Paths are functions, resolved on every call, because tests and
+the ``rebuild`` command change the data root at run time.
+
+The pickle is our own artifact, loaded only from our own bucket or data root; never unpickle a
+file from another source.
+"""
+
+import hashlib
+import json
+import pickle
+import platform
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from importlib import metadata
+from pathlib import Path
+
+import h3
+import numpy as np
+import polars as pl
+from pygam import LogisticGAM
+
+from rovellons import baselines, h10, interp, m2, models, paths
+
+SMOOTH = ["tmax_14d", "tmin_14d"]
+LAMS = (1000.0, 1.0)
+FOREST_MIN_SHARE = 0.10
+REFERENCE_TOL = 1e-9
+SEASONS_MAX = 2022
+STATION_PERIOD = (date(1996, 8, 1), date(2026, 7, 31))
+LATER_WEEKS = (date(2023, 8, 7), date(2026, 7, 27))  # predictions only, never scored
+REFERENCE_ROWS = 100
+PIXEL_M2 = 400  # a 20 m basal-area pixel
+SAMPLE_COLUMNS = ("cell", "week_start", "tmax_14d", "tmin_14d", "clim_tmax", "p_28d", "p_oct")
+INPUT_FILES = ("rain_xema.nc", "h3r7_week.parquet", "h3r7_folds.parquet")
+
+
+class FrozenMismatch(RuntimeError):
+    """The frozen artifact does not match its manifest or its reference predictions."""
+
+
+@dataclass(frozen=True)
+class FrozenM2:
+    gam: LogisticGAM
+    smooth: list[str]
+    lams: tuple[float, float]
+    manifest: dict
+
+
+def frozen_dir() -> Path:
+    return paths.repo_root() / "pipeline" / "frozen" / "m2"
+
+
+def model_path() -> Path:
+    return paths.data_root() / "forecast" / "model" / "m2_model.pkl"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _read(name: str):
+    return json.loads((frozen_dir() / f"{name}.json").read_text())
+
+
+def _write(name: str, obj, indent: int | None = 2) -> None:
+    frozen_dir().mkdir(parents=True, exist_ok=True)
+    (frozen_dir() / f"{name}.json").write_text(json.dumps(obj, indent=indent) + "\n")
+
+
+# --- inputs (module-level so tests can replace them) ---------------------------------------
+
+
+def _training_rows() -> pl.DataFrame:
+    return m2.with_xema_rain(baselines.training_rows(models.COLUMNS))
+
+
+def _later_rows() -> pl.DataFrame:
+    """Weeks of ``LATER_WEEKS`` on frozen cells with XEMA rain: predictions only."""
+    out = paths.processed()
+    cells = _cell_table()
+    folds = pl.read_parquet(out / "h3r7_folds.parquet").select("cell", "clim_tmax")
+    rows = (
+        pl.scan_parquet(out / "h3r7_week.parquet")
+        .filter(pl.col("week_start").is_between(*LATER_WEEKS) & pl.col("cell").is_in(cells["cell"]))
+        .select("cell", "week_start", "tmax_14d", "tmin_14d")
+        .collect()
+        .join(folds, on="cell")
+        .drop_nulls()
+    )
+    return m2.with_xema_rain(rows)
+
+
+def _cell_inputs() -> tuple[pl.DataFrame, pl.DataFrame]:
+    out = paths.processed()
+    return (
+        pl.read_parquet(out / "h3r7_folds.parquet", columns=["cell", "clim_tmax"]),
+        pl.read_parquet(out / "h3r7_basal_area.parquet", columns=["cell", "n_mask_px"]),
+    )
+
+
+def _cell_table() -> pl.DataFrame:
+    return build_cells(*_cell_inputs())
+
+
+def _stations() -> list[str]:
+    _, st = h10.xema_stations(STATION_PERIOD)
+    return st["station"].to_list()
+
+
+def _armb() -> dict:
+    path = paths.processed() / "h10_armb_calibration.json"
+    return json.loads(path.read_text())["chosen"]
+
+
+def _input_hashes() -> dict[str, str]:
+    return {name: _sha256(paths.processed() / name) for name in INPUT_FILES}
+
+
+def _gbif() -> dict:
+    meta = json.loads((paths.processed() / "h3r7_week.manifest.json").read_text())["gbif"]
+    return {q: {"doi": meta[q]["doi"], "key": meta[q]["key"]} for q in ("deliciosi", "fungi")}
+
+
+# --- frozen cells -----------------------------------------------------------------------------
+
+
+def build_cells(folds: pl.DataFrame, basal: pl.DataFrame) -> pl.DataFrame:
+    """Study cells with ``clim_tmax`` and ``forest_share = min(1, n_mask_px * 400 / cell area)``.
+
+    Cells absent from the basal-area table have share 0.0. Sorted by cell id.
+    """
+    table = folds.select("cell", "clim_tmax").join(
+        basal.select("cell", "n_mask_px"), on="cell", how="left"
+    )
+    names = [h3.int_to_str(int(c)) for c in table["cell"]]
+    area = np.array([h3.cell_area(n, "m^2") for n in names])
+    px = table["n_mask_px"].fill_null(0).to_numpy().astype(float)
+    share = np.minimum(1.0, px * PIXEL_M2 / area)
+    return table.select(
+        "cell",
+        pl.Series("h3", names),
+        pl.col("clim_tmax").cast(pl.Float64),
+        pl.Series("forest_share", share),
+    ).sort("cell")
+
+
+def write_cells(cells: pl.DataFrame) -> None:
+    """Compact, column-oriented (the repository hook rejects files over 500 KB)."""
+    _write(
+        "cells",
+        {
+            "cell": [h3.int_to_str(int(c)) for c in cells["cell"]],
+            "clim_tmax": cells["clim_tmax"].to_list(),
+            "forest_share": cells["forest_share"].to_list(),
+        },
+        indent=None,
+    )
+
+
+def cells() -> pl.DataFrame:
+    raw = _read("cells")
+    return pl.DataFrame(
+        {
+            "cell": pl.Series([h3.str_to_int(c) for c in raw["cell"]], dtype=pl.UInt64),
+            "h3": raw["cell"],
+            "clim_tmax": pl.Series(raw["clim_tmax"], dtype=pl.Float64),
+            "forest_share": pl.Series(raw["forest_share"], dtype=pl.Float64),
+        }
+    ).sort("cell")
+
+
+def forest_cells() -> pl.DataFrame:
+    return cells().filter(pl.col("forest_share") >= FOREST_MIN_SHARE)
+
+
+def xema_stations() -> list[str]:
+    return _read("xema_stations")
+
+
+def armb_params() -> interp.Params:
+    chosen = _read("armb_calibration")
+    return interp.Params(**{k: v for k, v in chosen.items() if k != "variant"})
+
+
+# --- fitting, freezing, loading ---------------------------------------------------------------
+
+
+def fit_m2(rows: pl.DataFrame | None = None) -> tuple[LogisticGAM, dict]:
+    """The M2 fit of the final evaluation: training seasons, ``SMOOTH``, ``LAMS``, XEMA rain."""
+    rows = _training_rows() if rows is None else rows
+    gam = models.gam(LAMS, len(SMOOTH)).fit(*models.expand(rows, SMOOTH))
+    return gam, {"rows": rows.height, "presence_cell_weeks": int(rows["pres"].sum())}
+
+
+def _versions() -> dict[str, str]:
+    pkgs = ("pygam", "numpy", "scipy", "scikit-learn", "polars")
+    return {"python": platform.python_version()} | {p: metadata.version(p) for p in pkgs}
+
+
+def _reference(gam: LogisticGAM, groups: list[pl.DataFrame]) -> dict:
+    rng = np.random.default_rng(0)
+    parts = []
+    for rows in groups:
+        idx = np.sort(rng.choice(rows.height, size=min(REFERENCE_ROWS, rows.height), replace=False))
+        parts.append(rows[idx.tolist()])
+    sample = pl.concat([p.select(SAMPLE_COLUMNS) for p in parts])
+    X = models.features(sample, SMOOTH)
+    p = gam.predict_proba(X)
+    return {
+        "columns": [*SMOOTH, "week_phase", "clim_tmax", *models.LINEAR],
+        "rows": [
+            {
+                "cell": h3.int_to_str(int(c)),
+                "week_start": w.isoformat(),
+                "x": x.tolist(),
+                "p": float(pi),
+            }
+            for c, w, x, pi in zip(sample["cell"], sample["week_start"], X, p, strict=True)
+        ],
+    }
+
+
+def freeze() -> dict:
+    """Fit M2, write the pickle and the frozen files except ``bands.json``; return the manifest."""
+    train = _training_rows()
+    gam, training = fit_m2(train)
+    model = model_path()
+    model.parent.mkdir(parents=True, exist_ok=True)
+    model.write_bytes(pickle.dumps(gam, protocol=5))
+    table = _cell_table()
+    write_cells(table)
+    armb = _armb()
+    stations = sorted(_stations())
+    _write("reference", _reference(gam, [train, _later_rows()]))
+    _write("xema_stations", stations)
+    _write("armb_calibration", armb)
+    manifest = {
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+        "model": "M2",
+        "adr": "ADR-0021",
+        "smooth": SMOOTH,
+        "lams": list(LAMS),
+        "linear": list(models.LINEAR),
+        "training": {"seasons_max": SEASONS_MAX, **training},
+        "gbif": _gbif(),
+        "inputs_sha256": _input_hashes(),
+        "versions": _versions(),
+        "pickle_sha256": _sha256(model),
+    }
+    _write("manifest", manifest)
+    return manifest
+
+
+def check_reference(gam: LogisticGAM) -> float:
+    """Maximum absolute difference between ``gam`` and the frozen reference predictions."""
+    ref = _read("reference")
+    X = np.array([r["x"] for r in ref["rows"]], dtype=float)
+    p = np.array([r["p"] for r in ref["rows"]], dtype=float)
+    return float(np.max(np.abs(gam.predict_proba(X) - p)))
+
+
+def load() -> FrozenM2:
+    manifest = _read("manifest")
+    path = model_path()
+    if _sha256(path) != manifest["pickle_sha256"]:
+        raise FrozenMismatch(f"{path} differs from the manifest's pickle_sha256")
+    gam = pickle.loads(path.read_bytes())  # noqa: S301 - our own artifact, see module docstring
+    diff = check_reference(gam)
+    if not diff <= REFERENCE_TOL:
+        raise FrozenMismatch(f"reference predictions differ by {diff:.3g} (> {REFERENCE_TOL})")
+    return FrozenM2(gam, list(manifest["smooth"]), tuple(manifest["lams"]), manifest)

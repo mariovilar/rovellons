@@ -1,0 +1,48 @@
+{
+  "created": "2026-11-13T18:02:58+00:00",
+  "model": "M2",
+  "adr": "ADR-0021",
+  "smooth": [
+    "tmax_14d",
+    "tmin_14d"
+  ],
+  "lams": [
+    1000.0,
+    1.0
+  ],
+  "linear": [
+    "p_28d",
+    "sqrt_p_28d",
+    "oct_p",
+    "oct_sqrt_p"
+  ],
+  "training": {
+    "seasons_max": 2022,
+    "rows": 8143,
+    "presence_cell_weeks": 287
+  },
+  "gbif": {
+    "deliciosi": {
+      "doi": "10.15468/dl.sv2w8y",
+      "key": "0011478-261023074918325"
+    },
+    "fungi": {
+      "doi": "10.15468/dl.dgudhp",
+      "key": "0011477-261023074918325"
+    }
+  },
+  "inputs_sha256": {
+    "rain_xema.nc": "ca2c019315aa5100fcfca5a39ac11292597baa8a8d29c6616950cd5487b66246",
+    "h3r7_week.parquet": "49d4f76be5038b581c38cea3ffbe37c66f4276f4a6762c271c6ccf4a7c33d6a9",
+    "h3r7_folds.parquet": "e25049f4dc4759461ae8499aeca59520ec88365f82de6522331be6881944a9d4"
+  },
+  "versions": {
+    "python": "3.14.7",
+    "pygam": "0.12.0",
+    "numpy": "2.5.4",
+    "scipy": "1.16.3",
+    "scikit-learn": "1.9.1",
+    "polars": "2.0.0"
+  },
+  "pickle_sha256": "332dabfdb8bbf0946a90a75a7cfe5e12016853dadbf3eaf9af7991a341ef479d"
+}

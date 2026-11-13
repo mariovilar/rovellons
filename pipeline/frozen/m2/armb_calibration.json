@@ -1,0 +1,9 @@
+{
+  "n_event": 30,
+  "alpha_event": 8.0,
+  "n_amount": 90,
+  "alpha_amount": 8.0,
+  "f_max": 0.6,
+  "pairs": "ordered",
+  "variant": "documented, ordered pairs"
+}

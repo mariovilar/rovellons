@@ -94,6 +94,8 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="allow `evaluate final` to load the frozen test seasons; it runs once",
     )
+    fz = sub.add_parser("freeze", help="fit and freeze the live model (ADR-0022)")
+    fz.add_argument("what", choices=["m2"])
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
     x.add_argument("what", choices=["m1-reference"])
 
@@ -238,6 +240,15 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.run(), indent=2))
+    elif args.command == "freeze":
+        from rovellons import frozen
+
+        manifest = frozen.freeze()
+        cells = frozen.cells()
+        print(json.dumps(manifest, indent=2))
+        print(f"stations: {len(frozen.xema_stations())}")
+        print(f"cells: {cells.height}")
+        print(f"forest cells (share >= {frozen.FOREST_MIN_SHARE}): {frozen.forest_cells().height}")
     elif args.command == "export":
         from rovellons import effects
 
