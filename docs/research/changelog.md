@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 13 November — cloud forecast service, engine build
+
+- **Correction: forest-cell count, 3,362 → 3,387.** The [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md) and plans 1 and 2 gave 3,362 cells with at least 10% of CORINE 312/313 forest. That count divides each cell's forest pixels by the mean area of a resolution-7 hexagon over the globe (5.161 km²). With each cell's own area (4.89–5.05 km² in the study grid), which is what "10% of their area" means and what the plan's formula says, 3,387 of the 6,455 cells pass (`h3r7_basal_area.parquet`, `rovellons freeze m2`) `[DATA]`. The owner chose the cell's own area (2026-11-13). Corrected in place.
+- **Correction: complete XEMA day in plan 1.** The plan asked for a rain value from 80% of the 236 frozen stations. No day of 1996–2026 reaches that share: many of the stations are closed, and 181 of the 236 report in October 2026 (`data/raw/xema`, read 2026-11-13) `[DATA]`. The owner chose 80% of the active stations, those with a rain value in the 365 days before (2026-11-13). The rule applies to days after the M2 build's end, 2026-07-31. Rewritten in place in the [engine plan](../superpowers/plans/2026-11-13-1-engine.md), Task 2.
+
 ## 8 November — H6 sources
 
 - **Correction: ADR-0018, previous year of season 2001.** It said season 2001 is "the first with a complete previous calendar year". Season 2001 runs August 2001 – July 2002; its previous calendar year, 2000, starts in MOD13Q1 on 18 February. Corrected in place in [ADR-0018](../adr/0018-h6-previous-year-ndvi.md) decision 5.
