@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, date, datetime, timedelta, timezone
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -240,3 +241,131 @@ def test_read_runs_sorted_and_skips_rebuilds():
 
 def test_read_runs_without_directory():
     assert fs.read_runs() == []
+
+
+# --- fix round 1 ------------------------------------------------------------------------------
+
+
+def _leftovers(directory):
+    return [f.name for f in directory.iterdir() if f.name.startswith(".")]
+
+
+def test_write_live_loses_a_race_without_changing_the_winner(monkeypatch):
+    real_link = fs.os.link
+    dest = fs.live_path(LIVE_WEEK)
+
+    def racing_link(src, dst, *args, **kwargs):
+        dest.write_bytes(b"winner")  # another writer publishes between check and publish
+        return real_link(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(fs.os, "link", racing_link)
+    with pytest.raises(fs.LiveExists):
+        fs.write_live(LIVE_WEEK, preds(), COMPUTED)
+    assert dest.read_bytes() == b"winner"
+    assert _leftovers(dest.parent) == []
+    assert [f.name for f in dest.parent.iterdir()] == [dest.name]
+
+
+def test_write_live_removes_its_temp_file_on_any_error(monkeypatch):
+    def broken_link(*args, **kwargs):
+        raise OSError("disk")
+
+    monkeypatch.setattr(fs.os, "link", broken_link)
+    with pytest.raises(OSError):
+        fs.write_live(LIVE_WEEK, preds(), COMPUTED)
+    assert list((fs.root() / "live").iterdir()) == []
+
+
+def test_write_live_leaves_no_temp_file_on_success():
+    path = fs.write_live(LIVE_WEEK, preds(), COMPUTED)
+    assert [f.name for f in path.parent.iterdir()] == [path.name]
+
+
+def test_dot_files_are_ignored_but_other_junk_raises():
+    fs.write_live(LIVE_WEEK, preds(), COMPUTED)
+    (fs.root() / "live" / ".DS_Store").write_bytes(b"")
+    (fs.root() / "live" / ".tmp-abc").write_bytes(b"")
+    assert fs.live_weeks() == [LIVE_WEEK]
+    fs.write_run({"run_id": "20261113T080000Z", "n": 1})
+    (fs.root() / "runs" / ".DS_Store").write_bytes(b"")
+    (fs.root() / "runs" / ".tmp-abc").write_text("{")
+    assert [r["n"] for r in fs.read_runs()] == [1]
+    (fs.root() / "live" / "week=2026-11-16.parquet.part").write_bytes(b"")
+    with pytest.raises(ValueError):
+        fs.live_weeks()
+
+
+def test_only_p_28d_is_widened_from_float32():
+    with pytest.raises(ValueError, match="p_lo"):
+        fs.write_hindcast(2026, preds().with_columns(pl.col("p_lo").cast(pl.Float32)))
+    with pytest.raises(ValueError, match="p"):
+        fs.write_live(LIVE_WEEK, preds().with_columns(pl.col("p").cast(pl.Float32)), COMPUTED)
+
+
+def test_writers_refuse_a_wrong_season_column():
+    wrong = preds().with_columns(pl.lit(2025, dtype=pl.Int32).alias("season"))
+    with pytest.raises(ValueError, match="season"):
+        fs.write_live(LIVE_WEEK, wrong, COMPUTED)
+    with pytest.raises(ValueError, match="season"):
+        fs.write_hindcast(2026, wrong)
+    assert fs.live_weeks() == []
+
+
+@pytest.mark.parametrize(
+    "column", ["p", "p_lo", "p_hi", *forecast.CONTRIBUTIONS, "push", "p_28d", "aoa_inside"]
+)
+def test_writers_refuse_nulls(column):
+    bad = preds().with_columns(
+        pl.when(pl.col("cell") == 1).then(None).otherwise(pl.col(column)).alias(column)
+    )
+    with pytest.raises(ValueError, match=column):
+        fs.write_live(LIVE_WEEK, bad, COMPUTED)
+    with pytest.raises(ValueError, match=column):
+        fs.write_hindcast(2026, bad)
+
+
+@pytest.mark.parametrize("column", ["p", "p_lo", "p_hi", *forecast.CONTRIBUTIONS, "p_28d"])
+def test_writers_refuse_nan(column):
+    bad = preds().with_columns(
+        pl.when(pl.col("cell") == 1).then(float("nan")).otherwise(pl.col(column)).alias(column)
+    )
+    with pytest.raises(ValueError, match=column):
+        fs.write_live(LIVE_WEEK, bad, COMPUTED)
+    with pytest.raises(ValueError, match=column):
+        fs.write_hindcast(2026, bad)
+
+
+def test_write_run_loses_a_race_without_changing_the_winner(monkeypatch):
+    real_link = fs.os.link
+    dest = fs.root() / "runs" / "20261113T080000Z.json"
+
+    def racing_link(src, dst, *args, **kwargs):
+        dest.write_text("winner")
+        return real_link(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(fs.os, "link", racing_link)
+    with pytest.raises(FileExistsError):
+        fs.write_run({"run_id": "20261113T080000Z"})
+    assert dest.read_text() == "winner"
+    assert [f.name for f in dest.parent.iterdir()] == [dest.name]
+
+
+def test_write_run_leaves_no_temp_file_when_the_log_cannot_be_written():
+    with pytest.raises(TypeError):
+        fs.write_run({"run_id": "20261113T080000Z", "bad": object()})
+    assert list((fs.root() / "runs").iterdir()) == []
+
+
+def test_concurrent_run_writers_do_not_share_a_temp_name(monkeypatch):
+    seen = []
+    real_link = fs.os.link
+
+    def spy(src, dst, *args, **kwargs):
+        seen.append(Path(src).name)
+        return real_link(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(fs.os, "link", spy)
+    fs.write_run({"run_id": "20261113T080000Z"})
+    fs.write_run({"run_id": "20261113T080001Z"})
+    assert len(set(seen)) == 2
+    assert all(name.startswith(".") for name in seen)

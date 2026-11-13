@@ -14,6 +14,7 @@ date), else ``retro``.
 
 import json
 import os
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -46,6 +47,8 @@ SCHEMA = {
     "aoa_inside": pl.Boolean,
     **dict.fromkeys(COUNTS, pl.UInt32),
 }
+NOT_NULL = tuple(c for c in COLUMNS if c not in ("cell", "week_start", "season", *COUNTS))
+FLOATS = tuple(c for c, t in SCHEMA.items() if t == pl.Float64)
 COMPUTED_AT = pl.Datetime("us", "UTC")
 Label = Literal["training", "test", "live", "retro"]
 
@@ -80,11 +83,31 @@ def evaluated_window(week_start: date) -> bool:
     return week_start.month in EVALUATED_MONTHS
 
 
-def _atomic_parquet(df: pl.DataFrame, dest: Path) -> None:
+def _tmp(dest: Path) -> Path:
+    """A unique dot-prefixed temp name beside ``dest``; readers ignore dot names."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(".part")
-    df.write_parquet(tmp, compression="zstd")
-    os.replace(tmp, dest)
+    return dest.parent / f".tmp-{uuid.uuid4().hex}"
+
+
+def _atomic_parquet(df: pl.DataFrame, dest: Path) -> None:
+    """Replace ``dest`` atomically; for hindcast files, which may be overwritten."""
+    tmp = _tmp(dest)
+    try:
+        df.write_parquet(tmp, compression="zstd")
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _publish_new(write, dest: Path) -> None:
+    """Write through ``write(tmp)`` and hard-link to ``dest``; raises ``FileExistsError`` when
+    ``dest`` exists, without ever touching it. The temp file is removed in every outcome."""
+    tmp = _tmp(dest)
+    try:
+        write(tmp)
+        os.link(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _checked(preds: pl.DataFrame) -> pl.DataFrame:
@@ -99,12 +122,18 @@ def _checked(preds: pl.DataFrame) -> pl.DataFrame:
         have = out.schema[name]
         if have == dtype:
             continue
-        if dtype == pl.Float64 and have == pl.Float32:
+        if name == "p_28d" and have == pl.Float32:
             out = out.with_columns(pl.col(name).cast(pl.Float64))
         else:
             raise ValueError(f"column {name} is {have}, expected {dtype}")
+    for name in NOT_NULL:
+        col = out[name]
+        if col.null_count() or (name in FLOATS and col.is_nan().any()):
+            raise ValueError(f"column {name} has nulls or NaN")
     if out.select(KEY).is_duplicated().any():
         raise ValueError("duplicated (cell, week_start) rows")
+    if out.filter(pl.col("season") != splits.season().cast(pl.Int32)).height:
+        raise ValueError("column season disagrees with week_start")
     return out
 
 
@@ -119,9 +148,7 @@ def live_path(week_start: date) -> Path:
 def write_hindcast(season: int, preds: pl.DataFrame) -> Path:
     """Write (or overwrite) the season's hindcast; every row must belong to ``season``."""
     out = _checked(preds)
-    outside = out.filter(
-        (pl.col("season") != season) | (splits.season().cast(pl.Int32) != season)
-    ).height
+    outside = out.filter(pl.col("season") != season).height
     if outside:
         raise ValueError(f"{outside} rows are outside season {season}")
     dest = hindcast_path(season)
@@ -146,7 +173,10 @@ def write_live(week_start: date, preds: pl.DataFrame, computed_at: datetime) -> 
         pl.lit(utc).cast(COMPUTED_AT).alias("computed_at"),
         pl.lit(label(week_start, utc)).alias("label"),
     )
-    _atomic_parquet(out, dest)
+    try:
+        _publish_new(lambda tmp: out.write_parquet(tmp, compression="zstd"), dest)
+    except FileExistsError as exc:
+        raise LiveExists(str(dest)) from exc
     return dest
 
 
@@ -156,6 +186,8 @@ def live_weeks() -> list[date]:
         return []
     weeks = []
     for f in directory.iterdir():
+        if f.name.startswith("."):
+            continue
         if f.suffix == ".parquet" and f.stem.startswith("week="):
             try:
                 weeks.append(date.fromisoformat(f.stem.removeprefix("week=")))
@@ -225,13 +257,7 @@ def new_run_id() -> str:
 def write_run(log: dict) -> Path:
     """Write ``runs/<run_id>.json`` from ``log["run_id"]``; refuses to overwrite a run."""
     dest = root() / "runs" / f"{log['run_id']}.json"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(".part")
-    tmp.write_text(json.dumps(log, indent=2))
-    try:
-        os.link(tmp, dest)  # fails if dest exists; never replaces a run
-    finally:
-        tmp.unlink()
+    _publish_new(lambda tmp: tmp.write_text(json.dumps(log, indent=2)), dest)
     return dest
 
 
@@ -240,5 +266,5 @@ def read_runs() -> list[dict]:
     directory = root() / "runs"
     if not directory.is_dir():
         return []
-    files = [f for f in directory.glob("*.json") if not f.name.startswith("rebuild-")]
+    files = [f for f in directory.glob("*.json") if not f.name.startswith((".", "rebuild-"))]
     return [json.loads(f.read_text()) for f in sorted(files)]
