@@ -1,0 +1,64 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hi_e4": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "Hi E4",
+      "type": "array"
+    },
+    "lo_e4": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "Lo E4",
+      "type": "array"
+    },
+    "p28_mm": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "P28 Mm",
+      "type": "array"
+    },
+    "push": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "Push",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "season": {
+      "title": "Season",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "season",
+    "lo_e4",
+    "hi_e4",
+    "push",
+    "p28_mm"
+  ],
+  "title": "SeasonDetail",
+  "type": "object"
+}

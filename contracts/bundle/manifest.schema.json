@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "DataThrough": {
+      "additionalProperties": false,
+      "properties": {
+        "era5land": {
+          "format": "date",
+          "title": "Era5Land",
+          "type": "string"
+        },
+        "gbif_created": {
+          "format": "date",
+          "title": "Gbif Created",
+          "type": "string"
+        },
+        "xema": {
+          "format": "date",
+          "title": "Xema",
+          "type": "string"
+        }
+      },
+      "required": [
+        "xema",
+        "era5land",
+        "gbif_created"
+      ],
+      "title": "DataThrough",
+      "type": "object"
+    },
+    "ModelInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "adr": {
+          "const": "ADR-0021",
+          "title": "Adr",
+          "type": "string"
+        },
+        "name": {
+          "const": "M2",
+          "title": "Name",
+          "type": "string"
+        },
+        "pickle_sha256": {
+          "title": "Pickle Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "adr",
+        "pickle_sha256"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "aoa_threshold": {
+      "title": "Aoa Threshold",
+      "type": "number"
+    },
+    "attribution": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Attribution",
+      "type": "array"
+    },
+    "band_thresholds_e4": {
+      "items": {
+        "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Band Thresholds E4",
+      "type": "array"
+    },
+    "data_through": {
+      "$ref": "#/$defs/DataThrough"
+    },
+    "first_week": {
+      "format": "date",
+      "title": "First Week",
+      "type": "string"
+    },
+    "gbif_dois": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Gbif Dois",
+      "type": "array"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "latest_week": {
+      "format": "date",
+      "title": "Latest Week",
+      "type": "string"
+    },
+    "live_sha256": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Live Sha256",
+      "type": "object"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelInfo"
+    },
+    "push_logit": {
+      "title": "Push Logit",
+      "type": "number"
+    },
+    "push_terms": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Push Terms",
+      "type": "array"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Run Id"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "seasons": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Seasons",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at",
+    "run_id",
+    "model",
+    "first_week",
+    "latest_week",
+    "seasons",
+    "band_thresholds_e4",
+    "push_terms",
+    "push_logit",
+    "data_through",
+    "gbif_dois",
+    "aoa_threshold",
+    "live_sha256",
+    "attribution"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

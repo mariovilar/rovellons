@@ -5,6 +5,21 @@ import json
 from datetime import date
 
 
+def _bundle(validate_only: bool) -> None:
+    from rovellons import bundle
+
+    path = bundle.bundle_dir() if validate_only else bundle.write()
+    errors = bundle.validate(path)
+    if errors:
+        print("\n".join(errors))
+        raise SystemExit(1)
+    files = [f for f in path.rglob("*") if f.is_file()]
+    largest = max((f for f in files if f.parent.name == "seasons"), key=lambda f: f.stat().st_size)
+    print(path)
+    print(f"total {sum(f.stat().st_size for f in files)} bytes")
+    print(f"largest season file {largest.name} {largest.stat().st_size} bytes")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="rovellons")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -120,7 +135,15 @@ def main(argv: list[str] | None = None) -> None:
         help="allow `evaluate final` to load the frozen test seasons; it runs once",
     )
     fz = sub.add_parser("freeze", help="fit and freeze the live model (ADR-0022)")
-    fz.add_argument("what", choices=["m2", "aoa"], help="aoa: area of applicability of M2")
+    fz.add_argument(
+        "what",
+        choices=["m2", "aoa", "bands"],
+        help="aoa: area of applicability of M2; bands: the website's four band thresholds",
+    )
+    bd = sub.add_parser("bundle", help="write and validate the web data bundle")
+    bd.add_argument("--validate-only", action="store_true", help="only validate the bundle")
+    ct = sub.add_parser("contract", help="the bundle's JSON Schemas (contracts/bundle/)")
+    ct.add_argument("what", choices=["export"])
     x = sub.add_parser("export", help="write inputs for the R verification bench (reference/)")
     x.add_argument("what", choices=["m1-reference"])
 
@@ -285,6 +308,17 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.run(), indent=2))
+    elif args.command == "freeze" and args.what == "bands":
+        from rovellons import frozen
+
+        print(json.dumps({"thresholds_e4": frozen.freeze_bands()}))
+    elif args.command == "bundle":
+        _bundle(args.validate_only)
+    elif args.command == "contract":
+        from rovellons import contract, paths
+
+        for path in contract.export_schemas(paths.repo_root() / "contracts" / "bundle"):
+            print(path)
     elif args.command == "freeze" and args.what == "aoa":
         from rovellons import aoa, frozen
 

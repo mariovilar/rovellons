@@ -178,6 +178,16 @@ def forest_cells() -> pl.DataFrame:
     return cells().filter(pl.col("forest_share") >= FOREST_MIN_SHARE)
 
 
+def manifest() -> dict:
+    """The frozen manifest as written by ``freeze``; the pickle is not loaded."""
+    return _read("manifest")
+
+
+def bands() -> list[int]:
+    """The four band thresholds (e4) of ``bands.json``; raises ``FileNotFoundError`` if absent."""
+    return [int(t) for t in _read("bands")["thresholds_e4"]]
+
+
 def xema_stations() -> list[str]:
     return _read("xema_stations")
 
@@ -259,6 +269,40 @@ def freeze() -> dict:
     }
     _write("manifest", manifest)
     return manifest
+
+
+BAND_SEASONS = (1996, 2025)
+BAND_MONTHS = (9, 10, 11, 12)
+BAND_PERCENTILES = (20, 40, 60, 80)
+
+
+def freeze_bands() -> list[int]:
+    """Write ``bands.json``: the 20th/40th/60th/80th percentiles of ``p_e4`` over forest cells and
+    weeks starting September–December of seasons 1996–2025, from the hindcast files.
+
+    ``method="higher"`` makes every threshold an integer that occurs in the data. The website
+    reads a cell-week's band as the number of thresholds that are <= its ``p_e4`` (0–4) [INF].
+    Equal thresholds are written with a warning line. Raises if a season has no hindcast file.
+    """
+    from rovellons import bundle, forecast_store
+
+    forest = forest_cells()["cell"]
+    values = []
+    for season in range(BAND_SEASONS[0], BAND_SEASONS[1] + 1):
+        path = forecast_store.hindcast_path(season)
+        if not path.is_file():
+            raise FileNotFoundError(f"no hindcast file for season {season}: {path}")
+        rows = pl.read_parquet(path, columns=["cell", "week_start", "p"]).filter(
+            pl.col("cell").is_in(forest) & pl.col("week_start").dt.month().is_in(BAND_MONTHS)
+        )
+        p = rows["p"].to_numpy()
+        values.append(bundle.encode_p(p))
+    thresholds = np.percentile(np.concatenate(values), BAND_PERCENTILES, method="higher")
+    out = [int(t) for t in thresholds]
+    if len(set(out)) < len(out):
+        print(f"warning: equal band thresholds {out}; some bands are empty")
+    _write("bands", {"thresholds_e4": out})
+    return out
 
 
 def check_reference(gam: LogisticGAM) -> float:

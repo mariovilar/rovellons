@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "effort_total": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Effort Total",
+      "type": "array"
+    },
+    "finds_total": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Finds Total",
+      "type": "array"
+    },
+    "forest_share_pct": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Forest Share Pct",
+      "type": "array"
+    },
+    "h3": {
+      "items": {
+        "type": "string"
+      },
+      "title": "H3",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "h3",
+    "forest_share_pct",
+    "finds_total",
+    "effort_total"
+  ],
+  "title": "Cells",
+  "type": "object"
+}

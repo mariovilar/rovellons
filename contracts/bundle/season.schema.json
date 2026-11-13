@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "Week": {
+      "additionalProperties": false,
+      "properties": {
+        "computed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Computed At"
+        },
+        "evaluated_window": {
+          "title": "Evaluated Window",
+          "type": "boolean"
+        },
+        "label": {
+          "enum": [
+            "training",
+            "test",
+            "live",
+            "retro"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "week_start": {
+          "format": "date",
+          "title": "Week Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "week_start",
+        "label",
+        "computed_at",
+        "evaluated_window"
+      ],
+      "title": "Week",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "finds": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "Finds",
+      "type": "array"
+    },
+    "outside_aoa": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "Outside Aoa",
+      "type": "array"
+    },
+    "p_e4": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "title": "P E4",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "season": {
+      "title": "Season",
+      "type": "integer"
+    },
+    "weeks": {
+      "items": {
+        "$ref": "#/$defs/Week"
+      },
+      "title": "Weeks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "season",
+    "weeks",
+    "p_e4",
+    "outside_aoa",
+    "finds"
+  ],
+  "title": "Season",
+  "type": "object"
+}

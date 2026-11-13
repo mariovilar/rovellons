@@ -499,6 +499,14 @@ def edh_end() -> date:
     return min(_last_day(raw / "edh_tp_daily.nc"), _last_day(raw / "edh_t2m_daily.nc"))
 
 
+def weather_end() -> date:
+    """The last day with local weather: the later of the Earth Data Hub files' end and the CDS
+    tail's last day. Reads only the time coordinates."""
+    end = edh_end()
+    tail = paths.raw("era5land") / TAIL_FILE
+    return max(end, _last_day(tail)) if tail.exists() else end
+
+
 def _remote_end(tp: xr.Dataset, hourly_ds: xr.Dataset) -> date:
     """Last day covered by both stores: daily rain, and hourly temperature with all 24 hours."""
     tp_last = pd.Timestamp(tp[_dims(tp)[0]].values[-1])
