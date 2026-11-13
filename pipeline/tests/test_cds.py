@@ -234,7 +234,8 @@ def test_fetch_tail_gives_up_after_ten_steps(tail_env):
     client = tail_env(FakeCds(available_until=datetime(2026, 1, 1)))
     with pytest.raises(Exception, match="available yet"):
         cds.fetch_tail(date(2026, 3, 1), date(2026, 3, 30))
-    assert len(client.requests) <= 11 * 2  # the first try and ten steps back, two variables each
+    # the first try and ten steps back; each fails on its first (temperature) request
+    assert len(client.requests) == 11
 
 
 def test_fetch_tail_raises_other_errors_at_once(tail_env):

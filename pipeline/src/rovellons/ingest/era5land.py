@@ -66,7 +66,9 @@ def edh_credentials():
     wrap the loading too, not only ``_open``.
     """
     global _temp_netrc
-    key = os.environ.get("EDH_API_KEY")
+    key = os.environ.get("EDH_API_KEY", "").strip()
+    if any(c.isspace() for c in key):  # would inject netrc tokens; never echo the key
+        raise ValueError("EDH_API_KEY contains whitespace inside the key; check the variable")
     if _temp_netrc or not key or os.environ.get("NETRC") or (Path.home() / ".netrc").exists():
         yield
         return
@@ -345,13 +347,18 @@ def _load_with_retries(lazy: xr.DataArray) -> xr.DataArray:
             sleep(wait)
 
 
-def _write_nc(ds: xr.Dataset, out: Path) -> None:
-    """Write ``ds`` losslessly compressed; atomic through a ``.part`` file."""
+def _write_part(ds: xr.Dataset, out: Path) -> Path:
+    """Write ``ds`` losslessly compressed to ``out`` with a ``.part`` suffix; return that path."""
     tmp = out.with_suffix(".part")
     ds.drop_encoding().to_netcdf(
         tmp, engine="h5netcdf", encoding={v: NC_ENCODING for v in ds.data_vars}
     )
-    tmp.replace(out)
+    return tmp
+
+
+def _write_nc(ds: xr.Dataset, out: Path) -> None:
+    """Write ``ds`` losslessly compressed; atomic through a ``.part`` file."""
+    _write_part(ds, out).replace(out)
 
 
 def point_id(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
@@ -511,6 +518,9 @@ def _replace_from(path: Path, new: xr.Dataset, since: date, end: date) -> xr.Dat
     with xr.open_dataset(path, engine="h5netcdf") as ds:
         old = ds.load()
     time, lat, lon = _dims(old)
+    old_last = pd.Timestamp(old[time].values[-1]).date()
+    if old_last > end:
+        raise ValueError(f"{path.name} ends on {old_last}, after the remote end {end}")
     n_time, n_lat, n_lon = _dims(new)
     new = new.rename({n_time: time, n_lat: lat, n_lon: lon})
     if not all(
@@ -561,8 +571,18 @@ def refresh_edh(since: date) -> date:
     tp_path, t_path = raw / "edh_tp_daily.nc", raw / "edh_t2m_daily.nc"
     merged_tp = _replace_from(tp_path, tp, since, end)
     merged_t = _replace_from(t_path, t2m, since, end)
-    _write_nc(merged_tp, tp_path)
-    _write_nc(merged_t, t_path)
+    # Both files are written aside first, then swapped back to back: a failure while writing
+    # leaves both on their old day.
+    parts = {}
+    try:
+        for ds, path in ((merged_tp, tp_path), (merged_t, t_path)):
+            parts[path] = _write_part(ds, path)
+    except BaseException:
+        for path in (tp_path, t_path):
+            path.with_suffix(".part").unlink(missing_ok=True)
+        raise
+    for path, part in parts.items():
+        part.replace(path)
     return end
 
 

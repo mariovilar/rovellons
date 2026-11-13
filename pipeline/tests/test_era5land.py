@@ -3,6 +3,7 @@
 import netrc
 import os
 import stat
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -514,3 +515,72 @@ def test_open_runs_under_the_credentials(tmp_path, monkeypatch):
     )
     assert era5land._open("https://example.invalid/x.zarr") == "ds"
     assert seen[0] is not None
+
+
+def test_refresh_edh_failure_before_the_swap_leaves_both_files(data_root, monkeypatch):
+    monkeypatch.setattr(era5land, "bbox", lambda: (41.5, 1.6, 41.9, 2.0))
+    raw = data_root / "raw" / "era5land"
+    before = {f: (raw / f).read_bytes() for f in ("edh_tp_daily.nc", "edh_t2m_daily.nc")}
+    _remote(monkeypatch, "1997-04-04", "1997-04-06T23", root=data_root)
+    real = era5land._write_part
+    calls = []
+
+    def flaky(ds, out):
+        calls.append(out.name)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real(ds, out)
+
+    monkeypatch.setattr(era5land, "_write_part", flaky)
+    with pytest.raises(OSError, match="disk full"):
+        era5land.refresh_edh(date(1997, 3, 20))
+    assert {f: (raw / f).read_bytes() for f in before} == before  # still on the same day
+    assert not list(raw.glob("*.part"))
+
+
+def test_refresh_edh_refuses_a_local_file_longer_than_the_remote_end(data_root, monkeypatch):
+    monkeypatch.setattr(era5land, "bbox", lambda: (41.5, 1.6, 41.9, 2.0))
+    raw = data_root / "raw" / "era5land"
+    with xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf") as p:
+        tp = p.load()
+    longer = xr.concat(
+        [
+            tp,
+            tp.isel(valid_time=[-1, -1]).assign_coords(
+                valid_time=pd.to_datetime(["1997-04-01", "1997-04-02"])
+            ),
+        ],
+        dim="valid_time",
+    )
+    longer.to_netcdf(raw / "edh_tp_daily.nc", engine="h5netcdf")  # tp ends 04-02, t2m 03-31
+    before = (raw / "edh_tp_daily.nc").read_bytes()
+    _remote(monkeypatch, "1997-04-04", "1997-04-01T23", root=data_root)  # remote end 04-01
+    assert era5land.edh_end() == date(1997, 3, 31)
+    with pytest.raises(ValueError, match="after"):
+        era5land.refresh_edh(date(1997, 3, 20))
+    assert (raw / "edh_tp_daily.nc").read_bytes() == before
+
+
+def test_edh_key_is_stripped(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", "  fake-key-for-test\n")
+    with era5land.edh_credentials():
+        text = Path(os.environ["NETRC"]).read_text()
+        assert text == f"machine {NETRC_HOST} login edh password fake-key-for-test\n"
+
+
+@pytest.mark.parametrize(
+    "key", ["zqxkeyone zqxkeytwo", "zqxkeyone\nmachine zqxevil login x", "zqxkeyone\tzqxkeytwo"]
+)
+def test_edh_key_with_whitespace_is_refused_without_echoing_it(tmp_path, monkeypatch, key):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.setenv("EDH_API_KEY", key)
+    with pytest.raises(ValueError) as err, era5land.edh_credentials():
+        pass
+    message = str(err.value) + repr(err.value.__cause__) + repr(err.value.__context__)
+    assert "EDH_API_KEY" in message
+    for part in key.split():
+        assert part not in message.replace("EDH_API_KEY", "")
+    assert "NETRC" not in os.environ and not list(Path(tempfile.gettempdir()).glob("edh-netrc-*"))
