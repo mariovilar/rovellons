@@ -1,6 +1,6 @@
 # ADR-0018: Previous-year NDVI for H6
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-11-07
 
 ## Context

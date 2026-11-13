@@ -1,6 +1,6 @@
 # ADR-0019: Basal area for H7
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-11-13)
 - **Date**: 2026-11-08
 
 ## Context
