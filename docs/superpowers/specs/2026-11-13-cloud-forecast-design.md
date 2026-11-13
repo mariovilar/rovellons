@@ -124,7 +124,7 @@ Owner's statistics: DuckDB ── read-only key ──► R2 Parquet
 - **The web data travel inside the Vercel deployment,** not in a public bucket.
     - A deployment is atomic and immutable, and a bad release is undone by promoting the previous one.
     - No custom domain is needed, and Vercel Blob's read limit is avoided.
-    - Budget: the whole bundle stays ≤ 50 MB, within the 100 MB upload limit.
+    - Budget: the whole bundle stays ≤ 50 MB, within the 100 MB upload limit. Season files are stored gzip-compressed and decompressed in the browser: as plain JSON the 30 seasons take about 80 MB, gzipped about 19 MB (season 2021 measured, 2026-11-13) `[DATA]`.
 - **R2 is chosen over Vercel Blob** because of Blob's 10,000 reads a month and its 30-day block.
 
 ### 5.3 Pipeline additions (`pipeline/`)
