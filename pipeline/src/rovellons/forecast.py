@@ -110,6 +110,23 @@ def _check_inputs(rows: pl.DataFrame) -> None:
             )
 
 
+def _check_cell_weeks(
+    base: pl.DataFrame, cells: pl.DataFrame, first_week: date, last_week: date
+) -> None:
+    """``base`` must hold each frozen cell × week exactly once. ``point_week_features`` checks
+    only the weeks over all points, so a point without one Sunday would lose its cells' rows."""
+    weeks = pl.DataFrame({"week_start": pl.date_range(first_week, last_week, "1w", eager=True)})
+    expected = cells.select("cell").join(weeks, how="cross")
+    missing = expected.join(base, on=["cell", "week_start"], how="anti").sort("week_start", "cell")
+    if missing.height:
+        cell, week = missing.row(0)
+        raise ValueError(
+            f"{missing.height} cell-weeks have no weather row, first: cell {cell}, week {week}"
+        )
+    if base.height != expected.height:
+        raise ValueError(f"{base.height} rows for {expected.height} cell-weeks (duplicates)")
+
+
 def rows(first_week: date, last_week: date) -> pl.DataFrame:
     """One row per frozen cell × week, weeks ``first_week`` … ``last_week`` (Mondays).
 
@@ -119,7 +136,8 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
     table's, and 0 where the table has no row (weeks after its last week, or a frozen cell the
     table lacks). Rain is ``m2.with_xema_rain``'s, with the file read once and checked. Raises
     ``ValueError`` when the weather or the rain do not reach the Sunday before ``last_week``, when
-    a frozen cell has no grid point, or when a model input is missing.
+    a frozen cell has no grid point, when a cell-week has no weather row, or when a model input
+    is missing.
     """
     if first_week.isoweekday() != 1 or last_week.isoweekday() != 1 or last_week < first_week:
         raise ValueError("weeks are identified by their Monday, first_week <= last_week")
@@ -138,6 +156,7 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
         .join(cells, on="cell", how="left")
         .with_columns(splits.season())
     )
+    _check_cell_weeks(base, cells, first_week, last_week)
     counts = _counts(first_week, last_week, cells)
     out = (
         _with_rain(base, first_week, last_week)
@@ -223,8 +242,9 @@ def predict(rows: pl.DataFrame, model: frozen.FrozenM2) -> pl.DataFrame:
     cols = ("p", "p_lo", "p_hi", *CONTRIBUTIONS)
     out = {c: np.concatenate([part[c] for part in parts]) if parts else np.empty(0) for c in cols}
     p, lo, hi = out["p"], out["p_lo"], out["p_hi"]
-    if np.isnan(lo).any() or np.isnan(hi).any():
-        raise ValueError(f"{int(np.isnan(lo).sum() + np.isnan(hi).sum())} interval bounds are NaN")
+    n_nan = {c: int(np.isnan(out[c]).sum()) for c in ("p", "p_lo", "p_hi")}
+    if any(n_nan.values()):
+        raise ValueError(f"NaN predictions: {n_nan}")
     worst = max(float(np.max(lo - p, initial=0.0)), float(np.max(p - hi, initial=0.0)))
     if worst > INTERVAL_TOL:
         raise ValueError(f"the 95% interval misses p by {worst:.3g}")

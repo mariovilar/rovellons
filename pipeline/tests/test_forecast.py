@@ -61,13 +61,13 @@ def new_rows() -> pl.DataFrame:
 # --- a synthetic data root for ``rows`` -----------------------------------------------------
 
 
-def _write_rain(last_day: date) -> None:
-    days = pl.date_range(WEATHER[0], last_day, "1d", eager=True).to_numpy()
+def _write_rain(last_day: date, first_day: date = WEATHER[0], cells: list[int] = CELLS) -> None:
+    days = pl.date_range(first_day, last_day, "1d", eager=True).to_numpy()
     rng = np.random.default_rng(3)
-    p = rng.gamma(0.5, 4.0, (len(days), len(CELLS))).astype("float32")
+    p = rng.gamma(0.5, 4.0, (len(days), len(cells))).astype("float32")
     ds = xr.Dataset(
         {"p_mm": (("date", "cell"), p)},
-        coords={"date": days.astype("datetime64[D]"), "cell": np.array(CELLS, dtype="uint64")},
+        coords={"date": days.astype("datetime64[D]"), "cell": np.array(cells, dtype="uint64")},
     )
     ds.to_netcdf(paths.processed() / rain_arms.XEMA_FILE, engine="h5netcdf")
 
@@ -202,6 +202,38 @@ def test_rows_fail_on_missing_input(inputs, monkeypatch):
         forecast.rows(FIRST, date(2026, 11, 16))
 
 
+def _drop_point_weeks(monkeypatch, keep: pl.Expr) -> None:
+    real = weather.point_week_features
+    monkeypatch.setattr(
+        weather, "point_week_features", lambda daily, a, b: real(daily, a, b).filter(keep)
+    )
+
+
+def test_rows_fail_on_a_point_missing_one_sunday(inputs, monkeypatch):
+    hole = (pl.col("point_id") == 1) & (pl.col("week_start") == date(2026, 10, 5))
+    _drop_point_weeks(monkeypatch, ~hole)
+    with pytest.raises(ValueError, match=r"3 cell-weeks.*2026-10-05"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+
+
+def test_rows_fail_on_a_point_without_weather(inputs, monkeypatch):
+    _drop_point_weeks(monkeypatch, pl.col("point_id") != 2)
+    with pytest.raises(ValueError, match="1 grid points of frozen cells have no weather"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+
+
+def test_rows_fail_when_rain_starts_less_than_28_days_before_the_first_cutoff(inputs):
+    _write_rain(WEATHER[1], first_day=date(2026, 7, 20))  # before 1 August, so only our guard
+    with pytest.raises(ValueError, match="starts on 2026-07-20"):
+        forecast.rows(date(2026, 8, 3), date(2026, 11, 16))
+
+
+def test_rows_fail_on_frozen_cells_absent_from_the_rain(inputs):
+    _write_rain(WEATHER[1], cells=CELLS[:-1])
+    with pytest.raises(ValueError, match="1 frozen cells are absent from rain_xema.nc"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+
+
 def test_rows_fail_on_unmapped_frozen_cell(inputs):
     _cell_point([*CELLS[1:], EXTRA]).write_parquet(paths.processed() / "h3r7_cell_point.parquet")
     with pytest.raises(ValueError, match="1 frozen cells"):
@@ -264,6 +296,19 @@ def test_interval_crossing_is_clipped_only_within_float_noise(model, new_rows, m
     assert pred["p_lo"].equals(pred["p"].alias("p_lo"))
     monkeypatch.setattr(forecast, "_predict_chunk", crossing(1e-6))
     with pytest.raises(ValueError, match="interval"):
+        forecast.predict(new_rows, model)
+
+
+def test_predict_refuses_nan_probabilities(model, new_rows, monkeypatch):
+    real = forecast._predict_chunk
+
+    def with_nan(gam, X):
+        out = real(gam, X)
+        out["p"][0] = np.nan
+        return out
+
+    monkeypatch.setattr(forecast, "_predict_chunk", with_nan)
+    with pytest.raises(ValueError, match="NaN"):
         forecast.predict(new_rows, model)
 
 
