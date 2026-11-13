@@ -12,6 +12,7 @@ file from another source.
 
 import hashlib
 import json
+import math
 import pickle
 import platform
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ SMOOTH = ["tmax_14d", "tmin_14d"]
 LAMS = (1000.0, 1.0)
 FOREST_MIN_SHARE = 0.10
 REFERENCE_TOL = 1e-9
+ACCEPT_MAX = 1e-3  # largest reference difference a rebuilt model may be accepted with [INF]
 SEASONS_MAX = 2022
 STATION_PERIOD = (date(1996, 8, 1), date(2026, 7, 31))
 LATER_WEEKS = (date(2023, 8, 7), date(2026, 7, 27))  # predictions only, never scored
@@ -318,26 +320,60 @@ def sidecar_path() -> Path:
     return model_path().with_name("m2_model.rebuilt.json")
 
 
+def _read_sidecar(path: Path, digest: str) -> dict:
+    """The validated sidecar of the pickle with SHA-256 ``digest``; ``FrozenMismatch`` otherwise.
+
+    It must be complete, name this pickle, say that the XEMA stations are equal to the frozen
+    ones and carry a finite ``reference_max_abs``; with ``accepted_differences`` that number may
+    not exceed ``ACCEPT_MAX``.
+    """
+    where = sidecar_path()
+    try:
+        side = json.loads(where.read_text())
+        sha = side["pickle_sha256"]
+        accepted, equal = side["accepted_differences"], side["stations_equal"]
+        ref = side["reference_max_abs"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise FrozenMismatch(
+            f"{path} differs from the manifest's pickle_sha256 and its sidecar {where.name} "
+            f"is missing or malformed ({type(exc).__name__})"
+        ) from exc
+    if sha != digest:
+        raise FrozenMismatch(f"{path} differs from the manifest's and the sidecar's pickle_sha256")
+    if not (isinstance(accepted, bool) and isinstance(equal, bool)):
+        raise FrozenMismatch(f"sidecar {where.name}: accepted_differences/stations_equal not bool")
+    if isinstance(ref, bool) or not isinstance(ref, int | float) or not math.isfinite(ref):
+        raise FrozenMismatch(f"sidecar {where.name}: reference_max_abs is not a finite number")
+    if not equal:
+        raise FrozenMismatch(f"sidecar {where.name}: the XEMA stations differ from the frozen ones")
+    if accepted and ref > ACCEPT_MAX:
+        raise FrozenMismatch(
+            f"sidecar {where.name}: accepted difference {ref:.3g} exceeds {ACCEPT_MAX}; "
+            "the model must be frozen anew"
+        )
+    return side
+
+
 def load() -> FrozenM2:
     """The frozen model, after two checks.
 
-    The pickle's SHA-256 must equal the manifest's, or the sidecar's when ``rebuild`` wrote one
-    (a refit on another machine pickles to other bytes [INF]). The reference predictions must
-    match within ``REFERENCE_TOL``; only a sidecar pickle whose sidecar says
-    ``accepted_differences`` may differ, and then by at most the sidecar's ``reference_max_abs``.
+    The pickle's SHA-256 must equal the manifest's; only if it does not, the sidecar's, when
+    ``rebuild`` wrote one (a refit on another machine pickles to other bytes [INF]); the sidecar
+    is not even read for the committed pickle, and a malformed or unsuitable one raises
+    ``FrozenMismatch`` (see ``_read_sidecar``). The reference predictions must match within
+    ``REFERENCE_TOL``; only a sidecar pickle whose sidecar says ``accepted_differences`` may
+    differ, by at most the sidecar's ``reference_max_abs`` (itself at most ``ACCEPT_MAX``).
     The returned manifest is always the committed one.
     """
     manifest = _read("manifest")
     path = model_path()
-    sidecar = json.loads(sidecar_path().read_text()) if sidecar_path().is_file() else None
     digest = _sha256(path)
-    rebuilt = sidecar is not None and digest == sidecar["pickle_sha256"]
-    if digest != manifest["pickle_sha256"] and not rebuilt:
-        raise FrozenMismatch(f"{path} differs from the manifest's pickle_sha256")
-    gam = pickle.loads(path.read_bytes())  # noqa: S301 - our own artifact, see module docstring
     tol = REFERENCE_TOL
-    if rebuilt and sidecar["accepted_differences"]:
-        tol = max(tol, float(sidecar["reference_max_abs"]))
+    if digest != manifest["pickle_sha256"]:
+        side = _read_sidecar(path, digest)
+        if side["accepted_differences"]:
+            tol = max(tol, float(side["reference_max_abs"]))
+    gam = pickle.loads(path.read_bytes())  # noqa: S301 - our own artifact, see module docstring
     diff = check_reference(gam)
     if not diff <= tol:
         raise FrozenMismatch(f"reference predictions differ by {diff:.3g} (> {tol})")

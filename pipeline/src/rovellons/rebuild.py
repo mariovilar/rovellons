@@ -26,6 +26,7 @@ The final evaluation is never touched: this module does not import ``rovellons.f
 """
 
 import json
+import math
 import os
 import pickle
 import resource
@@ -44,7 +45,15 @@ from rovellons import forecast_store as fs
 from rovellons.ingest import boundary, dem, era5land, gbif, xema
 
 ENV = "ROVELLONS_DATA"
-CHUNK_DAYS = 1500  # days per interpolation chunk of the rain step (peak memory, see the report)
+# Days per interpolation chunk of the rain step. This is NOT a memory bound. [DATA] measured on
+# 2026-11-13/14 (macOS 26, Darwin 25.6.0, arm64) with build_xema(2026-07-31, 236 frozen stations,
+# 6,455 cells), peak RSS 5.85 GB at 1500 and 6.40 GB at 1000 (a smaller chunk did not lower it);
+# both outputs equal the frozen rain_xema.nc (max abs difference 0.0 on all 10,957 days). The peak
+# grows inside the day loop of the interpolation (0.6 GB after loading the inputs; 2.8 GB after
+# one year, 5.9 GB after six years of days) and then levels off near 6 GB; the output array is
+# only 0.3 GB. Plan for about 6 GB of resident memory (8 GB footprint) in this step.
+CHUNK_DAYS = 1500
+ACCEPT_MAX = frozen.ACCEPT_MAX  # --accept-differences never goes beyond this reference difference
 WORST = 5  # reference differences listed when the comparison is not ok
 REMINDER = (
     "differences accepted: record the acceptance and the numbers in docs/research/changelog.md"
@@ -60,7 +69,9 @@ class RebuildMismatch(Exception):
 
 
 def _peak_rss_bytes() -> int:
-    """Peak resident memory of this process so far (macOS reports bytes, Linux kilobytes)."""
+    """High-water mark of resident memory of this whole process since it started (macOS reports
+    bytes, Linux kilobytes). It never goes down, so it is not the usage of one step: a step
+    shows a value above its predecessor's only if it set a new peak."""
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return int(peak if sys.platform == "darwin" else peak * 1024)
 
@@ -70,25 +81,45 @@ def compare(
 ) -> dict:
     """Rebuilt against frozen: reference predictions, ``clim_tmax`` of the cells, station list.
 
-    ``rebuilt_cells`` has the columns ``cell`` and ``clim_tmax``. Another cell set gives an
-    infinite ``clim_tmax_max_abs``. ``ok`` needs both maxima <= ``REFERENCE_TOL`` and equal
-    stations.
+    ``rebuilt_cells`` has the columns ``cell`` and ``clim_tmax``. Another cell set gives
+    ``clim_tmax_max_abs = None`` and a ``clim_tmax_note`` saying why (JSON has no infinity); a
+    reference difference that is not finite is ``None`` too. ``ok`` needs both maxima <=
+    ``REFERENCE_TOL`` and equal stations.
     """
     reference = frozen.check_reference(rebuilt_gam)
+    reference = reference if math.isfinite(reference) else None
     want = frozen.cells().select("cell", "clim_tmax").sort("cell")
     got = rebuilt_cells.select("cell", "clim_tmax").sort("cell")
+    note = {}
     if want["cell"].to_list() == got["cell"].to_list():
         clim = float(np.max(np.abs(want["clim_tmax"].to_numpy() - got["clim_tmax"].to_numpy())))
     else:
-        clim = float("inf")
+        clim = None
+        note = {"clim_tmax_note": "cell sets differ: clim_tmax could not be compared"}
     equal = sorted(rebuilt_stations) == sorted(frozen.xema_stations())
-    ok = reference <= frozen.REFERENCE_TOL and clim <= frozen.REFERENCE_TOL and equal
+    ok = (
+        reference is not None
+        and reference <= frozen.REFERENCE_TOL
+        and clim is not None
+        and clim <= frozen.REFERENCE_TOL
+        and equal
+    )
     return {
         "reference_max_abs": reference,
         "clim_tmax_max_abs": clim,
         "stations_equal": equal,
         "ok": bool(ok),
-    }
+    } | note
+
+
+def _unacceptable(comparison: dict) -> str | None:
+    """Why ``--accept-differences`` may not go on with this comparison (None: it may)."""
+    if not comparison["stations_equal"]:
+        return "the XEMA stations differ from the frozen list"
+    reference = comparison["reference_max_abs"]
+    if reference is None or reference > ACCEPT_MAX:
+        return f"the reference difference ({reference}) is not within {ACCEPT_MAX}"
+    return None
 
 
 def _largest_differences(gam: LogisticGAM, n: int = WORST) -> list[dict]:
@@ -110,7 +141,9 @@ def _largest_differences(gam: LogisticGAM, n: int = WORST) -> list[dict]:
 
 @contextmanager
 def _step(log: dict, name: str):
-    """Time ``name``; a step that raises is remembered in ``log["failed_step"]``."""
+    """Time ``name``; a step that raises (also on an interrupt) is remembered in
+    ``log["failed_step"]``. ``peak_rss_bytes_so_far`` is the process high-water mark when the
+    step ends (see ``_peak_rss_bytes``), not the memory used by this step."""
     started = time.monotonic()
     try:
         yield
@@ -121,7 +154,7 @@ def _step(log: dict, name: str):
         {
             "step": name,
             "seconds": round(time.monotonic() - started, 3),
-            "peak_rss_bytes": _peak_rss_bytes(),
+            "peak_rss_bytes_so_far": _peak_rss_bytes(),
         }
     )
 
@@ -144,7 +177,7 @@ def _write_sidecar(pickle_path: Path, comparison: dict, accepted: bool) -> None:
         "stations_equal": comparison["stations_equal"],
         "accepted_differences": accepted,
     }
-    frozen.sidecar_path().write_text(json.dumps(sidecar, indent=2) + "\n")
+    frozen.sidecar_path().write_text(json.dumps(sidecar, indent=2, allow_nan=False) + "\n")
 
 
 def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
@@ -186,6 +219,9 @@ def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
     if not comparison["ok"]:
         if not accept_differences:
             raise RebuildMismatch("the refit does not reproduce the frozen reference", log)
+        refusal = _unacceptable(comparison)
+        if refusal:
+            raise RebuildMismatch(f"differences cannot be accepted: {refusal}", log)
         log["accepted_differences"] = True
         log["reminder"] = REMINDER
 
@@ -236,10 +272,15 @@ def _run(accept_differences: bool, chunk_days: int | None) -> dict:
     except Exception as exc:
         log |= {"status": "failed", "reason": update._error_text(exc)}
         raise
+    except BaseException as exc:  # KeyboardInterrupt, SystemExit
+        log |= {"status": "interrupted", "reason": type(exc).__name__}
+        raise
     finally:
         log["finished"] = datetime.now(UTC).isoformat()
         dest = fs.root() / "runs" / f"rebuild-{log['run_id']}.json"
-        fs._publish_new(lambda tmp: tmp.write_text(json.dumps(log, indent=2)), dest)
+        fs._publish_new(
+            lambda tmp: tmp.write_text(json.dumps(log, indent=2, allow_nan=False)), dest
+        )
     return log
 
 
@@ -280,5 +321,5 @@ def summary(log: dict) -> dict:
         "accepted_differences": log["accepted_differences"],
         "reminder": log.get("reminder"),
         "update": log["update"],
-        "peak_rss_bytes": max((s["peak_rss_bytes"] for s in log["steps"]), default=None),
+        "peak_rss_bytes": max((s["peak_rss_bytes_so_far"] for s in log["steps"]), default=None),
     }

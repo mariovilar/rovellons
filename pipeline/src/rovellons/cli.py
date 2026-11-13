@@ -169,7 +169,8 @@ def main(argv: list[str] | None = None) -> None:
     rb.add_argument(
         "--chunk-days",
         type=int,
-        help="days per interpolation chunk of the rain step (default: rebuild.CHUNK_DAYS)",
+        help="days per interpolation chunk of the rain step (default: rebuild.CHUNK_DAYS); "
+        "not a memory bound: the step peaks near 6 GB resident either way [DATA]",
     )
     bd = sub.add_parser("bundle", help="write and validate the web data bundle")
     bd.add_argument("--validate-only", action="store_true", help="only validate the bundle")

@@ -98,7 +98,10 @@ def _interpolate(
 
     ``chunk_days`` interpolates the rows in pieces, each smoothed with ``prm.st`` days of
     context on both sides (the window reaches at most ``prm.st`` days), so the output is that of
-    one piece [INF]; it bounds the memory of the smoothed array.
+    one piece [INF]. It only bounds the smoothed array (a few MB); it does not bound the peak
+    memory of the build: [DATA] 2026-11-13/14, macOS (Darwin 25.6.0, arm64), 1996-08-01 to
+    2026-07-31 on 6,455 cells and 236 stations, peak RSS 5.85 GB at 1500 and 6.40 GB at 1000,
+    with identical output. The peak is reached inside the day loop below (see ``rebuild.py``).
     """
     sx, sy = terrain._TO_UTM.transform(st["lon"].to_numpy(), st["lat"].to_numpy())
     sx, sy = np.asarray(sx), np.asarray(sy)
@@ -287,7 +290,8 @@ def build_xema(end: date, stations: list[str] | None = None, chunk_days: int | N
 
     ``stations=None``: stations with ≥ ``h10.MIN_DAYS`` valid days in the span, and the
     calibration of ADR-0017 unchanged. With a list: exactly those stations and the frozen
-    calibration (``frozen.armb_params``), which a rebuilt data root can read [INF].
+    calibration (``frozen.armb_params``), which a rebuilt data root can read [INF]. ``chunk_days``
+    is passed to ``_interpolate``; it is not a memory bound (see there).
     """
     start = h10.PERIOD[0]
     if stations is None:

@@ -225,3 +225,47 @@ def test_committed_pickle_keeps_the_strict_tolerance_beside_a_sidecar(synthetic)
     _shift_reference(synthetic, 1e-6)
     with pytest.raises(frozen.FrozenMismatch, match="reference"):
         frozen.load()
+
+
+# --- fix round 1: a sidecar is checked, and only when the committed hash differs ---------------
+
+
+@pytest.mark.parametrize("text", ["{not json", "[]", '{"pickle_sha256": "x"}'])
+def test_a_broken_sidecar_does_not_touch_the_committed_pickle(synthetic, text):
+    frozen.freeze()
+    frozen.sidecar_path().write_text(text)
+    assert frozen.load().gam is not None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{not json",
+        "[]",
+        '{"pickle_sha256": "SHA"}',  # incomplete
+        '{"pickle_sha256": "SHA", "reference_max_abs": "x", "stations_equal": true,'
+        ' "accepted_differences": true}',
+        '{"pickle_sha256": "SHA", "reference_max_abs": NaN, "stations_equal": true,'
+        ' "accepted_differences": true}',
+    ],
+)
+def test_a_broken_sidecar_for_another_pickle_is_a_frozen_mismatch(synthetic, text):
+    path = _rebuilt(synthetic)
+    sha = frozen._sha256(path)
+    frozen.sidecar_path().write_text(text.replace("SHA", sha))
+    with pytest.raises(frozen.FrozenMismatch, match="sidecar"):
+        frozen.load()
+
+
+def test_a_sidecar_with_other_stations_is_not_honoured(synthetic):
+    _rebuilt(synthetic, stations_equal=False)
+    with pytest.raises(frozen.FrozenMismatch, match="stations"):
+        frozen.load()
+
+
+def test_accepted_differences_are_capped(synthetic):
+    _rebuilt(synthetic, reference_max_abs=2 * frozen.ACCEPT_MAX, accepted_differences=True)
+    with pytest.raises(frozen.FrozenMismatch, match="frozen anew"):
+        frozen.load()
+    _rebuilt(synthetic, reference_max_abs=frozen.ACCEPT_MAX, accepted_differences=True)
+    assert frozen.load().gam is not None

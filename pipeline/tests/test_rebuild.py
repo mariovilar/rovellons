@@ -165,7 +165,8 @@ def test_compare_flags_stations_and_cells(world, gam, stations):
     assert rebuild.compare(gam, cells, ["a"])["stations_equal"] is False
     assert rebuild.compare(gam, cells, ["a"])["ok"] is False
     fewer = rebuild.compare(gam, cells.head(3), ["a", "b"])
-    assert fewer["ok"] is False and fewer["clim_tmax_max_abs"] == float("inf")
+    assert fewer["ok"] is False and fewer["clim_tmax_max_abs"] is None
+    assert "cell sets differ" in fewer["clim_tmax_note"]
 
 
 # --- the run ----------------------------------------------------------------------------------
@@ -194,7 +195,8 @@ def test_rebuild_runs_the_steps_in_order(rb, monkeypatch):
         "gbif_newest",
         "update",
     ]
-    assert all(s["seconds"] >= 0 and s["peak_rss_bytes"] > 1e6 for s in log["steps"])
+    assert all(s["seconds"] >= 0 and s["peak_rss_bytes_so_far"] > 1e6 for s in log["steps"])
+    assert all("peak_rss_bytes" not in s for s in log["steps"])
 
     saved = _logs(rb.root)
     assert len(saved) == 1 and saved[0]["run_id"] == log["run_id"]
@@ -256,8 +258,38 @@ def test_rebuild_restores_the_data_root_after_an_error_and_logs_it(rb, monkeypat
     assert "update" not in rb.rebuilt_calls
 
 
+def _small_reference_shift(delta: float = 1e-5) -> None:
+    path = frozen.frozen_dir() / "reference.json"
+    ref = json.loads(path.read_text())
+    ref["rows"][0]["p"] += delta
+    path.write_text(json.dumps(ref))
+
+
+def _strict(text: str):
+    """Parse strict JSON: NaN and Infinity are errors."""
+
+    def refuse(constant):
+        raise ValueError(f"not strict JSON: {constant}")
+
+    return json.loads(text, parse_constant=refuse)
+
+
+def _other_pickle_bytes(monkeypatch):
+    """A refit that pickles to other bytes, as on another machine: the committed hash no longer
+    matches, so ``frozen.load`` goes through the sidecar."""
+    refit = frozen.fit_m2
+
+    def marked(rows=None):
+        gam, info = refit(rows)
+        gam.rebuilt_on = "another machine"
+        return gam, info
+
+    monkeypatch.setattr(frozen, "fit_m2", marked)
+
+
 def test_rebuild_stops_on_mismatch_unless_accepted(rb, monkeypatch, tmp_path):
-    _different_model(monkeypatch)
+    _small_reference_shift()
+    _other_pickle_bytes(monkeypatch)
     with pytest.raises(rebuild.RebuildMismatch) as stop:
         rebuild.run(rb.root)
     (log,) = _logs(rb.root)
@@ -328,18 +360,77 @@ def test_cli_rebuild_prints_a_summary(rb, capsys):
     assert out["update"]["status"] == "published"
 
 
-def test_cli_rebuild_exit_codes(rb, monkeypatch, tmp_path, capsys):
-    _different_model(monkeypatch)
+def test_cli_rebuild_exit_code_3_on_mismatch(rb, capsys):
+    _small_reference_shift()
     with pytest.raises(SystemExit) as stop:
         cli.main(["rebuild", "--root", str(rb.root)])
     assert stop.value.code == 3
     assert json.loads(capsys.readouterr().out)["status"] == "mismatch"
 
+
+def test_cli_rebuild_exit_code_2_when_the_update_is_blocked(rb, monkeypatch, capsys):
     def blocked(*_a, **_k):
         raise update.UpdateBlocked("nope", {"run_id": "R1", "status": "blocked"})
 
     monkeypatch.setattr(update, "run", blocked)
     with pytest.raises(SystemExit) as stop:
-        cli.main(["rebuild", "--root", str(tmp_path / "b"), "--accept-differences"])
+        cli.main(["rebuild", "--root", str(rb.root)])
     assert stop.value.code == 2
     assert json.loads(capsys.readouterr().out)["status"] == "blocked"
+
+
+# --- fix round 1: limits of --accept-differences, interruption, strict JSON ----------------------
+
+
+def test_accept_differences_refuses_a_difference_above_the_cap(rb, monkeypatch):
+    _different_model(monkeypatch)  # reference predictions far above ACCEPT_MAX
+    with pytest.raises(rebuild.RebuildMismatch):
+        rebuild.run(rb.root, accept_differences=True)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "mismatch" and log["accepted_differences"] is False
+    assert log["comparison"]["reference_max_abs"] > frozen.ACCEPT_MAX
+    assert "aoa_fit" not in rb.rebuilt_calls and "update" not in rb.rebuilt_calls
+    assert not (rb.root / "forecast" / "model" / "m2_model.pkl").exists()
+
+
+def test_accept_differences_refuses_other_stations(rb, monkeypatch):
+    monkeypatch.setattr(frozen, "_stations", lambda: ["a"])
+    with pytest.raises(rebuild.RebuildMismatch, match="stations"):
+        rebuild.run(rb.root, accept_differences=True)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "mismatch" and log["comparison"]["stations_equal"] is False
+    assert "update" not in rb.rebuilt_calls
+
+
+def test_an_interrupt_is_logged_and_the_data_root_restored(rb, monkeypatch):
+    before = os.environ["ROVELLONS_DATA"]
+
+    def stop(*_a, **_k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(dem, "fetch", stop)
+    with pytest.raises(KeyboardInterrupt):
+        rebuild.run(rb.root)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "interrupted" and log["failed_step"] == "boundary_dem"
+    assert os.environ["ROVELLONS_DATA"] == before
+
+
+def test_logs_and_sidecar_are_strict_json_when_the_cells_differ(rb, monkeypatch):
+    def fewer(*_a, **_k):
+        frozen.cells().select("cell", "clim_tmax").head(3).write_parquet(
+            paths.processed() / "h3r7_folds.parquet"
+        )
+
+    monkeypatch.setattr(splits, "build", fewer)
+    with pytest.raises(rebuild.RebuildMismatch):
+        rebuild.run(rb.root)
+    log = _strict(next((rb.root / "forecast" / "runs").glob("rebuild-*.json")).read_text())
+    assert log["comparison"]["clim_tmax_max_abs"] is None
+    assert "cell sets differ" in log["comparison"]["clim_tmax_note"]
+
+    accepted = rb.root.with_name("accepted")
+    rebuild.run(accepted, accept_differences=True)
+    side = _strict((accepted / "forecast" / "model" / "m2_model.rebuilt.json").read_text())
+    assert side["clim_tmax_max_abs"] is None and side["accepted_differences"] is True
+    _strict(next((accepted / "forecast" / "runs").glob("rebuild-*.json")).read_text())
