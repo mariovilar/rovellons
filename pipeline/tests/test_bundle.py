@@ -39,14 +39,14 @@ CELLS = _cell_ids()
 FOREST = CELLS[:4]
 
 
-def _preds(weeks, season, seed):
+def _preds(weeks, season, seed, cells=CELLS):
     rng = np.random.default_rng(seed)
-    n = len(weeks) * len(CELLS)
+    n = len(weeks) * len(cells)
     p = rng.uniform(0, 1, n)
     p[:2] = [0.00004, 1.0]
     data = {
-        "cell": pl.Series(CELLS * len(weeks), dtype=pl.UInt64),
-        "week_start": pl.Series([w for w in weeks for _ in CELLS], dtype=pl.Date),
+        "cell": pl.Series(list(cells) * len(weeks), dtype=pl.UInt64),
+        "week_start": pl.Series([w for w in weeks for _ in cells], dtype=pl.Date),
         "season": pl.Series([season] * n, dtype=pl.Int32),
         "p": p,
         "p_lo": p * 0.5,
@@ -423,3 +423,147 @@ def test_cli_bundle_validates_and_exits_non_zero_on_errors(store, capsys, monkey
         cli.main(["bundle", "--validate-only"])
     assert stop.value.code == 1
     assert "2025.detail.json.gz" in capsys.readouterr().out
+
+
+# --- fix round 1 ------------------------------------------------------------------------------
+
+
+def test_e4_encoding_pins_halves_and_float_error():
+    # x.5 exactly representable: round half to even; 0.00015 is 1.4999999999999998 in float64
+    p = np.array([0.00005, 0.00015, 0.00025, 0.00035, 0.00045])
+    assert bundle.encode_p(p).tolist() == [0, 1, 2, 4, 4]
+    # 0.57 * 1e4 = 5699.999999999999 and 0.29 * 1e4 = 2900.0 in float64
+    p_e4, lo, hi = bundle.encode(np.array([0.5]), np.array([0.57]), np.array([0.29]))
+    assert lo.tolist() == [int(np.floor(0.57 * 1e4))] == [5699]
+    assert hi.tolist() == [int(np.ceil(0.29 * 1e4))] == [2900]
+    p_e4, lo, hi = bundle.encode(np.array([0.57]), np.array([0.57]), np.array([0.57]))
+    assert lo[0] <= p_e4[0] <= hi[0]
+    p_e4, lo, hi = bundle.encode(np.array([0.29]), np.array([0.29]), np.array([0.29]))
+    assert lo[0] <= p_e4[0] <= hi[0]
+
+
+def test_encode_rejects_nan():
+    ok = np.array([0.1])
+    nan = np.array([np.nan])
+    with pytest.raises(ValueError):
+        bundle.encode_p(nan)
+    for args in ((nan, ok, ok), (ok, nan, ok), (ok, ok, nan)):
+        with pytest.raises(ValueError):
+            bundle.encode(*args)
+
+
+def test_failed_swap_restores_the_old_bundle(store, monkeypatch):
+    path = bundle.write(run_id="old", data_through=THROUGH)
+    before = bundle.content_hash(path)
+    manifest = (path / "manifest.json").read_bytes()
+    real = Path.rename
+
+    def rename(self, target):
+        if ".tmp-" in self.name:
+            raise OSError("swap failed")
+        return real(self, target)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "rename", rename)
+        with pytest.raises(OSError, match="swap failed"):
+            bundle.write(run_id="new", data_through=THROUGH)
+    assert bundle.validate(path) == []
+    assert bundle.content_hash(path) == before
+    assert (path / "manifest.json").read_bytes() == manifest
+    assert [p.name for p in path.parent.iterdir() if p.name.startswith(".")] == []
+
+
+BIG = sorted(h3.str_to_int(c) for c in h3.grid_disk(h3.latlng_to_cell(41.7, 1.8, 7), 2))[:14]
+
+
+def _big_store(shuffle=True):
+    """14 cells (13 forest), shuffled rows, a different count per cell and week."""
+    cells = pl.DataFrame(
+        {
+            "cell": pl.Series(BIG, dtype=pl.UInt64),
+            "clim_tmax": [20.0] * 14,
+            "forest_share": [0.5] * 13 + [0.01],
+        }
+    )
+    frozen.write_cells(cells)
+    for week in fs.live_weeks():
+        fs.live_path(week).unlink()
+    for season, weeks, seed in ((SEASON_A, WEEKS_A, 1), (SEASON_B, WEEKS_B, 2)):
+        df = _preds(weeks, season, seed, BIG)
+        k = np.arange(df.height)
+        df = df.with_columns(
+            n_pres_obsdays=pl.Series((k * 7 + 1) % 5, dtype=pl.UInt32),
+            n_bg_obsdays=pl.Series((k * 3) % 11, dtype=pl.UInt32),
+        )
+        shuffled = df.sample(fraction=1.0, shuffle=True, seed=5) if shuffle else df
+        fs.write_hindcast(season, shuffled)
+        if season == SEASON_B:
+            for week in weeks:
+                rows = df.filter(pl.col("week_start") == week).sample(fraction=1.0, shuffle=True)
+                when = datetime.combine(week, datetime.min.time(), UTC) + timedelta(days=3)
+                fs.write_live(week, rows, when)
+    return df
+
+
+def _rows(season):
+    return list(pl.read_parquet(fs.hindcast_path(season)).iter_rows(named=True))
+
+
+def test_cell_totals_and_arrays_follow_cells_order_with_shuffled_rows(store):
+    _big_store()
+    path = bundle.write(data_through=THROUGH)
+    assert bundle.validate(path) == []
+    cells = contract.Cells.model_validate_json((path / "cells.json").read_text())
+    forest = sorted(h3.int_to_str(c) for c in BIG[:13])
+    assert cells.h3 == forest
+    finds = dict.fromkeys(forest, 0)
+    effort = dict.fromkeys(forest, 0)
+    for season in (SEASON_A, SEASON_B):
+        for r in _rows(season):
+            name = h3.int_to_str(r["cell"])
+            if name in finds:
+                finds[name] += r["n_pres_obsdays"]
+                effort[name] += r["n_bg_obsdays"]
+    assert cells.finds_total == [finds[n] for n in forest]
+    assert cells.effort_total == [effort[n] for n in forest]
+    assert len(set(cells.effort_total)) > 5
+    # independent pivot of season 2025 (hindcast) into weeks x forest cells
+    rows = {(r["week_start"], h3.int_to_str(r["cell"])): r for r in _rows(SEASON_A)}
+    season = _read(path / "seasons" / "2025.json.gz")
+    detail = _read(path / "seasons" / "2025.detail.json.gz")
+    assert season["p_e4"] == [[round(rows[w, n]["p"] * 1e4) for n in forest] for w in WEEKS_A]
+    assert detail["push"] == [[rows[w, n]["push"] for n in forest] for w in WEEKS_A]
+    assert detail["hi_e4"] == [
+        [int(np.ceil(rows[w, n]["p_hi"] * 1e4)) for n in forest] for w in WEEKS_A
+    ]
+    assert season["outside_aoa"] == [
+        [i for i, n in enumerate(forest) if not rows[w, n]["aoa_inside"]] for w in WEEKS_A
+    ]
+
+
+def _rewrite_2025(change):
+    df = pl.read_parquet(fs.hindcast_path(SEASON_A))
+    fs.write_hindcast(SEASON_A, change(df))
+
+
+def test_content_hash_sees_season_and_detail_changes(store):
+    first = bundle.content_hash(bundle.write(data_through=THROUGH))
+    # season file only: one p moves by 0.1 (p_lo and p_hi stay the same)
+    _rewrite_2025(lambda df: df.with_columns(p=pl.col("p").shift(1).fill_null(0.3)))
+    second = bundle.content_hash(bundle.write(data_through=THROUGH))
+    assert second != first
+    # detail file only: rain moves by 50 mm
+    _rewrite_2025(lambda df: df.with_columns(p_28d=pl.col("p_28d") + 50))
+    third_path = bundle.write(data_through=THROUGH)
+    assert bundle.content_hash(third_path) not in (first, second)
+
+
+def test_validate_requires_every_live_week_in_live_sha256(store):
+    path = bundle.write(data_through=THROUGH)
+    manifest = json.loads((path / "manifest.json").read_text())
+    del manifest["live_sha256"][WEEKS_B[1].isoformat()]
+    (path / "manifest.json").write_text(json.dumps(manifest))
+    assert any(WEEKS_B[1].isoformat() in e and "live_sha256" in e for e in bundle.validate(path))
+    manifest["live_sha256"][WEEKS_B[1].isoformat()] = "0" * 64
+    (path / "manifest.json").write_text(json.dumps(manifest))
+    assert any("live_sha256" in e for e in bundle.validate(path))

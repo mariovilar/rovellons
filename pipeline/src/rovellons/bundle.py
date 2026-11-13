@@ -28,7 +28,7 @@ import numpy as np
 import polars as pl
 from pydantic import BaseModel, ValidationError
 
-from rovellons import aoa, contract, forecast, frozen, paths
+from rovellons import aoa, contract, forecast, frozen, paths, rain_arms
 from rovellons import forecast_store as fs
 from rovellons.ingest import era5land, gbif
 
@@ -57,16 +57,23 @@ class BandsMissing(FileNotFoundError):
 # --- encoding ---------------------------------------------------------------------------------
 
 
+def _scaled(x: np.ndarray) -> np.ndarray:
+    scaled = np.asarray(x, dtype=float) * E4
+    if np.isnan(scaled).any():
+        raise ValueError("a probability is NaN")
+    return scaled
+
+
 def encode_p(p: np.ndarray) -> np.ndarray:
-    return np.clip(np.rint(np.asarray(p, dtype=float) * E4), 0, E4).astype(np.int64)
+    return np.clip(np.rint(_scaled(p)), 0, E4).astype(np.int64)
 
 
 def encode(
     p: np.ndarray, p_lo: np.ndarray, p_hi: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """``(p_e4, lo_e4, hi_e4)`` as integer arrays."""
-    lo = np.clip(np.floor(np.asarray(p_lo, dtype=float) * E4), 0, E4).astype(np.int64)
-    hi = np.clip(np.ceil(np.asarray(p_hi, dtype=float) * E4), 0, E4).astype(np.int64)
+    lo = np.clip(np.floor(_scaled(p_lo)), 0, E4).astype(np.int64)
+    hi = np.clip(np.ceil(_scaled(p_hi)), 0, E4).astype(np.int64)
     return encode_p(p), lo, hi
 
 
@@ -88,7 +95,7 @@ def data_through() -> dict:
     import pandas as pd
     import xarray as xr
 
-    with xr.open_dataset(paths.processed() / "rain_xema.nc", engine="h5netcdf") as ds:
+    with xr.open_dataset(paths.processed() / rain_arms.XEMA_FILE, engine="h5netcdf") as ds:
         xema = pd.Timestamp(ds["date"].values[-1]).date()
     table = _table_gbif()
     created = [
@@ -198,7 +205,11 @@ def _cells_model() -> tuple[contract.Cells, np.ndarray]:
     for season in _seasons():
         hind = pl.read_parquet(fs.hindcast_path(season), columns=["cell", *fs.COUNTS])
         total = hind.filter(pl.col("cell").is_in(cells)).group_by("cell").sum()
-        total = forest.select("cell").join(total, on="cell", how="left").fill_null(0)
+        total = (
+            forest.select("cell")
+            .join(total, on="cell", how="left", maintain_order="left")
+            .fill_null(0)
+        )
         finds += total["n_pres_obsdays"].to_numpy().astype(np.int64)
         effort += total["n_bg_obsdays"].to_numpy().astype(np.int64)
     model = contract.Cells(
@@ -262,13 +273,25 @@ def write(
     old = out_dir.parent / f".{out_dir.name}.old-{tag}"
     try:
         _build(tmp, run_id, through)
-        if out_dir.exists():
-            out_dir.rename(old)
-        tmp.rename(out_dir)
+        _swap(tmp, out_dir, old)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-        shutil.rmtree(old, ignore_errors=True)
+    shutil.rmtree(old, ignore_errors=True)  # only after a successful swap
     return out_dir
+
+
+def _swap(tmp: Path, out_dir: Path, old: Path) -> None:
+    """Move ``tmp`` to ``out_dir``; if that fails, put the previous bundle back from ``old``.
+    ``old`` is never deleted here, so a failed restore still leaves the previous bundle on disk."""
+    had_old = out_dir.exists()
+    if had_old:
+        out_dir.rename(old)
+    try:
+        tmp.rename(out_dir)
+    except BaseException:
+        if had_old:
+            old.rename(out_dir)
+        raise
 
 
 # --- reading and validating -------------------------------------------------------------------
@@ -403,6 +426,10 @@ def validate(bundle_dir: Path) -> list[str]:
             errors.append(f"live_sha256 of week {key} does not match the live file")
         if weeks and key not in week_set:
             errors.append(f"live_sha256 names week {key}, which is not in the bundle")
+
+    for week in fs.live_weeks():
+        if week <= m.latest_week and week.isoformat() not in m.live_sha256:
+            errors.append(f"live_sha256 lacks the live week {week}")
 
     files = [f for f in bundle_dir.rglob("*") if f.is_file()]
     total = sum(f.stat().st_size for f in files)
