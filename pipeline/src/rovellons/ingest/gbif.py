@@ -105,15 +105,22 @@ def fetch(query: str, key: str) -> Path:
     return archive
 
 
-def latest(query: str) -> tuple[Path, dict]:
-    """Archive and metadata of the most recent fetched download of a query."""
-    pointer = paths.raw("gbif") / query / "latest.json"
-    if not pointer.exists():
+def latest(query: str, key: str | None = None) -> tuple[Path, dict]:
+    """Archive and metadata of a fetched download: the pinned ``key``, else the newest one."""
+    root = paths.raw("gbif") / query
+    if key is None:
+        pointer = root / "latest.json"
+        if not pointer.exists():
+            raise FileNotFoundError(
+                f"No GBIF download for '{query}'. Run `rovellons ingest gbif {query}`."
+            )
+        key = json.loads(pointer.read_text())["key"]
+    elif not (root / key / f"{key}.zip").exists():
         raise FileNotFoundError(
-            f"No GBIF download for '{query}'. Run `rovellons ingest gbif {query}`."
+            f"GBIF download {key} for '{query}' is not on disk. "
+            f"Run `rovellons ingest gbif {query} --key {key}`."
         )
-    key = json.loads(pointer.read_text())["key"]
-    dest = pointer.parent / key
+    dest = root / key
     return dest / f"{key}.zip", json.loads((dest / "metadata.json").read_text())
 
 

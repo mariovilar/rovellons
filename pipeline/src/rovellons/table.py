@@ -49,15 +49,18 @@ def assemble(
     ).sort("point_id", "week_start", "cell")
 
 
-def _clean(query: str, area, last_day: date):
-    archive, meta = gbif.latest(query)
+def _clean(query: str, key: str | None, area, last_day: date):
+    archive, meta = gbif.latest(query, key)
     df = occurrences.annotate(occurrences.read_simple_csv(archive), area)
     kept, log = occurrences.filter_records(df, last_day)
     return occurrences.to_cells(kept), log, meta
 
 
-def build(today: date | None = None) -> dict:
+def build(today: date | None = None, gbif_keys: dict[str, str] | None = None) -> dict:
+    """Build the table from the pinned GBIF downloads ``gbif_keys``; a query not listed uses
+    its newest download."""
     today = today or date.today()
+    keys = {q: (gbif_keys or {}).get(q) for q in gbif.QUERIES}
     cat = boundary.load()
     area = boundary.clip_area(cat)
 
@@ -65,13 +68,13 @@ def build(today: date | None = None) -> dict:
     last_week = weather.last_complete_week(daily["date"].max(), today)
 
     # The response week must also have ended before both GBIF downloads were created.
-    metas = {q: gbif.latest(q)[1] for q in gbif.QUERIES}
+    metas = {q: gbif.latest(q, keys[q])[1] for q in gbif.QUERIES}
     created = min(date.fromisoformat(m["created"][:10]) for m in metas.values())
     last_week = min(last_week, weather.last_complete_week(created - timedelta(days=1), created))
     last_day = last_week + timedelta(days=6)
 
-    pres, pres_log, pres_meta = _clean("deliciosi", area, last_day)
-    fungi, fungi_log, fungi_meta = _clean("fungi", area, last_day)
+    pres, pres_log, pres_meta = _clean("deliciosi", keys["deliciosi"], area, last_day)
+    fungi, fungi_log, fungi_meta = _clean("fungi", keys["fungi"], area, last_day)
     background = fungi.filter(~pl.col("class").is_in(list(taxa.LICHENIZED_CLASSES)))
 
     cells = grid.universe(cat, pres["cell"].to_numpy())

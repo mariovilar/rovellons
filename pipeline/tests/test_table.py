@@ -1,13 +1,20 @@
 """Cell × week counts and assembly."""
 
+import csv
+import io
+import zipfile
 from datetime import date, timedelta
 
 import polars as pl
+import pytest
 
 from rovellons import table
 from rovellons.ingest import gbif
 
+from .conftest import _write_gbif
+
 W1, W2 = date(2005, 10, 17), date(2005, 10, 24)
+TODAY = date(1997, 3, 12)  # last ended week: Mon 1997-03-03 (as in test_build.py)
 
 
 def recs(rows):
@@ -89,3 +96,28 @@ def test_gbif_predicate():
     assert keys[None]["type"] == "within"
     assert keys["HAS_GEOSPATIAL_ISSUE"]["value"] == "false"
     assert sorted(gbif.QUERIES) == ["deliciosi", "fungi"]
+
+
+def test_build_uses_pinned_gbif_keys(data_root):
+    # K3 is the newest Deliciosi download: K1's records plus one extra presence (1997-01-20).
+    with zipfile.ZipFile(data_root / "raw/gbif/deliciosi/K1/K1.zip") as z:
+        rows = list(csv.DictReader(io.StringIO(z.read("K1.csv").decode()), delimiter="\t"))
+    extra = rows[0] | {"gbifID": "30", "occurrenceID": "", "eventDate": "1997-01-20"}
+    extra |= {"year": "1997", "recordedBy": "Bo"}
+    _write_gbif(data_root, "deliciosi", "K3", rows + [extra])
+
+    pinned = table.build(TODAY, gbif_keys={"deliciosi": "K1", "fungi": "K2"})
+    assert pinned["gbif"]["deliciosi"]["key"] == "K1"
+    assert pinned["gbif"]["deliciosi"]["doi"] == "10.15468/dl.K1"
+    out = pl.read_parquet(data_root / "processed" / "h3r7_week.parquet")
+    assert out["n_pres_records"].sum() == 4
+
+    newest = table.build(TODAY)
+    assert newest["gbif"]["deliciosi"]["key"] == "K3"
+    out = pl.read_parquet(data_root / "processed" / "h3r7_week.parquet")
+    assert out["n_pres_records"].sum() == 5
+
+
+def test_build_unknown_gbif_key_raises(data_root):
+    with pytest.raises(FileNotFoundError, match="NOPE"):
+        table.build(TODAY, gbif_keys={"deliciosi": "NOPE"})

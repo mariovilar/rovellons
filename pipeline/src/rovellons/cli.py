@@ -68,6 +68,16 @@ def main(argv: list[str] | None = None) -> None:
         ],
     )
     b.add_argument("--today", type=date.fromisoformat, help="pretend today is this date (table)")
+    b.add_argument(
+        "--gbif-deliciosi",
+        metavar="KEY",
+        help="table: pin the Deliciosi GBIF download (default: the newest one)",
+    )
+    b.add_argument(
+        "--gbif-fungi",
+        metavar="KEY",
+        help="table: pin the fungi GBIF download (default: the newest one)",
+    )
     b.add_argument("--arm", choices=["B", "Bp", "C"], help="H10 arm (rain-arm, ADR-0017)")
     b.add_argument(
         "--end",
@@ -202,7 +212,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "build" and args.what == "table":
         from rovellons import table
 
-        print(json.dumps(table.build(args.today), indent=2, default=str))
+        pinned = {"deliciosi": args.gbif_deliciosi, "fungi": args.gbif_fungi}
+        gbif_keys = {q: k for q, k in pinned.items() if k}
+        print(json.dumps(table.build(args.today, gbif_keys), indent=2, default=str))
     elif args.command == "build" and args.what == "elevation":
         from rovellons import terrain
 
