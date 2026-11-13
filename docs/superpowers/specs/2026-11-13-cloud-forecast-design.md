@@ -73,7 +73,7 @@ The order is to get it working locally, then move it to the cloud. Updates are d
 |---|---|
 | XEMA open-data mirror (`7bvh-jvq2`) | Data to 2026-11-11 on 2026-11-13: about 2 days `[DATA]` |
 | ERA5-Land on Earth Data Hub (the training source for temperature) | Updated monthly: data to 2026-10-15 on 2026-10-28 ([sources](../../data/sources.md)) `[DATA]` |
-| ERA5-Land on the CDS | Data to 2026-10-18 on 2026-10-24, about 6 days `[DATA]`. The catalogue gives a 6-day delay for the daily statistics `[INST]` |
+| ERA5-Land on the CDS | Data to 2026-10-18 on 2026-10-24, about 6 days `[DATA]`. [ADR-0013](../../adr/0013-weather-base-source.md) lists ≈6 days for the hourly product |
 | GBIF | Records reach it days to months after the find `[INF]` |
 
 - **What M2 needs each week** ([M2](../../modeling/m2.md), `pipeline/src/rovellons/models.py`, `m2.py`) `[DATA]`:
@@ -132,7 +132,7 @@ Owner's statistics: DuckDB ── read-only key ──► R2 Parquet
 | Piece | What it does |
 |---|---|
 | **Frozen M2 artifact** | Fit M2 once on all training cell-weeks (seasons ≤ 2022), exactly as in the final evaluation, and write it with a manifest. The manifest holds penalties, terms, the GBIF DOIs, input file hashes, library versions, and reference predictions on fixed rows. Loading checks the reference predictions and fails on any mismatch. Live and hindcast predictions only load this artifact; nothing refits it |
-| **Live temperature tail** | Daily Tmax/Tmin from the CDS daily statistics for the days Earth Data Hub does not yet cover. When Earth Data Hub catches up (monthly), `update` replaces those CDS days with Earth Data Hub days, so the stored state converges on what a rebuild would produce. Each replacement runs the overlap check of §5.9; a failure blocks the release and alerts the owner. Live files are not touched by the replacement. `update` therefore needs the Earth Data Hub key as well as the CDS key |
+| **Live weather tail** | Daily Tmax/Tmin (max/min of hourly `t2m` over UTC days) and daily precipitation from the CDS hourly ERA5-Land product, for the days Earth Data Hub does not yet cover. This is the same reduction as the Earth Data Hub series, as [ADR-0013](../../adr/0013-weather-base-source.md) planned for the live tail; the CDS daily statistics omit precipitation, which the weekly table needs `[DATA]`. When Earth Data Hub catches up (monthly), `update` replaces those CDS days with Earth Data Hub days, so the stored state converges on what a rebuild would produce. Each replacement runs the overlap check of §5.9; a failure blocks the release and alerts the owner. Live files are not touched by the replacement. `update` therefore needs the Earth Data Hub key as well as the CDS key |
 | **XEMA rain, extended forward** | Extend `rain_xema.nc` past 2026-07-31, day by day, with the arm-B method. The station list and calibration are frozen from the M2 build. The smoothing window looks at neighbouring days, so the last days are recomputed on each run until their window is complete |
 | **GBIF refresh** | A weekly new download of *Deliciosi* and all Fungi for Catalonia, so that late records reach past weeks. The training DOIs stay fixed for the model |
 | **Weekly predictions** | For each cell and week: M2's probability, plus each term's push up or down compared with the same cell's average for that week of the year, for the explanations. Joined to the finds: rovellon observer-days and fungal observer-days in that cell-week |
@@ -239,7 +239,7 @@ The output schema lives in `contracts/`, as the [architecture](../../architectur
 | **ADR-0023 (Proposed)** | Live operation of M2: the frozen artifact, the frozen XEMA station list and calibration, the temperature tail from the CDS, live forecasts written once, and the week labels |
 | **[Architecture](../../architecture.md)** | Rewritten. The stale "two-part model" and "only the first slice exists" lines go |
 | **[Model card](../../model-card.md)** | Release date and intended use filled in at launch |
-| **[Sources](../../data/sources.md)** | The CDS daily statistics added, and the XEMA terms of use checked before launch (they are marked "not yet checked") |
+| **[Sources](../../data/sources.md)** | The CDS hourly tail added, and the XEMA terms of use checked before launch (they are marked "not yet checked") |
 
 ### 5.8 Projects and order
 
