@@ -1,0 +1,293 @@
+"""Forecast rows, M2 predictions, term contributions and pushes (ADR-0021, ADR-0022).
+
+``rows`` builds one row per frozen cell and week from the newest weather; ``predict`` adds the
+frozen M2's probability, its 95% interval and the logit contribution of each term group;
+``push_baseline`` and ``pushes`` code which inputs push a week above or below the cell's usual
+level for that ISO week. Nothing here writes to disk: storing the rows is a later step.
+
+The weather is read from the daily inputs, not from the weekly table: the table stops at the
+last week that has ended (``weather.last_complete_week``), while a forecast for week *w* needs
+only the weather to the Sunday before *w*, so it can exist while *w* is still running [INF].
+"""
+
+from datetime import date, timedelta
+
+import numpy as np
+import polars as pl
+from pygam.terms import Intercept, LinearTerm, SplineTerm, TensorTerm
+
+from rovellons import frozen, h10, m2, models, paths, splits, weather
+from rovellons.ingest import era5land
+
+PUSH_LOGIT = 0.2
+PRED_CHUNK_ROWS = 400_000
+INPUTS = ("tmax_14d", "tmin_14d", "p_28d", "p_oct", "clim_tmax")
+ROW_COLUMNS = (
+    "cell",
+    "week_start",
+    "iso_week",
+    "season",
+    "n_pres_obsdays",
+    "n_bg_obsdays",
+    *INPUTS,
+)
+# Term groups of the frozen M2, in pygam term order: (name, term indices).
+TERM_GROUPS = (
+    ("c_tmax", (0,)),
+    ("c_tmin", (1,)),
+    ("c_season", (2,)),  # the week × climate tensor
+    ("c_rain", (3, 4)),  # p_28d, sqrt_p_28d
+    ("c_october", (5, 6)),  # oct_p, oct_sqrt_p
+    ("c_intercept", (7,)),
+)
+CONTRIBUTIONS = tuple(name for name, _ in TERM_GROUPS)
+PUSH_TERMS = ("rain", "october", "tmax", "tmin")
+PUSH_COLUMNS = tuple(f"c_{t}" for t in PUSH_TERMS)
+INTERVAL_TOL = 1e-12
+
+
+def last_forecast_week(weather_end: date) -> date:
+    """The Monday after the latest Sunday on or before ``weather_end``."""
+    sunday = weather_end - timedelta(days=weather_end.isoweekday() % 7)
+    return sunday + timedelta(days=1)
+
+
+# --- rows -----------------------------------------------------------------------------------
+
+
+def _cell_points(cells: pl.DataFrame) -> pl.DataFrame:
+    """``cell``, ``point_id`` of the frozen cells; every frozen cell must have a point."""
+    cp = pl.read_parquet(
+        paths.processed() / "h3r7_cell_point.parquet", columns=["cell", "point_id"]
+    )
+    out = cells.select("cell").join(
+        cp.with_columns(pl.col("cell").cast(pl.UInt64)), on="cell", how="left"
+    )
+    missing = out["point_id"].null_count()
+    if missing:
+        raise ValueError(f"{missing} frozen cells have no ERA5-Land point in h3r7_cell_point")
+    return out
+
+
+def _counts(first_week: date, last_week: date, cells: pl.DataFrame) -> pl.DataFrame:
+    return (
+        pl.scan_parquet(paths.processed() / "h3r7_week.parquet")
+        .select(pl.col("cell").cast(pl.UInt64), "week_start", "n_pres_obsdays", "n_bg_obsdays")
+        .filter(
+            pl.col("week_start").is_between(first_week, last_week)
+            & pl.col("cell").is_in(cells["cell"].implode())
+        )
+        .collect()
+    )
+
+
+def _with_rain(rows: pl.DataFrame, first_week: date, last_week: date) -> pl.DataFrame:
+    """``rows`` with M2's XEMA rain inputs (``m2.with_xema_rain``, read once and checked)."""
+    days, rain, cells = m2.xema_daily()
+    need_first = first_week - timedelta(days=28)  # the first 28-day window
+    need_last = last_week - timedelta(days=1)  # the last cutoff
+    if days[-1] < need_last:
+        raise ValueError(
+            f"rain_xema.nc ends on {days[-1]}; week {last_week} needs rain to {need_last}"
+        )
+    if days[0] > need_first:
+        raise ValueError(
+            f"rain_xema.nc starts on {days[0]}; week {first_week} needs rain from {need_first}"
+        )
+    absent = set(rows["cell"].unique().to_list()) - {int(c) for c in cells}
+    if absent:
+        raise ValueError(f"{len(absent)} frozen cells are absent from rain_xema.nc")
+    return h10.with_rain(rows, days, rain, cells)
+
+
+def _check_inputs(rows: pl.DataFrame) -> None:
+    """A missing (null or NaN) model input raises, naming the column and its first week."""
+    for col in INPUTS:
+        bad = rows.filter(pl.col(col).is_null() | pl.col(col).is_nan())
+        if bad.height:
+            raise ValueError(
+                f"missing {col} in {bad.height} rows, first in week {bad['week_start'].min()}"
+            )
+
+
+def rows(first_week: date, last_week: date) -> pl.DataFrame:
+    """One row per frozen cell × week, weeks ``first_week`` … ``last_week`` (Mondays).
+
+    Cells are exactly ``frozen.cells()`` in their sorted order, within each week; rows are sorted
+    by week, then cell. Temperatures come from ``era5land.load_daily()`` through the cell → point
+    map, rain from ``rain_xema.nc``, ``clim_tmax`` from ``frozen.cells()``. The counts are the
+    table's, and 0 where the table has no row (weeks after its last week, or a frozen cell the
+    table lacks). Rain is ``m2.with_xema_rain``'s, with the file read once and checked. Raises
+    ``ValueError`` when the weather or the rain do not reach the Sunday before ``last_week``, when
+    a frozen cell has no grid point, or when a model input is missing.
+    """
+    if first_week.isoweekday() != 1 or last_week.isoweekday() != 1 or last_week < first_week:
+        raise ValueError("weeks are identified by their Monday, first_week <= last_week")
+    cells = frozen.cells().select("cell", "clim_tmax")
+    daily, _ = era5land.load_daily()
+    point_weeks = weather.point_week_features(daily, first_week, last_week).select(
+        "point_id", "week_start", "iso_week", "tmax_14d", "tmin_14d"
+    )
+    del daily
+    cell_points = _cell_points(cells)
+    no_weather = cell_points.join(point_weeks, on="point_id", how="anti")["point_id"].n_unique()
+    if no_weather:
+        raise ValueError(f"{no_weather} grid points of frozen cells have no weather")
+    base = (
+        cell_points.join(point_weeks, on="point_id")
+        .join(cells, on="cell", how="left")
+        .with_columns(splits.season())
+    )
+    counts = _counts(first_week, last_week, cells)
+    out = (
+        _with_rain(base, first_week, last_week)
+        .join(counts, on=["cell", "week_start"], how="left")
+        .with_columns(pl.col("n_pres_obsdays", "n_bg_obsdays").fill_null(0).cast(pl.UInt32))
+        .select(ROW_COLUMNS)
+        .sort("week_start", "cell")
+    )
+    _check_inputs(out)
+    return out
+
+
+# --- predictions ----------------------------------------------------------------------------
+
+
+def _check_terms(model: frozen.FrozenM2) -> None:
+    """The frozen M2 must have the terms ``TERM_GROUPS`` assumes, on ``models.features``'s
+    columns: smooths of the two temperatures, the week × climate tensor, four linear rain terms
+    and the intercept."""
+    gam = model.gam
+    terms = list(gam.terms)
+    n_smooth = len(model.smooth)
+    expected = [
+        (SplineTerm, [0]),
+        (SplineTerm, [1]),
+        (TensorTerm, [n_smooth, n_smooth + 1]),
+        *[(LinearTerm, [n_smooth + 2 + j]) for j in range(len(models.LINEAR))],
+        (Intercept, []),
+    ]
+    got = [
+        (type(t), [] if t.feature is None else [int(f) for f in np.atleast_1d(t.feature)])
+        for t in terms
+    ]
+    if (
+        model.smooth != ["tmax_14d", "tmin_14d"]
+        or models.LINEAR != ("p_28d", "sqrt_p_28d", "oct_p", "oct_sqrt_p")
+        or len(got) != len(expected)
+        or any(g[0] is not e[0] or g[1] != e[1] for g, e in zip(got, expected, strict=True))
+    ):
+        raise ValueError(
+            f"the model's terms differ from M2's: {[t.__class__.__name__ for t in terms]}"
+        )
+    indices = np.concatenate([gam.terms.get_coef_indices(i) for i in range(len(terms))])
+    if not np.array_equal(np.sort(indices), np.arange(len(gam.coef_))):
+        raise ValueError("the model's terms do not cover its coefficients once each")
+
+
+def _predict_chunk(gam, X: np.ndarray) -> dict[str, np.ndarray]:
+    """``p`` exactly as ``gam.predict_proba``, ``p_lo``/``p_hi`` exactly as
+    ``gam.confidence_intervals(X, width=0.95)``, sharing one model matrix."""
+    M = gam._modelmat(X)  # what predict_proba and confidence_intervals build
+    lp = gam._linear_predictor(modelmat=M)
+    p = gam.link.mu(lp, gam.distribution)
+    ci = gam._get_quantiles(X, width=0.95, quantiles=None, modelmat=M, lp=lp, prediction=False)
+    out = {"p": p, "p_lo": ci[:, 0], "p_hi": ci[:, 1]}
+    for name, idx in TERM_GROUPS:
+        cols = np.concatenate([gam.terms.get_coef_indices(i) for i in idx])
+        out[name] = np.asarray(M[:, cols] @ gam.coef_[cols]).ravel()
+    return out
+
+
+def predict(rows: pl.DataFrame, model: frozen.FrozenM2) -> pl.DataFrame:
+    """``rows`` with ``p``, ``p_lo``, ``p_hi`` and the logit contributions ``CONTRIBUTIONS``.
+
+    ``p`` equals ``gam.predict_proba``. For a ``LogisticGAM``, pygam's
+    ``confidence_intervals(X, width=0.95)`` returns probabilities: the 2.5% and 97.5% normal
+    quantiles of the linear predictor (``lp ± 1.96·se``, covariance ``statistics_["cov"]``)
+    passed through the inverse logit (pygam ``_get_quantiles``, ``xform=True``; checked on the
+    frozen M2, 2026-11-13) [INF]. Since ``lp − 1.96·se <= lp <= lp + 1.96·se``, a bound can
+    cross ``p`` only by rounding in the inverse logit; ``p_lo <= p <= p_hi`` is enforced by
+    clipping a crossing of at most ``INTERVAL_TOL`` and raising on a larger one. None occurred on
+    the frozen M2's training rows [DATA].
+
+    Contributions are on the logit scale, one per term group of ``TERM_GROUPS`` (model matrix
+    columns of the group times their coefficients); they sum to ``logit(p)`` up to rounding.
+    Rows are processed in chunks of ``PRED_CHUNK_ROWS``.
+    """
+    _check_terms(model)
+    parts = []
+    for start in range(0, rows.height, PRED_CHUNK_ROWS):
+        X = models.features(rows.slice(start, PRED_CHUNK_ROWS), model.smooth)
+        parts.append(_predict_chunk(model.gam, X))
+    cols = ("p", "p_lo", "p_hi", *CONTRIBUTIONS)
+    out = {c: np.concatenate([part[c] for part in parts]) if parts else np.empty(0) for c in cols}
+    p, lo, hi = out["p"], out["p_lo"], out["p_hi"]
+    if np.isnan(lo).any() or np.isnan(hi).any():
+        raise ValueError(f"{int(np.isnan(lo).sum() + np.isnan(hi).sum())} interval bounds are NaN")
+    worst = max(float(np.max(lo - p, initial=0.0)), float(np.max(p - hi, initial=0.0)))
+    if worst > INTERVAL_TOL:
+        raise ValueError(f"the 95% interval misses p by {worst:.3g}")
+    out["p_lo"], out["p_hi"] = np.minimum(lo, p), np.maximum(hi, p)
+    return rows.with_columns(pl.Series(c, out[c], dtype=pl.Float64) for c in cols)
+
+
+# --- pushes ---------------------------------------------------------------------------------
+
+
+def push_baseline(train_preds: pl.DataFrame) -> pl.DataFrame:
+    """Mean of ``PUSH_COLUMNS`` per ``cell`` × ``iso_week`` over seasons ≤ 2022 (training)."""
+    return (
+        train_preds.filter(pl.col("season") <= frozen.SEASONS_MAX)
+        .group_by("cell", "iso_week")
+        .agg(pl.col(PUSH_COLUMNS).mean())
+        .sort("cell", "iso_week")
+    )
+
+
+def _with_week_53(baseline: pl.DataFrame) -> pl.DataFrame:
+    """Add ISO week 53 for cells that lack it: the mean of the cell's weeks 52 and 1 [INF]."""
+    has_53 = baseline.filter(pl.col("iso_week") == 53).select("cell")
+    fill = (
+        baseline.filter(pl.col("iso_week").is_in([52, 1]))
+        .join(has_53, on="cell", how="anti")
+        .group_by("cell")
+        .agg(pl.len().alias("_n"), pl.col(PUSH_COLUMNS).mean())
+        .filter(pl.col("_n") == 2)
+        .select(
+            "cell", pl.lit(53).cast(baseline["iso_week"].dtype).alias("iso_week"), *PUSH_COLUMNS
+        )
+    )
+    return pl.concat([baseline, fill])
+
+
+def pushes(preds: pl.DataFrame, baseline: pl.DataFrame) -> pl.DataFrame:
+    """``preds`` with ``push: UInt8 = Σ_k (s_k + 1)·3^k``, k over ``PUSH_TERMS`` in order.
+
+    ``s_k`` is +1 if the contribution minus its ``push_baseline`` is above ``PUSH_LOGIT``, −1 if
+    it is below −``PUSH_LOGIT``, else 0. A row whose cell × ISO week has no baseline raises,
+    except ISO week 53 (only some years have one), which falls back to the mean of the cell's
+    weeks 52 and 1 [INF].
+    """
+    base = _with_week_53(baseline).rename({c: f"_b_{c}" for c in PUSH_COLUMNS})
+    joined = preds.join(
+        base.with_columns(pl.col("iso_week").cast(preds["iso_week"].dtype)),
+        on=["cell", "iso_week"],
+        how="left",
+        maintain_order="left",
+    )
+    missing = joined.filter(pl.col(f"_b_{PUSH_COLUMNS[0]}").is_null())
+    if missing.height:
+        first = missing.row(0, named=True)
+        raise ValueError(
+            f"{missing.height} rows have no push baseline, e.g. cell {first['cell']}, "
+            f"ISO week {first['iso_week']}"
+        )
+    code = pl.lit(0, dtype=pl.Int32)
+    for k, c in enumerate(PUSH_COLUMNS):
+        d = pl.col(c) - pl.col(f"_b_{c}")
+        s = pl.when(d > PUSH_LOGIT).then(1).when(d < -PUSH_LOGIT).then(-1).otherwise(0)
+        code = code + (s + 1) * 3**k
+    return joined.with_columns(code.cast(pl.UInt8).alias("push")).drop(
+        f"_b_{c}" for c in PUSH_COLUMNS
+    )

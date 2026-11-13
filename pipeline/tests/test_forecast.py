@@ -1,0 +1,345 @@
+"""Forecast rows, M2 predictions, term contributions and pushes (ADR-0021, ADR-0022)."""
+
+from datetime import date, timedelta
+
+import h3
+import numpy as np
+import polars as pl
+import pytest
+import xarray as xr
+from pygam import LogisticGAM, l, s
+
+from rovellons import forecast, frozen, models, paths, rain_arms, weather
+from rovellons.ingest import era5land
+
+pytestmark = pytest.mark.filterwarnings("ignore:Bitwise inversion:DeprecationWarning:pygam")
+
+CELLS = sorted(h3.str_to_int(h3.latlng_to_cell(41.0 + 0.05 * i, 1.5, 7)) for i in range(6))
+EXTRA = h3.str_to_int(h3.latlng_to_cell(41.5, 1.9, 7))  # in the table and the map, not frozen
+POINTS = {1: (41.1, 1.5), 2: (41.2, 1.5)}
+WEATHER = (date(2026, 7, 1), date(2026, 11, 15))
+TABLE_WEEKS = (date(2026, 9, 7), date(2026, 11, 9))
+FIRST = date(2026, 9, 7)
+
+
+# --- a small fitted M2 --------------------------------------------------------------------
+
+
+def _model_rows(n: int, seed: int, first_week: date) -> pl.DataFrame:
+    rng = np.random.default_rng(seed)
+    weeks = [first_week + timedelta(weeks=int(i)) for i in rng.integers(0, 14, n)]
+    tmax = rng.normal(18, 4, n)
+    k = rng.binomial(3, 1 / (1 + np.exp(-(tmax - 18) / 4 + 1.5)))
+    return pl.DataFrame(
+        {
+            "cell": pl.Series(rng.choice(CELLS, n), dtype=pl.UInt64),
+            "week_start": weeks,
+            "tmax_14d": tmax,
+            "tmin_14d": tmax - 8 + rng.normal(0, 1, n),
+            "clim_tmax": rng.normal(20, 2, n),
+            "p_28d": rng.gamma(2, 20, n),
+            "p_oct": rng.gamma(2, 30, n),
+            "pres": k > 0,
+            "n_pres_obsdays": k.astype("uint32"),
+            "n_bg_obsdays": np.full(n, 3, dtype="uint32"),
+        }
+    )
+
+
+@pytest.fixture(scope="module")
+def model() -> frozen.FrozenM2:
+    gam, _ = frozen.fit_m2(_model_rows(300, 1, date(2020, 9, 7)))
+    return frozen.FrozenM2(gam, list(frozen.SMOOTH), frozen.LAMS, {})
+
+
+@pytest.fixture(scope="module")
+def new_rows() -> pl.DataFrame:
+    """Rows of a later season, weeks September to December (October rain active)."""
+    return _model_rows(60, 2, date(2021, 9, 6)).sort("week_start", "cell")
+
+
+# --- a synthetic data root for ``rows`` -----------------------------------------------------
+
+
+def _write_rain(last_day: date) -> None:
+    days = pl.date_range(WEATHER[0], last_day, "1d", eager=True).to_numpy()
+    rng = np.random.default_rng(3)
+    p = rng.gamma(0.5, 4.0, (len(days), len(CELLS))).astype("float32")
+    ds = xr.Dataset(
+        {"p_mm": (("date", "cell"), p)},
+        coords={"date": days.astype("datetime64[D]"), "cell": np.array(CELLS, dtype="uint64")},
+    )
+    ds.to_netcdf(paths.processed() / rain_arms.XEMA_FILE, engine="h5netcdf")
+
+
+def _daily() -> pl.DataFrame:
+    days = pl.date_range(*WEATHER, "1d", eager=True)
+    rng = np.random.default_rng(4)
+    frames = []
+    for pid, (lat, lon) in POINTS.items():
+        n = len(days)
+        frames.append(
+            pl.DataFrame(
+                {
+                    "point_id": pl.Series([pid] * n, dtype=pl.Int64),
+                    "lat": [lat] * n,
+                    "lon": [lon] * n,
+                    "date": days,
+                    "p_mm": rng.gamma(0.5, 4.0, n),
+                    "tmax_c": rng.normal(20, 3, n),
+                    "tmin_c": rng.normal(10, 3, n),
+                }
+            )
+        )
+    return pl.concat(frames)
+
+
+def _cell_point(cells: list[int]) -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "cell": pl.Series(cells, dtype=pl.UInt64),
+            "point_id": pl.Series([1 + i % 2 for i in range(len(cells))], dtype=pl.Int64),
+        }
+    )
+
+
+@pytest.fixture
+def inputs(frozen_dir, monkeypatch):
+    frozen.write_cells(
+        pl.DataFrame(
+            {
+                "cell": pl.Series(CELLS, dtype=pl.UInt64),
+                "clim_tmax": np.linspace(15, 21, len(CELLS)),
+                "forest_share": np.linspace(0, 1, len(CELLS)),
+            }
+        )
+    )
+    out = paths.processed()
+    _cell_point([*CELLS, EXTRA]).write_parquet(out / "h3r7_cell_point.parquet")
+    weeks = pl.date_range(*TABLE_WEEKS, "1w", eager=True)
+    table = pl.DataFrame({"cell": pl.Series([*CELLS, EXTRA], dtype=pl.UInt64)}).join(
+        pl.DataFrame({"week_start": weeks}), how="cross"
+    )
+    rng = np.random.default_rng(5)
+    table = table.with_columns(
+        pl.Series("n_pres_obsdays", rng.integers(0, 2, table.height), dtype=pl.UInt32),
+        pl.Series("n_bg_obsdays", rng.integers(2, 5, table.height), dtype=pl.UInt32),
+    )
+    table.write_parquet(out / "h3r7_week.parquet")
+    _write_rain(WEATHER[1])
+    daily = _daily()
+    monkeypatch.setattr(era5land, "load_daily", lambda: (daily, {}))
+    return table
+
+
+# --- weeks ----------------------------------------------------------------------------------
+
+
+def test_last_forecast_week():
+    assert forecast.last_forecast_week(date(2026, 11, 15)) == date(2026, 11, 16)
+    assert forecast.last_forecast_week(date(2026, 11, 14)) == date(2026, 11, 9)
+
+
+# --- rows -----------------------------------------------------------------------------------
+
+
+def test_rows_extend_past_the_table(inputs):
+    rows = forecast.rows(FIRST, date(2026, 11, 16))
+    last = rows.filter(pl.col("week_start") == date(2026, 11, 16))
+    assert last.height == len(CELLS)
+    assert last["n_pres_obsdays"].to_list() == [0] * len(CELLS)
+    assert last["n_bg_obsdays"].to_list() == [0] * len(CELLS)
+    assert rows.null_count().row(0) == (0,) * rows.width
+    for col in forecast.INPUTS:
+        assert not rows[col].is_nan().any()
+    assert rows["n_pres_obsdays"].dtype.is_integer() and rows["n_bg_obsdays"].dtype.is_integer()
+    # counts of the table's weeks come from the table
+    got = rows.join(inputs, on=["cell", "week_start"], suffix="_t")
+    assert got.height == len(CELLS) * 10
+    assert (got["n_bg_obsdays"] == got["n_bg_obsdays_t"]).all()
+    assert (got["n_pres_obsdays"] == got["n_pres_obsdays_t"]).all()
+    assert set(forecast.ROW_COLUMNS) <= set(rows.columns)
+    assert rows["season"].unique().to_list() == [2026]
+
+
+def test_rows_inputs_follow_weather_and_rain(inputs):
+    rows = forecast.rows(FIRST, date(2026, 11, 16))
+    week = date(2026, 11, 16)
+    cell = CELLS[1]  # point 2
+    row = rows.filter((pl.col("cell") == cell) & (pl.col("week_start") == week)).row(0, named=True)
+    with xr.open_dataset(paths.processed() / rain_arms.XEMA_FILE, engine="h5netcdf") as ds:
+        p = ds.p_mm.sel(cell=cell, date=slice("2026-10-19", "2026-11-15")).values.astype(float)
+        oct_p = ds.p_mm.sel(cell=cell, date=slice("2026-10-01", "2026-10-31")).values.astype(float)
+    assert row["p_28d"] == pytest.approx(p.sum(), abs=1e-9)
+    assert row["p_oct"] == pytest.approx(oct_p.sum(), abs=1e-9)
+    daily = _daily().filter(
+        (pl.col("point_id") == 2) & pl.col("date").is_between(date(2026, 11, 2), date(2026, 11, 15))
+    )
+    assert row["tmax_14d"] == pytest.approx(daily["tmax_c"].mean(), abs=1e-5)
+    assert row["clim_tmax"] == frozen.cells()["clim_tmax"][1]
+
+
+def test_rows_keep_only_frozen_cells(inputs):
+    rows = forecast.rows(FIRST, date(2026, 11, 16))
+    assert EXTRA not in rows["cell"].to_list()
+    for _, g in rows.group_by("week_start"):
+        assert g["cell"].to_list() == CELLS
+    assert rows["week_start"].is_sorted()
+
+
+def test_rows_fail_on_missing_input(inputs, monkeypatch):
+    real = weather.point_week_features
+
+    def with_hole(daily, first, last):
+        out = real(daily, first, last)
+        bad = (pl.col("point_id") == 1) & (pl.col("week_start") == date(2026, 10, 5))
+        return out.with_columns(
+            pl.when(bad).then(None).otherwise(pl.col("tmax_14d")).alias("tmax_14d")
+        )
+
+    monkeypatch.setattr(weather, "point_week_features", with_hole)
+    with pytest.raises(ValueError, match=r"tmax_14d.*2026-10-05"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+
+
+def test_rows_fail_on_unmapped_frozen_cell(inputs):
+    _cell_point([*CELLS[1:], EXTRA]).write_parquet(paths.processed() / "h3r7_cell_point.parquet")
+    with pytest.raises(ValueError, match="1 frozen cells"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+
+
+def test_rows_fail_when_rain_ends_before_the_last_cutoff(inputs):
+    _write_rain(date(2026, 11, 8))
+    with pytest.raises(ValueError, match="2026-11-08"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+
+
+def test_rows_fail_when_weather_ends_before_the_last_cutoff(inputs):
+    with pytest.raises(ValueError, match="weather data do not cover"):
+        forecast.rows(FIRST, date(2026, 11, 23))
+
+
+# --- predictions ----------------------------------------------------------------------------
+
+
+def test_predict_matches_pygam(model, new_rows):
+    pred = forecast.predict(new_rows, model)
+    X = models.features(new_rows, frozen.SMOOTH)
+    assert np.array_equal(pred["p"].to_numpy(), model.gam.predict_proba(X))
+    ci = model.gam.confidence_intervals(X, width=0.95)
+    assert np.array_equal(pred["p_lo"].to_numpy(), ci[:, 0])
+    assert np.array_equal(pred["p_hi"].to_numpy(), ci[:, 1])
+    assert pred.select(new_rows.columns).equals(new_rows)
+
+
+def test_contributions_sum_to_logit(model, new_rows):
+    pred = forecast.predict(new_rows, model)
+    p = pred["p"].to_numpy()
+    total = pred.select(pl.sum_horizontal(forecast.CONTRIBUTIONS)).to_series().to_numpy()
+    assert np.max(np.abs(np.log(p / (1 - p)) - total)) <= 1e-9
+    late = pred["week_start"].dt.month().is_in([11, 12])
+    assert (pred.filter(~late)["c_october"] == 0.0).all()
+    assert (pred.filter(late)["c_october"] != 0.0).any()
+    assert pred["c_intercept"].n_unique() == 1
+
+
+def test_interval_brackets_p(model, new_rows):
+    pred = forecast.predict(new_rows, model)
+    assert ((pred["p_lo"] <= pred["p"]) & (pred["p"] <= pred["p_hi"])).all()
+    assert (pred["p_lo"] > 0).all() and (pred["p_hi"] < 1).all()
+
+
+def test_interval_crossing_is_clipped_only_within_float_noise(model, new_rows, monkeypatch):
+    real = forecast._predict_chunk
+
+    def crossing(by):
+        def chunk(gam, X):
+            out = real(gam, X)
+            return out | {"p_lo": out["p"] + by}
+
+        return chunk
+
+    monkeypatch.setattr(forecast, "_predict_chunk", crossing(1e-14))
+    pred = forecast.predict(new_rows, model)
+    assert pred["p_lo"].equals(pred["p"].alias("p_lo"))
+    monkeypatch.setattr(forecast, "_predict_chunk", crossing(1e-6))
+    with pytest.raises(ValueError, match="interval"):
+        forecast.predict(new_rows, model)
+
+
+def test_chunking_does_not_change_predictions(model, new_rows, monkeypatch):
+    whole = forecast.predict(new_rows, model)
+    monkeypatch.setattr(forecast, "PRED_CHUNK_ROWS", 7)
+    chunked = forecast.predict(new_rows, model)
+    assert chunked["p"].equals(whole["p"])
+    assert chunked.equals(whole)
+    p = chunked["p"].to_numpy()
+    total = chunked.select(pl.sum_horizontal(forecast.CONTRIBUTIONS)).to_series().to_numpy()
+    assert np.max(np.abs(np.log(p / (1 - p)) - total)) <= 1e-9
+
+
+def test_predict_refuses_another_term_structure(new_rows):
+    X = models.features(new_rows, frozen.SMOOTH)
+    y = new_rows["pres"].to_numpy().astype(float)
+    other = LogisticGAM(s(0) + l(1)).fit(X[:, :2], y)
+    with pytest.raises(ValueError, match="terms"):
+        forecast.predict(new_rows, frozen.FrozenM2(other, list(frozen.SMOOTH), frozen.LAMS, {}))
+
+
+# --- pushes ---------------------------------------------------------------------------------
+
+
+def _preds(rows: list[dict]) -> pl.DataFrame:
+    return pl.DataFrame(rows).with_columns(
+        pl.col("cell").cast(pl.UInt64), pl.col("iso_week").cast(pl.Int8)
+    )
+
+
+def _baseline(cell: int, iso_week: int, rain=0.0, october=0.0, tmax=0.0, tmin=0.0):
+    base = {"cell": cell, "iso_week": iso_week, "season": 2010}
+    return base | {"c_rain": rain, "c_october": october, "c_tmax": tmax, "c_tmin": tmin}
+
+
+def test_push_code():
+    baseline = forecast.push_baseline(_preds([_baseline(1, 45, 0.5, 0.1, -0.4, 0.2)]))
+    preds = _preds([_baseline(1, 45, 0.8, 0.1, -0.65, 0.3) | {"season": 2026}])
+    out = forecast.pushes(preds, baseline)
+    assert out["push"].dtype == pl.UInt8
+    assert out["push"].to_list() == [(2) * 1 + (1) * 3 + (0) * 9 + (1) * 27]
+    assert out["push"].to_list() == [32]
+
+
+def test_push_threshold_is_strict():
+    baseline = forecast.push_baseline(_preds([_baseline(1, 45)]))
+    edge = forecast.PUSH_LOGIT
+    preds = _preds([_baseline(1, 45, edge, -edge, edge + 1e-6, -edge - 1e-6) | {"season": 2026}])
+    assert forecast.pushes(preds, baseline)["push"].to_list() == [1 + 1 * 3 + 2 * 9 + 0 * 27]
+
+
+def test_push_baseline_uses_training_seasons_only():
+    preds = _preds(
+        [
+            _baseline(1, 45, rain=1.0) | {"season": 2021},
+            _baseline(1, 45, rain=3.0) | {"season": 2022},
+            _baseline(1, 45, rain=100.0) | {"season": 2023},
+        ]
+    )
+    base = forecast.push_baseline(preds)
+    assert base.height == 1
+    assert base["c_rain"].to_list() == [2.0]
+
+
+def test_pushes_week_53_falls_back_to_weeks_52_and_1():
+    baseline = forecast.push_baseline(
+        _preds([_baseline(1, 52, rain=0.0), _baseline(1, 1, rain=1.0)])
+    )
+    preds = _preds([_baseline(1, 53, rain=0.75) | {"season": 2026}])
+    # baseline 0.5: 0.75 − 0.5 = 0.25 > 0.2
+    assert forecast.pushes(preds, baseline)["push"].to_list() == [2 + 3 + 9 + 27]
+
+
+def test_pushes_refuse_rows_without_baseline():
+    baseline = forecast.push_baseline(_preds([_baseline(1, 45)]))
+    preds = _preds([_baseline(2, 45) | {"season": 2026}])
+    with pytest.raises(ValueError, match="baseline"):
+        forecast.pushes(preds, baseline)
