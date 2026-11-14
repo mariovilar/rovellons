@@ -25,5 +25,7 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0019](0019-h7-basal-area.md) | H7 basal area: ICGC–CREAF 2016–2017 map (20 m, LiDAR), CORINE 312/313 mask, mean per H3 cell | Accepted |
 | [0020](0020-h9-lithology.md) | H9 lithology: ICGC lithological groups 1:250,000 classed siliceous / carbonate / mixed from `QUIMISME`, fractions of each cell's CORINE 312/313 forest | Accepted |
 | [0021](0021-m2-station-rain.md) | M2: M1 with XEMA rain (arm-B method to 2026-07-31), without the `wet_28d` and `p_season` smooths if no worse by 0.5% in three CV schemes; M1 stays frozen | Accepted |
+| [0022](0022-cloud-hosting.md) | Cloud hosting: scheduled GitHub Actions, state in a private R2 bucket, web data inside the Vercel static deployment, DuckDB for statistics | Proposed |
+| [0023](0023-live-operation.md) | Live operation of M2: frozen artifact with a reference check, XEMA rain and CDS temperature extended incrementally, write-once live forecasts, week labels, forest and applicability masks, rebuild from public sources | Proposed |
 
-Pending decisions (to become ADRs): hosting of static exports.
+Pending decisions (to become ADRs): none.

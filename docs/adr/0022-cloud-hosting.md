@@ -1,0 +1,101 @@
+# ADR-0022: Cloud hosting of the forecast: GitHub Actions, a private R2 bucket, Vercel static, DuckDB
+
+- **Status**: Proposed
+- **Date**: 2026-11-14
+
+Who decided what is marked on every item: **owner** (with the date), **design** (a call of the approved [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md), §7, written 2026-11-13 "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; this ADR is Proposed so the owner can accept or change them. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
+
+## Context
+
+- **What the owner asked for** (design §1, §6):
+    - the weekly M2 forecast in public, the project's results in public, and a system that runs with no local machine (owner, 2026-11-12);
+    - approach A, static files plus object storage, with DuckDB for statistics; Neon only if the website must accept writes (owner, 2026-11-12);
+    - local first, then cloud; projects in the order engine → map → findings → cloud (owner, 2026-11-13);
+    - the repository stays private, and `docs/` is published as a MkDocs site under `/docs` on the same website (owner, 2026-11-13).
+- **Free tiers** `[INST]` (vendor pages, read 2026-11-13; design §3). Nothing here was re-read for this ADR.
+
+| Service | What matters here |
+|---|---|
+| GitHub Actions, private repository | Standard Linux runner: 2 vCPU, 7–8 GB RAM (the vendor's pages disagree), 14 GB SSD. 2,000 free minutes a month; 6 h per job. Public repositories get 4 vCPU and 16 GB with no minute limit |
+| Cloudflare R2 | 10 GB-month of storage, 1 M writes and 10 M reads a month, no egress fees. The `r2.dev` public URL is rate-limited and "not intended for production"; public serving needs a custom domain |
+| Vercel Hobby | Non-commercial personal use only. Up to 100 MB per CLI deployment upload, 100 deployments a day, 100 GB of fast data transfer a month. Vercel Blob: 10,000 reads a month, blocked for 30 days when a limit is exceeded |
+
+- **Sizes the hosting must carry** `[DATA]`:
+
+| What | Size | Source |
+|---|---|---|
+| State M2 needs (inputs and derived files) | a few hundred MB: ERA5-Land 95 MB, GBIF 36 MB, XEMA 18 MB, boundary 30 MB, DEM 12 MB, `rain_xema.nc` 65 MB, `h3r7_week.parquet` 45 MB | design §5.2 |
+| One season of the web bundle (season 2021, 52 weeks × 3,387 forest cells) | 2.67 MB as plain JSON, 0.65 MB gzip-compressed | [changelog](../research/changelog.md), 13 November (`forecast.predict`) |
+| 30 seasons | ≈ 80 MB plain, ≈ 19 MB gzip | same |
+
+- **Memory of the engine's heavy steps** `[DATA]` (macOS, Darwin 25.6.0, arm64; the runner is Linux, so these are indications, not runner measurements `[INF]`):
+
+| Step | Peak resident memory | Source |
+|---|---|---|
+| `forecast.predict` on one season (335,660 rows, one chunk; `PRED_CHUNK_ROWS = 400_000`) | 0.29 → 2.05 GiB, about 1.8 GiB for the chunk; 1.4 s | engine Task 5 report; `pipeline/src/rovellons/forecast.py` |
+| Rain build 1996-08-01 → 2026-07-31 (6,455 cells, 236 stations), 1,500 cells per interpolation call | 5.85 GB (footprint 7.36 GB) | engine Task 10 report; comment on `CHUNK_DAYS` in `rebuild.py` |
+| Same, 500 cells per call (`rebuild.CELL_CHUNK`) | 3.19 GB (footprint 4.08 GB), 2,707 s, output equal to the frozen file | engine Task 10 report, fix round 2; comment on `CELL_CHUNK` in `rebuild.py` |
+| `extend_xema` in `update` (a few hundred days, 1,500 cells per call) | about 2.8 GB, read from a stage table of a 365-day build, **not measured** `[INF]` | engine Task 10 report |
+| A full `update` run (every season) | not measured yet; the first local run measures it | — |
+
+## Decision
+
+1. **Approach A** (owner, 2026-11-12). Scheduled GitHub Actions jobs compute the forecast, keep the state as files in object storage, and publish a static website. Nothing runs between updates.
+2. **State in a private Cloudflare R2 bucket** (design §5.2).
+    - It holds the inputs, the derived files, the frozen model's pickle, the predictions (hindcast and live), the run logs, and a copy of each published web bundle.
+    - A job syncs the state down to a local directory (`ROVELLONS_DATA`), runs the pipeline unchanged, validates, and syncs the changes back. No rewrite of the pipeline for remote file systems.
+    - The sync tool and the prefix layout are left to the builder (design §8). Plan 4 proposes the AWS CLI against R2's S3 endpoint.
+3. **The web data travel inside the Vercel static deployment** (design §7, call 1). There is no public bucket, no Vercel Blob and no custom domain.
+    - Budget: the whole bundle ≤ 50,000,000 bytes and each season or detail file ≤ 1,000,000 bytes on disk (`BUNDLE_MAX_BYTES`, `SEASON_MAX_GZIP_BYTES` in `bundle.py`). `bundle.validate` refuses a bundle over either.
+    - Season and detail files are gzip-compressed JSON, decompressed in the browser (builder; [ADR-0023](0023-live-operation.md), decision 10).
+4. **Workflows** (design §5.5; schedule: design §7, call 2):
+
+    | Workflow | Trigger | What it does |
+    |---|---|---|
+    | `update` | daily cron and manual | sync down → `rovellons update` → `rovellons bundle` → `next build` plus `mkdocs build` into `/docs` → deploy to Vercel production → sync up and keep the run log |
+    | `gbif` | weekly | request the new GBIF downloads (asynchronous; `update` uses them when ready) |
+    | `rebuild` | manual only | everything from public sources into a fresh prefix ([ADR-0023](0023-live-operation.md), decision 12); it must reproduce the frozen reference predictions before it may replace the live state |
+    | `web` | push and pull request on `web/`, `contracts/` | lint, type check, tests, build against a small committed fixture bundle |
+
+5. **Deploy rule** (builder, 2026-11-13, from the engine's `update`):
+    - deploy only when the run log's `status` is `published`; `no-change`, `blocked` and `failed` runs deploy nothing;
+    - a failed deploy must be retryable. The next `update` reports `no-change`, because the bundle content is the same, so the deploy step compares the run's `bundle_hash` with the hash of the last successful deploy instead of trusting `status` alone. Plan 4 proposes `state/deployed.json` for that.
+6. **One writer, idempotent runs, failure** (design §5.5):
+    - a shared GitHub concurrency group serialises every workflow that writes;
+    - every run can be repeated;
+    - on failure nothing is deployed, the run log says why, GitHub's failed-workflow email reaches the owner, and the site keeps the last good release.
+7. **The live archive** (design §5.3, §7 call 9): kept under an R2 bucket-lock retention rule on its prefix. Every bundle also lists the SHA-256 of each live file (`live_sha256` in `manifest.json`, `bundle.py`).
+8. **Secrets** in GitHub Actions secrets, never in the repository (design §5.5): GBIF user, password and email; the Earth Data Hub key (`EDH_API_KEY`); the CDS key (`CDSAPI_URL`, `CDSAPI_KEY`); one read-write R2 key for the jobs and one read-only key for statistics; the Vercel token and project IDs. AEMET and Meteocat API keys are not needed: M2 uses neither. The pipeline reads credentials only from the environment or the libraries' own files, and `update` scrubs known credential values and URL user info from every error text it logs (`update._scrub`).
+9. **Runner** (design §7, call 8): designed for the private runner's limits.
+    - Each rebuild step stays under about 5 GB of peak memory (design §5.5), and each job within 6 h, splitting the rebuild across jobs if needed.
+    - The rain step meets it with 500 cells per interpolation call: 3.19 GB `[DATA]` (table above). `update` keeps 1,500 cells per call (builder).
+10. **Statistics with DuckDB** (owner, 2026-11-12): DuckDB reads the Parquet files in R2 with the read-only key, on whatever machine asks. Nothing on the website depends on it. A short docs page will give the bucket layout and example queries (design §5.6).
+11. **Docs under `/docs`** in the same deployment (owner, 2026-11-13), after the read-through of design §5.9 (no plot coordinates or data under agreement, [ADR-0006](0006-restricted-data.md); no credentials; quotes within `AGENTS.md`).
+
+## Consequences
+
+- **Nothing to keep alive.** No server or database runs between updates, and history is just files `[INF]` (design §4).
+- **Rollback by deployment.** The design relies on Vercel deployments being atomic and immutable, with a bad release undone by promoting the previous one, and on Vercel keeping past deployments (design §5.2, §5.3). These properties are not among the vendor facts read on 2026-11-13 `[INF]`; plan 4 should confirm them.
+- **Upload budget.** The bundle is measured at ≈ 19 MB gzip for 30 seasons `[DATA]`, under its 50 MB budget and the 100 MB per-upload limit `[INST]`. The MkDocs site travels in the same upload; its size is not measured yet.
+- **Non-commercial use.** Vercel Hobby is for non-commercial personal use `[INST]`, and most GBIF records carry NC licences (≈ 70%, [sources](../data/sources.md) `[INF]`). The website must stay non-commercial.
+- **"Data through" dates can lag on the website.** The bundle's content hash ignores the input dates ([ADR-0023](0023-live-operation.md), decision 10), so a day on which only input dates moved is `no-change` and is not deployed. The deployed manifest keeps the older dates until the next `published` run `[INF]`.
+- **Minutes.** A month of daily updates should stay well under the 2,000 free minutes `[INF]` (design §5.5); plan 4 measures it over at least three scheduled days.
+- **No writes from the website.** User accounts or user-submitted finds would need Neon and a new ADR.
+- **Launch gates still open** (design §5.9): the XEMA terms of use are "not yet checked" ([sources](../data/sources.md)), and the bundle's attribution states no XEMA licence until they are; the `docs/` read-through; a cloud rebuild that reproduces the frozen model. The real cloud rebuild has not been run: only its rain step was measured, locally `[DATA]`.
+- **Accounts.** Only the owner can create the Cloudflare and Vercel accounts, the tokens and the GitHub secrets (design §5.8).
+
+## Alternatives considered
+
+- **B: Postgres (Neon) plus a Vercel app** (design §4). Live SQL and a path to user writes, but a database to keep within limits, credentials at runtime, a server path to keep fast and a schema to migrate, for data that change once a week. Rejected by the owner (2026-11-12).
+- **C: static site plus Neon for statistics only** (design §4). Two stores to keep consistent for one benefit, SQL in a browser; DuckDB gives SQL over the same files. Rejected by the owner (2026-11-12).
+- **Vercel Blob for the web data:** 10,000 reads a month and a 30-day block when exceeded `[INST]`. A public map would hit it (design §5.2).
+- **A public R2 bucket through `r2.dev`:** rate-limited and "not intended for production" `[INST]`; serving R2 publicly needs a custom domain. The deployment already carries the data.
+- **A public repository** (4 vCPU, 16 GB, no minute limit `[INST]`): the owner keeps the repository private (2026-11-13). Going public later would only make the runs faster (design §7, call 8).
+
+## Open points for the owner
+
+1. Accept or change the design's calls this ADR rests on: data inside the Vercel deployment with a private R2 (call 1), a daily `update` (call 2), sizing for the private runner (call 8), the bucket lock on the live prefix (call 9).
+2. The deploy rule of decision 5 (builder): deploy on `published`, and retry by comparing hashes with the last deploy.
+3. Whether the lag of the "data through" dates on `no-change` days is acceptable, or whether such days should redeploy (one deployment a day, within the 100 a day `[INST]`).
+4. The Vercel rollback and retention properties of the Consequences, to be confirmed against the vendor's pages in plan 4.
+5. The XEMA terms of use, a launch gate (design §5.9).

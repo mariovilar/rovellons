@@ -95,6 +95,8 @@ nav:
       - "0019 H7 basal area": adr/0019-h7-basal-area.md
       - "0020 H9 lithology": adr/0020-h9-lithology.md
       - "0021 M2 station rain": adr/0021-m2-station-rain.md
+      - "0022 Cloud hosting": adr/0022-cloud-hosting.md
+      - "0023 Live operation of M2": adr/0023-live-operation.md
 
 not_in_nav: |
   /literature/notes/*.md

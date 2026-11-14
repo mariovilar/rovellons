@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 14 November — engine documentation
+
+- **Correction: the architecture page was stale.** Its status said only the first slice of `pipeline/` existed (as of 2026-10-24), and its model line listed a "two-part model (occurrence × conditional yield)". The pipeline now fits and runs M2, a binomial GAM of the weekly share of rovellon records among fungal records ([ADR-0015](../adr/0015-presence-only-validation.md), [ADR-0016](../adr/0016-first-model.md), [ADR-0021](../adr/0021-m2-station-rain.md)); the two-part yield model needs plot data the project does not use ([model card](../model-card.md)). [Architecture](../architecture.md) rewritten in place to the [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md) as built, each part marked built or planned; the PMTiles exports and the backtest and methodology pages of the 2026-10-19 target gave way to the design's data bundle and pages. The pipeline README's "later, trains and validates models" was rewritten too.
+- **Added: [ADR-0022](../adr/0022-cloud-hosting.md) and [ADR-0023](../adr/0023-live-operation.md), Proposed.** They record the hosting and the live operation of M2, with the owner's decisions, the design's and the builder's choices, and open points for the owner. The ADR index no longer lists "hosting of static exports" as pending. [Sources](../data/sources.md) gained the CDS hourly tail, the 28 × 36 local Earth Data Hub grid, the incremental XEMA fetch, the mirror's holes and the sub-daily dataset.
+
 ## 13 November — cloud forecast service, engine build
 
 - **Correction: forest-cell count, 3,362 → 3,387.** The [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md) and plans 1 and 2 gave 3,362 cells with at least 10% of CORINE 312/313 forest. That count divides each cell's forest pixels by the mean area of a resolution-7 hexagon over the globe (5.161 km²). With each cell's own area (4.89–5.05 km² in the study grid), which is what "10% of their area" means and what the plan's formula says, 3,387 of the 6,455 cells pass (`h3r7_basal_area.parquet`, `rovellons freeze m2`) `[DATA]`. The owner chose the cell's own area (2026-11-13). Corrected in place.

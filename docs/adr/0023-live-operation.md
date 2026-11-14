@@ -1,0 +1,139 @@
+# ADR-0023: Live operation of M2: frozen model, incremental inputs, write-once live forecasts
+
+- **Status**: Proposed
+- **Date**: 2026-11-14
+
+Who decided what is marked on every item: **owner** (with the date), **design** (a call of the approved [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md), written 2026-11-13 "for the owner to check"), or **builder** (a choice made while building the engine on branch `feat/engine`, 2026-11-13/14). Design and builder choices are `[INF]`. Numbers marked `[DATA]` were measured on a clone of the project's data root; the source of each is given. Hosting is [ADR-0022](0022-cloud-hosting.md).
+
+## Context
+
+- **M2 is the live model,** as frozen for the final evaluation (owner, 2026-11-11, [ADR-0021](0021-m2-station-rain.md)). Refitting it or changing its terms needs a new ADR (design §2).
+- **What M2 needs for week *w*** ([M2](../modeling/m2.md), design §3) `[DATA]`: per cell, XEMA rain over the 28 days before *w* and the October total for weeks starting November–December; ERA5-Land mean Tmax and Tmin over the 14 days before *w*; the static `clim_tmax`; the week's phase. Every input uses days up to the Sunday before *w* ([weekly table](../data/weekly-table.md)).
+- **Latency of the inputs** (design §3) `[DATA]`: the XEMA open-data mirror held data to 2026-11-11 on 2026-11-13; Earth Data Hub (ERA5-Land, the training source for temperature) is updated about monthly; the CDS publishes ERA5-Land about 6 days late ([ADR-0013](0013-weather-base-source.md)).
+- **The live check of [ADR-0008](0008-validation-protocol.md) must stay possible:** each live forecast is frozen when first published and never overwritten (design §2, G7). ADR-0008 also requires maps to carry an area-of-applicability mask.
+- **What the build met on real data** `[DATA]`:
+    - the XEMA mirror has holes after the M2 build: 1 station on 2026-10-25, none on 10-26 and 10-27, 5 on 10-28, 186 from 10-29 (API counts, 2026-11-13; [changelog](../research/changelog.md), 13 November);
+    - no day of 1996–2026 has a rain value from 80% of the 236 frozen stations; 181 of them report in October 2026 (same changelog entry).
+
+## Decision
+
+Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (forecasts, their store and the runs).
+
+1. **Frozen artifact and reference check** (builder; the design leaves the serialisation to the builder, §8).
+    - `rovellons freeze m2` runs `frozen.fit_m2` once: the M2 fit of the final evaluation (training cell-weeks with fungal effort, seasons ≤ 2022; smooths of `tmax_14d` and `tmin_14d`; penalties (1000, 1); M2's linear rain terms; XEMA rain). Nothing else may refit M2 (`frozen.py`).
+    - The pickle stays under the data root (`forecast/model/m2_model.pkl`) and is never committed. Small JSON files are committed under `pipeline/frozen/m2/`:
+
+    | File | Content |
+    |---|---|
+    | `manifest.json` | penalties, terms, training counts, GBIF DOIs and keys, SHA-256 of the input files, library versions, SHA-256 of the pickle |
+    | `reference.json` | features and predicted probability of 100 training cell-weeks and 100 cell-weeks of 2023-08-07 … 2026-07-27 (predictions only, never scored) |
+    | `xema_stations.json`, `armb_calibration.json` | the frozen station codes and the arm-B parameters ([ADR-0017](0017-h10-station-rain.md)) |
+    | `cells.json` | the 6,455 study cells with `clim_tmax` and forest share; column-oriented, 351,522 bytes, to stay under the repository's 500 KB hook |
+    | `bands.json` | the four band thresholds (decision 13), written once by `rovellons freeze bands` |
+
+    - `frozen.load()` refuses a pickle whose SHA-256 differs from the manifest's (unless a rebuild sidecar names it, decision 12) and any pickle whose reference predictions differ by more than `REFERENCE_TOL = 1e-9`.
+    - Measured on the freeze `[DATA]` (engine Task 1 report; `manifest.json`): 8,143 training rows, 287 presence cell-weeks, 236 XEMA stations, 6,455 cells, 3,387 forest cells; reference difference after `load()` 0.0.
+    - Predictions reproduce the training rows exactly (max abs difference 0.0), and the term contributions sum to the logit within 5.3e-15 `[DATA]` (engine Task 5 report).
+2. **XEMA rain forward with the frozen stations and calibration** (design §5.3; details builder).
+    - `update` re-fetches the daily mirror from its last raw day minus 30 days (`xema.fetch_since`), replacing those days in the raw files.
+    - `rain_arms.extend_xema` recomputes the last `REVISE_DAYS = 30` days of `rain_xema.nc` with the 236 frozen stations, the frozen calibration and the frozen cells, because the arm-B smoothing window looks at neighbouring days and late corrections arrive. Days up to 2026-07-31 (`FROZEN_END`, the end of the M2 build) are never changed.
+    - Checked `[DATA]` (engine Task 2 report): extending to 2026-10-24 leaves 1996-08-01 … 2026-07-01 equal to the frozen file (max abs difference 0.0 mm); 2026-07-31 differs by up to 2.07 mm, because its smoothing window was cut at the end of the frozen build.
+3. **Complete XEMA day** (owner, 2026-11-13). A day after 2026-07-31 counts when the frozen stations with a rain value that day are at least `XEMA_COMPLETE_SHARE = 0.8` of the *active* frozen stations, those with a value in the 365 days before (`ACTIVE_DAYS`). Rain is used up to the last day of the unbroken run of complete days from 2026-08-01 (`rain_arms.last_complete_day`). Why: no day reaches 80% of all 236 stations (Context).
+4. **Holes of the daily mirror filled from the sub-daily data** (owner, 2026-11-13; engine Task 13).
+    - A hole is a day after 2026-07-31 that is not complete but has a later complete day; the thin days at the end of the mirror (its normal delay) are not holes.
+    - Source: the network's sub-daily dataset (`nzvn-apee`, variable 35: rain of each 30-minute period, stamped at the start of the period, UTC). A station-day counts only with all its readings of the day (48 for period base `SH`, 24 for `HO`); readings flagged not valid are dropped first (`xema.subdaily_day_totals`).
+    - Check first: on the last complete day before the first hole, at least `FILL_CHECK_SHARE = 0.95` of the stations with both values must agree within `FILL_CHECK_TOL_MM = 0.2` mm. A failed check removes the holes' days from the sub-daily file and blocks `update`.
+    - The mirror's value always wins; days up to 2026-07-31 are never filled. The days that used sub-daily values are recorded in the file attribute `subdaily_days` and in the run log (`xema_filled_days`).
+    - Measured `[DATA]`: sub-daily day totals equal the daily values within 0.1 mm at 187 stations on 2026-10-03, 10-04 and 10-19 (changelog, 13 November). On the clone, the fill of 2026-10-25 … 10-28 passed its check on 2026-10-24 (186 stations, 98.9% within 0.2 mm); afterwards 180 frozen stations had a value on each of the four days (daily/sub-daily 1/179, 0/180, 0/180, 4/176), and the last complete day moved from 2026-10-24 to 2026-11-11 (engine Task 13 report).
+    - Inside the frozen period, 2026-03-26 has a value from 2 of its 183 active frozen stations (`stations.xema_daily()` on the clone, read 2026-11-14) `[DATA]`. It stays as built.
+5. **Temperature tail from the CDS hourly product** (design §5.3; details builder).
+    - For the days Earth Data Hub lacks, `cds.fetch_tail` requests `reanalysis-era5-land` month by month: `2m_temperature` at all 24 hours and `total_precipitation` at 00 UTC. A request reaching past the newest published hour fails, so the end steps back one day at a time, at most 10 times.
+    - Reduction, the same as the Earth Data Hub series: Tmax and Tmin are the maximum and minimum of the 24 hourly `t2m` of a UTC day; the rain of day D is `tp` at 00 UTC of D + 1, because ERA5-Land accumulates from 00 UTC `[INF]` (`cds.py`). The CDS daily statistics product omits precipitation (ADR-0013) `[DATA]`.
+    - Stored in `data/raw/era5land/cds_tail.nc`. `update` fetches from the later of the Earth Data Hub end + 1 day and the tail's end − 6 days, to today.
+    - `era5land.load_daily` serves Earth Data Hub days up to its end and tail days after it; it raises on a gap, or when a land point lacks tail values, instead of dropping the point.
+    - Grid `[DATA]` (engine Task 3 report): the local Earth Data Hub files hold 28 × 36 points while `era5land.bbox()` spans 29 × 37 (float noise in the Zarr coordinates made the original slice drop the north row and the east column). The tail is cropped to the local grid; 622 land points with and without the tail.
+6. **Monthly Earth Data Hub replacement and the overlap gate** (design §7, call 13; gate placement builder).
+    - When Earth Data Hub's remote end is after the local one, `update` re-fetches from the local end − 31 days (`era5land.refresh_edh`), replacing those days in the local Earth Data Hub files. From then on `load_daily` serves those days from Earth Data Hub, so the stored state converges on what a rebuild would give. Live files are not touched.
+    - **Overlap gate:** every `update` run that finds a tail compares it with the Earth Data Hub files on their shared days (`era5land.tail_overlap`). It fails when Tmax or Tmin differ by more than `TEMP_OVERLAP_MAX_K = 0.25` K anywhere; rain does not decide. Earth Data Hub stores hourly `t2m` within 0.125 K of the CDS ([sources](../data/sources.md)) `[DATA]`.
+    - A failure with at least one shared day blocks **every** run until a person checks and deletes `cds_tail.nc`; zero shared days block nothing. Why `[INF]`: checked only after a refresh, the block would last one run, and the next run would forecast from tail days of the same source that just disagreed.
+    - Measured `[DATA]` (engine Task 3 report): the local Earth Data Hub end moved from 2026-10-11 to 2026-10-31 after a refresh, earlier days unchanged; the tail, requested to 2026-11-13, covered 2026-09-21 … 2026-11-07; over 41 shared days the largest differences were 0.0156 K (Tmax), 0.0159 K (Tmin) and 0.0075 mm (rain).
+7. **Publication waits for ERA5-Land temperature** (owner, 2026-11-13). Week *w* is computed once both inputs reach the Sunday before it: `weather_end = min(XEMA last complete day, ERA5-Land end)`, and the newest week is the Monday after the latest Sunday on or before `weather_end` (`forecast.last_forecast_week`). With the CDS delay that is about Saturday of week *w*. M2's inputs stay as validated. When a week waits, the run log's `waiting` field names the week and the input it waits for.
+8. **Hindcast, write-once live archive, labels and an honest clock** (design §5.3; details builder).
+    - Under `data/forecast/`: `hindcast/season=YYYY.parquet` (every cell-week of a season, overwritten when inputs change), `live/week=YYYY-MM-DD.parquet` (one week as first computed), `runs/<run_id>.json` (one log per run).
+    - A live file is written once, through a hard link that fails if the file exists; it is never opened for writing again. A season of 2026 or later reads its predictions from the live files and its finds from the hindcast (newest GBIF).
+    - Forecasts, rain and bundle stay on the 6,455 frozen cells, even if the weekly table gains cells from late GBIF records (`forecast.rows`).
+    - Labels (seasons run August–July; a week is identified by its Monday): `training` (season ≤ 2022), `test` (2023–2025), `live` (season ≥ 2026, computed on or before the week's Sunday, UTC date), `retro` (season ≥ 2026, computed later: a launch backfill or an outage). `retro` weeks are written once like `live` ones and are left out of live scoring (design §7, call 10). Each week also says whether it starts September–December, the evaluated window.
+    - `computed_at` always comes from the real clock; `rovellons update --today` only moves the date-driven logic (builder).
+9. **Forest mask** (owner, 2026-11-13). A cell's forest share is its CORINE 312/313 pixels of the 20 m basal-area grid × 400 m², divided by the cell's own area (`h3.cell_area`), capped at 1 (`frozen.build_cells`). Cells with a share of at least `FOREST_MIN_SHARE = 0.10` are shown and ranked: 3,387 of 6,455 `[DATA]` (`rovellons freeze m2`). Dividing by the global mean hexagon area gave 3,362 (changelog, 13 November).
+10. **Web data bundle and the change rule** (builder; format left to the builder, design §8).
+    - `manifest.json` and `cells.json` are plain JSON; each season is `seasons/{season}.json.gz` (weeks, `p_e4`, cells outside the area of applicability, finds) plus `seasons/{season}.detail.json.gz` (interval, pushes, 28-day rain), compact JSON gzip-compressed at level 9 with `mtime=0`, so equal content gives equal bytes. Only forest cells, in H3 string order.
+    - Why gzip `[DATA]`: one season takes 2.67 MB as plain JSON and 0.65 MB gzipped, so 30 seasons take ≈ 80 MB against a 50 MB budget, or ≈ 19 MB gzipped (changelog, 13 November).
+    - Probabilities are integers in 1/10,000: `p_e4 = round(p·1e4)`, `lo_e4 = floor(p_lo·1e4)`, `hi_e4 = ceil(p_hi·1e4)`, clipped to 0–10,000, so `lo_e4 ≤ p_e4 ≤ hi_e4` and no small probability is lost `[INF]`.
+    - `bundle.write` builds in a temporary directory, validates (schemas, shapes, contiguous weeks, live-file hashes, `BUNDLE_MAX_BYTES = 50_000_000`, `SEASON_MAX_GZIP_BYTES = 1_000_000`) and only then swaps it in. The JSON Schemas live in `contracts/bundle/` (`rovellons contract export`).
+    - **Content hash:** SHA-256 over every file, season files decompressed, with the manifest's `generated_at`, `run_id` and `data_through` blanked. A run is `published` when the hash differs from the last `published` or `no-change` run, else `no-change`. So a day on which only input dates moved publishes nothing (design §5.5: no new week and no new finds is no change) `[INF]`.
+    - The attribution in the manifest states no XEMA licence, because its terms are not yet checked ([sources](../data/sources.md)).
+11. **Area of applicability** (method choices builder `[INF]`; mask required by ADR-0008).
+    - Approach: a dissimilarity index to the training data in predictor space, as named in [validation](../modeling/validation.md) (Meyer & Pebesma 2021). That paper has no note in `docs/literature/`; nothing is claimed about it beyond that page.
+    - Choices `[INF]` (`aoa.py`): predictors `tmax_14d`, `tmin_14d`, `p_28d`, `oct_p`, `week_sin`, `week_cos`, `clim_tmax`; standardised with the training means and population SDs, equal weights; training points are the 8,143 rows `fit_m2` fits on. DI = distance to the nearest training point ÷ the mean distance over all pairs of training points (`d_mean`). Threshold = Q75 + 1.5·IQR of the training DI, each training point's DI taken to the nearest training point in another spatial fold (10 folds). Inside when DI ≤ threshold. A missing predictor raises; a row is never marked by default.
+    - Measured `[DATA]` (`rovellons freeze aoa`; engine Task 6 report): `d_mean` 3.49198, threshold 0.17677. Training DI: median 0.0791, Q75 0.1056, Q95 0.1633, maximum 1.2162; 3.49% of training points above the threshold.
+
+    | Forest cell-weeks | Share outside |
+    |---|---|
+    | Seasons 2023–2025, weeks starting September–December | 15.19% of 179,511 |
+    | Seasons 2023–2025, all weeks | 11.28% of 528,372 |
+    | Training seasons 1996–2022, weeks starting September–December | 14.24% of 1,595,277 (8.9% in 2017 to 25.9% in 2003) |
+    | 2026-08-03 … 2026-11-02 | 12.44% of 30,483 |
+    | Extremes by month, 2023–2025 | November 2024 44.2%; December 2024 36.4%; December 2025 35.2%; September 2025 0.2% |
+
+    - For the points outside in 2023–2025, the largest mean standardised offsets to the nearest training point are October rain `oct_p` (0.407), then `clim_tmax` (0.357), then `p_28d` (0.323) `[DATA]`.
+    - **Caveat `[INF]`:** training cell-weeks fall outside at about the same rate as test-season ones (14.24% vs 15.19%). The training points are only the cell-weeks where observers recorded fungi, so "outside" partly measures distance from where people looked, not only new weather.
+12. **Rebuild from public sources** (design §5.3, §5.5; details builder; engine Task 10).
+    - `rovellons rebuild --root PATH` runs only in a fresh, empty data root. Steps: boundary and DEM; the two frozen GBIF downloads by key; Earth Data Hub rain and temperature; the full XEMA mirror; the weekly table with the frozen GBIF keys; elevation; folds; `rain_xema.nc` to 2026-07-31 with the frozen stations; the M2 refit; the comparison; the pickle, its sidecar and the area of applicability; new GBIF downloads; `update --full`.
+    - **Gate:** the refit's predictions on the reference rows, the cells' `clim_tmax` and the XEMA station list must equal the frozen ones within `REFERENCE_TOL`. A mismatch stops the run (exit code 3).
+    - A refit on another machine pickles to other bytes `[INF]`, so `rebuild` writes a sidecar `m2_model.rebuilt.json` with the new pickle's SHA-256 and the comparison. `frozen.load()` accepts the committed hash or the sidecar's, always re-checks the reference predictions, and honours a sidecar only when the stations are equal.
+    - `--accept-differences` goes on after a mismatch only with equal stations and a reference difference of at most `ACCEPT_MAX = 0.001` in probability; beyond that the model must be frozen anew. An acceptance is recorded in the sidecar and the log, and must be logged by hand in the [changelog](../research/changelog.md).
+    - **Memory of the rain step** `[DATA]` (engine Task 10 report; comments in `rebuild.py`): days per chunk do not bound it (5.85 GB at 1,500 days, 6.40 GB at 1,000, with 1,500 cells per call); cells per interpolation call do (2,191-day build: 6.42 GB at 1,500 cells, 2.74 GB at 500, outputs bit-identical). The peak builds up inside the day loop, not in loading (0.6 GB) or writing. With `CELL_CHUNK = 500` the full build took 2,707 s at 3.19 GB, under the design's 5 GB per step, and equalled the frozen `rain_xema.nc` (max abs difference 0.0 over 10,957 days × 6,455 cells). `update` and `extend_xema` keep 1,500 cells per call (about 2.8 GB for a few hundred days, read from the stage table, not measured `[INF]`).
+    - The rebuild log's per-step memory is the process high-water mark so far (`peak_rss_bytes_so_far`), not each step's own use. The full rebuild has not been run: only the rain step was measured.
+13. **Pushes and bands** `[INF]` (design §5.4 and §7 call 11; thresholds builder).
+    - Each prediction carries the logit contribution of each term group. The push baseline is the mean contribution per cell × ISO week over the training seasons (≤ 2022), saved in a full run (`forecast/model/push_baseline.parquet`). A term (rain, October rain, Tmax, Tmin) pushes up when its contribution exceeds the baseline by more than `PUSH_LOGIT = 0.2`, down when it is more than 0.2 below; the four pushes are coded in base 3 (0–80). ISO week 53 falls back to the mean of the cell's weeks 52 and 1.
+    - Five bands on one fixed scale: thresholds are the 20th, 40th, 60th and 80th percentiles (`method="higher"`) of `p_e4` over forest cells, weeks starting September–December, seasons 1996–2025, from the hindcast. A cell-week's band is the number of thresholds ≤ its `p_e4` (0–4). They are frozen once in `bands.json`; `update` blocks without it.
+14. **The `update` run** (design §5.3, §5.5; details builder; `update.py`).
+    - Order: fetches; the overlap gate; XEMA extension; the weekly table with the newest GBIF downloads; the newest computable week; predictions season by season; new live files; the bundle; the change rule. GBIF downloads are requested by the weekly job, not here.
+    - **Fetch failures** (XEMA, sub-daily, CDS, Earth Data Hub) are recorded in the run log (`fetch_errors`) and the run goes on with the data on disk; the gates of decisions 3 and 7 decide what can be computed, so a week is never computed from partial data. Error texts are scrubbed of credentials. `--no-fetch` makes no network call.
+    - **Blocks** (run log `status: "blocked"`, exit code 2; nothing new is published): a failed sub-daily fill check; a failed temperature overlap; a frozen model that fails `load()`; a missing `aoa.npz`; a missing `bands.json`; an invalid bundle (the previous bundle stays); a newest computable week earlier than the newest live week.
+    - **Full or incremental:** a run re-predicts every season with `--full`, with no hindcast or push baseline, or when `forecast/model/store_provenance.json` (SHA-256 of the pickle, `aoa.npz` and `cells.json`) is missing or differs, i.e. after a re-freeze. The provenance file is written only after every season, so a crashed full run is followed by another full run. Otherwise the run re-predicts the newest season, the one before and any missing one, and refreshes the finds of the others.
+    - A second run on the same day leaves live files byte-identical and reports no change (`test_update_twice_is_a_no_op`); with the temperature tail missing, nothing new is published and the log says why (`test_update_waits_for_temperature`).
+
+## Consequences
+
+- **The ADR-0008 live check stays possible:** live files are never rewritten, and `retro` weeks are kept apart.
+- **Weeks appear around their Saturday,** later when an input is late; the run log's `waiting` says which input holds the week.
+- **A day that can never be completed stops the forecast.** If a day after 2026-07-31 is neither complete in the mirror nor fillable from the sub-daily data, `last_complete_day` stays before it until the data arrive (builder, `[INF]`).
+- **Some blocks need a person:** a failed temperature overlap (check and delete `cds_tail.nc`), a failed sub-daily check, a model that fails `load()`.
+- **Late GBIF records** update the finds of past weeks in the hindcast and the bundle; predictions do not change.
+- **The map greys large areas late in some seasons:** up to 44% of forest cell-weeks in November 2024 `[DATA]` (decision 11).
+- **Cost:** predicting one season (335,660 rows) takes 1.4 s and about 1.8 GiB of extra memory per chunk (`PRED_CHUNK_ROWS = 400_000`) `[DATA]` (engine Task 5 report).
+- **First local run:** *placeholder — the numbers of the first local run (inputs, weeks added, bundle size, largest season file, band thresholds, full-run time and peak memory) are added by the next commit.*
+
+## Alternatives considered
+
+- **Refit M2 on newer seasons:** a non-goal of this round (design §2); it would need a new ADR.
+- **Publish around Tuesday** by filling the last days with XEMA temperature: rejected for now by the owner (2026-11-13); a possible later hypothesis with its own ADR (design §3).
+- **CDS daily statistics for the tail:** they omit precipitation (ADR-0013) `[DATA]`.
+- **80% of all 236 frozen stations for a complete day:** no day of 1996–2026 reaches it `[DATA]`; rejected by the owner (2026-11-13).
+- **Leave mirror holes unfilled:** forecasts would stop at 2026-10-24 until the mirror is repaired `[DATA]` (engine Task 13 report); the owner chose the fill (2026-11-13).
+- **Overlap check only after a refresh:** the block would last one run (decision 6).
+- **Overwrite live weeks when inputs are revised:** it would lose the ADR-0008 live check (design §2, G7).
+- **Plain JSON season files:** ≈ 80 MB for 30 seasons, over the 50 MB budget `[DATA]`.
+- **Input dates inside the content hash:** every new day of data would publish a new bundle with the same forecast `[INF]`.
+
+## Open points for the owner
+
+1. **`ACCEPT_MAX = 0.001`:** the largest reference difference `--accept-differences` may let through.
+2. **`--accept-differences` does not bound the cell set:** it checks the stations and the reference difference, but not `clim_tmax`, so a rebuilt model on another cell set could be accepted. Plan 4 runs the first real rebuild.
+3. **The persistent overlap block** of decision 6: it holds every run until a person acts.
+4. **Input dates outside the content hash** (decision 10): the website's "data through" dates can lag until the next content change ([ADR-0022](0022-cloud-hosting.md)).
+5. **The continuity rule's consequence:** one day that can never be completed stops the forecast (Consequences). A rule for such days is not written.
+6. **`PUSH_LOGIT = 0.2` and the band percentiles** (decision 13) are this project's choices `[INF]`.
+7. **The area-of-applicability choices** (decision 11) and a literature note for Meyer & Pebesma 2021, which `docs/literature/` lacks.
+8. **Cells per call in `update`:** 1,500, with its memory estimated, not measured (decision 12).
