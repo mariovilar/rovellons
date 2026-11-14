@@ -37,7 +37,7 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | M2's XEMA rain extended to `--end` with the frozen stations and calibration (ADR-0023) | `rovellons build rain-xema --extend --end YYYY-MM-DD` | same file | none |
 | Freeze M2 for live use: the fit of the final evaluation, checked on reference predictions (ADR-0023) | `rovellons freeze m2` | `data/forecast/model/m2_model.pkl`; committed `pipeline/frozen/m2/{manifest,reference,xema_stations,armb_calibration,cells}.json` | none |
 | Area of applicability of the frozen M2 | `rovellons freeze aoa` | `data/forecast/model/aoa.npz` | none |
-| The website's four band thresholds, once, from the hindcast seasons 1996–2025 | `rovellons freeze bands` | committed `pipeline/frozen/m2/bands.json` | none |
+| The website's four band thresholds, once, from the hindcast seasons 1996–2025 | `rovellons freeze bands` | `pipeline/frozen/m2/bands.json`, written after the first full hindcast, then committed (not in the repository yet, 2026-11-14) | none |
 | Daily, date-driven forecast run: fetch, extend the inputs, predict new weeks, write live files and the bundle. Exit code 2 when blocked | `rovellons update [--today YYYY-MM-DD] [--full] [--no-fetch]` | `data/forecast/{hindcast,live,runs,model,bundle}/` | CDS as for `era5-tail`; Earth Data Hub `~/.netrc` entry or `EDH_API_KEY` (none with `--no-fetch`) |
 | Web data bundle, written and validated | `rovellons bundle [--validate-only]` | `data/forecast/bundle/` | none |
 | JSON Schemas of the bundle | `rovellons contract export` | committed `contracts/bundle/*.schema.json` | none |

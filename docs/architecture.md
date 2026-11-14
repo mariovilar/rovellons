@@ -1,7 +1,7 @@
 # Architecture
 
 !!! note "Status (2026-11-14)"
-    The engine runs on a local data root: ingestion, the H3 × week table, the models, the frozen live model M2, weekly forecasts, the write-once live archive, the web data bundle, and the `update` and `rebuild` commands. The website and the cloud jobs are **planned**: they are designed in the [cloud forecast design](superpowers/specs/2026-11-13-cloud-forecast-design.md) (2026-11-13) and proposed in [ADR-0022](adr/0022-cloud-hosting.md) and [ADR-0023](adr/0023-live-operation.md). Every item below says whether it is built or planned.
+    The engine runs on a local data root: ingestion, the H3 × week table, the models, the frozen live model M2, weekly forecasts, the write-once live archive, the web data bundle, and the `update` and `rebuild` commands. The website and the cloud jobs are **planned**: they are designed in the [cloud forecast design](superpowers/specs/2026-11-13-cloud-forecast-design.md), approved by the owner on 2026-11-13 ([plans](superpowers/plans/README.md)), and proposed in [ADR-0022](adr/0022-cloud-hosting.md) and [ADR-0023](adr/0023-live-operation.md). Every item below says whether it is built or planned.
 
 ## Overview
 
@@ -14,6 +14,7 @@ public sources ──► rovellons ingest / build ──► data/raw, data/proce
                                                      │
              rovellons freeze m2 | aoa | bands ──► frozen M2: pickle under the data root,
                                                      │           small JSON in pipeline/frozen/m2/
+                                                     │           (bands.json: after the first full hindcast)
                                                      ▼
              rovellons update (date-driven) ──► data/forecast/: hindcast, live archive, run logs,
                                                      │           web data bundle
@@ -38,7 +39,7 @@ Owner's statistics: DuckDB ── read-only key ──► R2 Parquet
 ### Pipeline (`pipeline/`, Python) — built
 
 - **Ingest** (`rovellons ingest …`): ICGC boundary, GBIF DOI downloads (*Deliciosi* and all Fungi), ERA5-Land from Earth Data Hub plus the CDS live tail, Meteocat XEMA (daily mirror, and the sub-daily data for its holes), AEMET, ROCIO_IBEB, the ICGC terrain model, CORINE 2018, ICGC lithology, ICGC–CREAF basal area and MODIS NDVI. Raw files go to `data/raw/`, never committed. Details and licences: [sources](data/sources.md).
-- **Grid:** every feature is aggregated to the **H3** grid at resolution 7 (≈ 5 km² cells; [ADR-0012](adr/0012-h3-resolution.md)): 6,455 study cells. Temperature comes from ERA5-Land at 0.1° ([ADR-0013](adr/0013-weather-base-source.md)); M2's rain from XEMA stations ([ADR-0021](adr/0021-m2-station-rain.md)). The table is defined in [weekly table](data/weekly-table.md).
+- **Grid:** every feature is aggregated to the **H3** grid at resolution 7 (mean cell area 5.16 km², [ADR-0012](adr/0012-h3-resolution.md) `[INF]`): 6,455 study cells, Catalonia plus a buffer ([weekly table](data/weekly-table.md) `[DATA]`). Temperature comes from ERA5-Land at 0.1° ([ADR-0013](adr/0013-weather-base-source.md)); M2's rain from XEMA stations ([ADR-0021](adr/0021-m2-station-rain.md)). The table is defined in [weekly table](data/weekly-table.md).
 - **Features:** daily weather → weekly features read on the Sunday before each week ([predictors](modeling/predictors.md)), and static cell features.
 - **Models:** binomial GAMs of the weekly share of rovellon records among fungal records, per cell ([ADR-0015](adr/0015-presence-only-validation.md), [ADR-0016](adr/0016-first-model.md)): [M1](modeling/m1.md), and [M2](modeling/m2.md), the live model since 2026-11-11 ([ADR-0021](adr/0021-m2-station-rain.md)). Baselines: [validation](modeling/validation.md).
 - **Evaluation:** spatial, environmental and leave-one-season-out CV on the training seasons (≤ 2022); the test seasons (2023–2025) were scored once ([final evaluation](modeling/final-evaluation.md)). Results are linked to [hypotheses](modeling/hypotheses.md).
@@ -46,7 +47,7 @@ Owner's statistics: DuckDB ── read-only key ──► R2 Parquet
 
 | Module | Role |
 |---|---|
-| `frozen` | fits M2 once and loads it only after the hash and reference-prediction checks |
+| `frozen` | fits M2 once and loads it only after the hash and reference-prediction checks; `bands.json` is written by `rovellons freeze bands` after the first full hindcast, then committed (not in the repository yet, 2026-11-14) |
 | `rain_arms`, `ingest/xema`, `ingest/cds`, `ingest/era5land` | extend XEMA rain and ERA5-Land temperature day by day; fill holes of the XEMA mirror; check the CDS tail against Earth Data Hub |
 | `forecast` | rows per frozen cell × week, M2's probability with its 95% interval, term contributions and pushes |
 | `aoa` | area of applicability (dissimilarity index to the training rows), required by [ADR-0008](adr/0008-validation-protocol.md) |

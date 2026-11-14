@@ -3,7 +3,7 @@
 - **Status**: Proposed
 - **Date**: 2026-11-14
 
-Who decided what is marked on every item: **owner** (with the date), **design** (a call of the approved [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md), §7, written 2026-11-13 "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; this ADR is Proposed so the owner can accept or change them. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
+Who decided what is marked on every item: **owner** (with the date), **design** (a call of the [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md), approved by the owner on 2026-11-13 ([plans](../superpowers/plans/README.md)); its §7 calls were written "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; this ADR is Proposed so the owner can accept or change them. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
 
 ## Context
 
@@ -64,7 +64,8 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
     - a shared GitHub concurrency group serialises every workflow that writes;
     - every run can be repeated;
     - on failure nothing is deployed, the run log says why, GitHub's failed-workflow email reaches the owner, and the site keeps the last good release.
-7. **The live archive** (design §5.3, §7 call 9): kept under an R2 bucket-lock retention rule on its prefix. Every bundle also lists the SHA-256 of each live file (`live_sha256` in `manifest.json`, `bundle.py`).
+    - The concurrency group and the failed-workflow email are the design's claims about GitHub Actions, not yet checked against the vendor's pages `[INF]`.
+7. **The live archive** (design §5.3, §7 call 9): kept under an R2 bucket-lock retention rule on its prefix (the design's claim about R2, not yet checked against the vendor's pages `[INF]`). Every bundle also lists the SHA-256 of each live file (`live_sha256` in `manifest.json`, `bundle.py`).
 8. **Secrets** in GitHub Actions secrets, never in the repository (design §5.5): GBIF user, password and email; the Earth Data Hub key (`EDH_API_KEY`); the CDS key (`CDSAPI_URL`, `CDSAPI_KEY`); one read-write R2 key for the jobs and one read-only key for statistics; the Vercel token and project IDs. AEMET and Meteocat API keys are not needed: M2 uses neither. The pipeline reads credentials only from the environment or the libraries' own files, and `update` scrubs known credential values and URL user info from every error text it logs (`update._scrub`).
 9. **Runner** (design §7, call 8): designed for the private runner's limits.
     - Each rebuild step stays under about 5 GB of peak memory (design §5.5), and each job within 6 h, splitting the rebuild across jobs if needed.
@@ -97,5 +98,6 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 1. Accept or change the design's calls this ADR rests on: data inside the Vercel deployment with a private R2 (call 1), a daily `update` (call 2), sizing for the private runner (call 8), the bucket lock on the live prefix (call 9).
 2. The deploy rule of decision 5 (builder): deploy on `published`, and retry by comparing hashes with the last deploy.
 3. Whether the lag of the "data through" dates on `no-change` days is acceptable, or whether such days should redeploy (one deployment a day, within the 100 a day `[INST]`).
-4. The Vercel rollback and retention properties of the Consequences, to be confirmed against the vendor's pages in plan 4.
+4. The Vercel rollback and retention properties of the Consequences, the GitHub concurrency group and failed-workflow email (decision 6) and the R2 bucket lock (decision 7), to be confirmed against the vendors' pages in plan 4.
 5. The XEMA terms of use, a launch gate (design §5.9).
+6. The design's own header still says "draft for the owner's approval", while the [plans](../superpowers/plans/README.md) record the owner's approval on 2026-11-13. The header is stale; this task did not edit the design.
