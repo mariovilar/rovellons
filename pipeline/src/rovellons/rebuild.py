@@ -45,14 +45,19 @@ from rovellons import forecast_store as fs
 from rovellons.ingest import boundary, dem, era5land, gbif, xema
 
 ENV = "ROVELLONS_DATA"
-# Days per interpolation chunk of the rain step. This is NOT a memory bound. [DATA] measured on
-# 2026-11-13/14 (macOS 26, Darwin 25.6.0, arm64) with build_xema(2026-07-31, 236 frozen stations,
-# 6,455 cells), peak RSS 5.85 GB at 1500 and 6.40 GB at 1000 (a smaller chunk did not lower it);
-# both outputs equal the frozen rain_xema.nc (max abs difference 0.0 on all 10,957 days). The peak
-# grows inside the day loop of the interpolation (0.6 GB after loading the inputs; 2.8 GB after
-# one year, 5.9 GB after six years of days) and then levels off near 6 GB; the output array is
-# only 0.3 GB. Plan for about 6 GB of resident memory (8 GB footprint) in this step.
+# Days per interpolation chunk of the rain step. NOT a memory bound. [DATA] 2026-11-13/14, macOS 26
+# (Darwin 25.6.0, arm64), build_xema(2026-07-31, 236 frozen stations, 6,455 cells) at 1500 cells
+# per call: peak RSS 5.85 GB with chunk_days 1500 and 6.40 GB with 1000, output equal to the frozen
+# rain_xema.nc (max abs difference 0.0 on all 10,957 days).
 CHUNK_DAYS = 1500
+# Cells per call of interp.interpolate_day: this is the lever that bounds the rain step's memory.
+# [DATA] 2026-11-14, same machine, 2,191 days: peak RSS 6.42 GB at 1500 cells and 2.74 GB at 500,
+# bit-identical output. The peak builds up inside the day loop (0.6 GB after loading the inputs;
+# the output array is 0.3 GB), so it scales with cells per call and levels off after a few years
+# of days (the number of reporting stations stops growing) [INF]. Full build to 2026-07-31 with
+# CELL_CHUNK = 500 (2026-11-14, same machine): 2,707 s, peak RSS 3.19 GB (footprint 4.08 GB),
+# output equal to the frozen rain_xema.nc (max abs difference 0.0).
+CELL_CHUNK = 500
 ACCEPT_MAX = frozen.ACCEPT_MAX  # --accept-differences never goes beyond this reference difference
 WORST = 5  # reference differences listed when the comparison is not ok
 REMINDER = (
@@ -203,7 +208,10 @@ def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
         splits.build()
     with _step(log, "rain"):
         rain_arms.build_xema(
-            rain_arms.FROZEN_END, stations=frozen.xema_stations(), chunk_days=chunk_days
+            rain_arms.FROZEN_END,
+            stations=frozen.xema_stations(),
+            chunk_days=chunk_days,
+            cell_chunk=CELL_CHUNK,
         )
 
     with _step(log, "refit"):

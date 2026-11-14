@@ -93,6 +93,7 @@ def _interpolate(
     prm: interp.Params,
     rows: slice | None = None,
     chunk_days: int | None = None,
+    cell_chunk: int | None = None,
 ) -> np.ndarray:
     """Arm-B rain (rows × cells) for ``P[rows]`` (days × stations, NaN missing).
 
@@ -101,20 +102,27 @@ def _interpolate(
     one piece [INF]. It only bounds the smoothed array (a few MB); it does not bound the peak
     memory of the build: [DATA] 2026-11-13/14, macOS (Darwin 25.6.0, arm64), 1996-08-01 to
     2026-07-31 on 6,455 cells and 236 stations, peak RSS 5.85 GB at 1500 and 6.40 GB at 1000,
-    with identical output. The peak is reached inside the day loop below (see ``rebuild.py``).
+    with identical output.
+
+    ``cell_chunk`` (default ``CHUNK``) is the number of cells per call of
+    ``interp.interpolate_day`` and is the lever that bounds the peak: [DATA] 2026-11-14, same
+    machine, 2,191 days, peak RSS 6.42 GB at 1500 cells and 2.74 GB at 500, bit-identical
+    output (each cell is interpolated independently of the others [INF]).
+    Full build with 500 cells: peak RSS 3.19 GB, output equal to the frozen file [DATA].
     """
     sx, sy = terrain._TO_UTM.transform(st["lon"].to_numpy(), st["lat"].to_numpy())
     sx, sy = np.asarray(sx), np.asarray(sy)
     sz = st["altitude_m"].to_numpy().astype(float)
     lo, hi, _ = (rows or slice(None)).indices(P.shape[0])
     step = hi - lo if chunk_days is None else chunk_days
+    cells = max(cell_chunk or CHUNK, 1)
     out = np.zeros((hi - lo, cxy.shape[0]), dtype="float32")
     for a in range(lo, hi, max(step, 1)):
         b = min(a + step, hi)
         c0, c1 = max(0, a - prm.st), min(P.shape[0], b + prm.st)
         smoothed = interp.smooth(P[c0:c1], prm.st, mode=prm.smoothing)
-        for k0 in range(0, cxy.shape[0], CHUNK):
-            sl = slice(k0, k0 + CHUNK)
+        for k0 in range(0, cxy.shape[0], cells):
+            sl = slice(k0, k0 + cells)
             dist = np.hypot(cxy[sl, 0, None] - sx[None], cxy[sl, 1, None] - sy[None])
             for d in range(a, b):
                 out[d - lo, sl] = interp.interpolate_day(
@@ -284,14 +292,20 @@ def _require_days(days: list, first: date, last: date) -> None:
         raise ValueError(f"XEMA rain has {len(days)} of {expected} days in {first} … {last}")
 
 
-def build_xema(end: date, stations: list[str] | None = None, chunk_days: int | None = None) -> str:
+def build_xema(
+    end: date,
+    stations: list[str] | None = None,
+    chunk_days: int | None = None,
+    cell_chunk: int | None = None,
+) -> str:
     """M2's rain (ADR-0021): the arm-B method on XEMA alone, 1 August 1996 to ``end``, on the
     frozen cells.
 
     ``stations=None``: stations with ≥ ``h10.MIN_DAYS`` valid days in the span, and the
     calibration of ADR-0017 unchanged. With a list: exactly those stations and the frozen
     calibration (``frozen.armb_params``), which a rebuilt data root can read [INF]. ``chunk_days``
-    is passed to ``_interpolate``; it is not a memory bound (see there).
+    and ``cell_chunk`` (cells per call, default ``CHUNK``) are passed to ``_interpolate``; only
+    ``cell_chunk`` bounds the memory (see there).
     """
     start = h10.PERIOD[0]
     if stations is None:
@@ -302,7 +316,7 @@ def build_xema(end: date, stations: list[str] | None = None, chunk_days: int | N
         prm = frozen.armb_params()
     _require_days(days, start, end)  # a day without any station would leave a gap
     cells, cxy, cz = _frozen_cell_inputs()
-    rain = _interpolate(P, st, cxy, cz, prm, chunk_days=chunk_days)
+    rain = _interpolate(P, st, cxy, cz, prm, chunk_days=chunk_days, cell_chunk=cell_chunk)
     return _write(days, rain, cells, XEMA_FILE, {"arm": "B", "adr": "ADR-0021"}, prm)
 
 

@@ -220,14 +220,15 @@ def test_rebuild_uses_the_frozen_keys_stations_and_end(rb, monkeypatch):
 
     monkeypatch.setattr(table, "build", build)
 
-    def rain(end, stations=None, chunk_days=None):
-        seen["rain"] = (end, stations, chunk_days)
+    def rain(end, stations=None, chunk_days=None, cell_chunk=None):
+        seen["rain"] = (end, stations, chunk_days, cell_chunk)
         _write_rain_file(end)
 
     monkeypatch.setattr(rain_arms, "build_xema", rain)
     rebuild.run(rb.root)
     assert seen["keys"] == {"deliciosi": "K1", "fungi": "K2"}
-    assert seen["rain"] == (date(2026, 7, 31), ["a", "b"], 1500)
+    assert seen["rain"] == (date(2026, 7, 31), ["a", "b"], 1500, rebuild.CELL_CHUNK)
+    assert rebuild.CELL_CHUNK <= 500  # the measured lever of the rain step's memory
 
 
 def test_rebuild_refuses_a_data_root_that_holds_state(rb, tmp_path):

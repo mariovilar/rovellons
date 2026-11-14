@@ -192,6 +192,16 @@ def test_chunked_build_equals_single_build(xema_root):
     np.testing.assert_allclose(_rain(), single, atol=1e-6)
 
 
+def test_cells_per_call_do_not_change_the_output(xema_root):
+    """Each cell is interpolated alone: any block size gives bit-identical rain [INF]."""
+    rain_arms.build_xema(_day(120), stations=xema_root)
+    default = _rain()
+    assert default.shape[1] > 2
+    for block in (1, 2, default.shape[1] - 1):
+        rain_arms.build_xema(_day(120), stations=xema_root, cell_chunk=block, chunk_days=40)
+        assert np.array_equal(_rain(), default), block
+
+
 def test_last_complete_day_ignores_thin_days(xema_root):
     from rovellons import paths
 
