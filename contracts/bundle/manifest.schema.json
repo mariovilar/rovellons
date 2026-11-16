@@ -30,9 +30,17 @@
     "ModelInfo": {
       "additionalProperties": false,
       "properties": {
+        "accepted_differences": {
+          "title": "Accepted Differences",
+          "type": "boolean"
+        },
         "adr": {
           "const": "ADR-0021",
           "title": "Adr",
+          "type": "string"
+        },
+        "frozen_sha256": {
+          "title": "Frozen Sha256",
           "type": "string"
         },
         "name": {
@@ -48,7 +56,9 @@
       "required": [
         "name",
         "adr",
-        "pickle_sha256"
+        "pickle_sha256",
+        "frozen_sha256",
+        "accepted_differences"
       ],
       "title": "ModelInfo",
       "type": "object"

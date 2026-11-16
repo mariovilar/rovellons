@@ -7,6 +7,7 @@ every network function is a recording no-op. ``weather.FIRST_WEEK`` is moved to 
 (season 2020) so a full run predicts seven seasons, not thirty-one, and stays fast.
 """
 
+import gzip
 import hashlib
 import json
 import pickle
@@ -673,3 +674,215 @@ def test_an_overlap_that_agrees_goes_through(world, monkeypatch):
     log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
     assert log["status"] == "published" and log["tail_overlap"] == good | {"ok": True}
     assert log["live_written"][-1] == "2026-11-16"
+    assert log["checks"]["tail_overlap"] == good | {"ok": True}
+
+
+# --- final review: the live archive guard (I3) ---------------------------------------------------
+
+
+def _manifest() -> dict:
+    return json.loads((bundle.bundle_dir() / "manifest.json").read_text())
+
+
+def test_a_deleted_live_file_blocks_and_is_not_rewritten(world):
+    _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    fs.live_path(date(2026, 8, 10)).unlink()
+    before, bundle_before = _store_bytes(), _bundle_bytes()
+    with pytest.raises(update.UpdateBlocked) as blocked:
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert str(blocked.value) == (
+        "live archive changed: 1 week(s) missing or different, first 2026-08-10"
+    )
+    run = fs.read_runs()[-1]
+    assert run["status"] == "blocked" and run["live_written"] == []
+    assert run["checks"]["live_archive"] is None
+    assert not fs.live_path(date(2026, 8, 10)).exists()
+    assert _store_bytes() == before and _bundle_bytes() == bundle_before
+
+
+def test_a_changed_live_file_blocks(world):
+    _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    for week in (date(2026, 9, 7), date(2026, 10, 5)):
+        path = fs.live_path(week)
+        path.write_bytes(path.read_bytes() + b"x")
+    before = _store_bytes()
+    with pytest.raises(
+        update.UpdateBlocked, match=r"2 week\(s\) missing or different, first 2026-09-07"
+    ):
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert _store_bytes() == before
+
+
+def test_a_run_that_adds_a_week_passes_the_live_archive_check(world):
+    first = _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    assert first["checks"]["live_archive"] == "no previous bundle"
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["status"] == "published" and log["live_written"] == ["2026-11-16"]
+    assert log["checks"]["live_archive"] == "ok"
+    assert len(_manifest()["live_sha256"]) == 16
+
+
+def test_a_live_file_keeps_its_bytes_when_its_hindcast_changes(world, daily, monkeypatch):
+    _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    week = date(2026, 11, 9)
+    live_before = _live_bytes()
+    old_hind = pl.read_parquet(fs.hindcast_path(2026)).filter(pl.col("week_start") == week)
+    warmer = daily.with_columns(
+        pl.when(pl.col("date") >= date(2026, 8, 1))
+        .then(pl.col("tmax_c") + 4)
+        .otherwise(pl.col("tmax_c"))
+        .alias("tmax_c")
+    )
+    monkeypatch.setattr(
+        era5land, "load_daily", lambda: (warmer.filter(pl.col("date") <= world.weather_end), {})
+    )
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert 2026 in log["seasons_recomputed"] and log["live_written"] == []
+    new_hind = pl.read_parquet(fs.hindcast_path(2026)).filter(pl.col("week_start") == week)
+    assert not np.allclose(new_hind.sort("cell")["p"], old_hind.sort("cell")["p"])
+    assert _live_bytes() == live_before
+    # the bundle shows the live values of that week, not the re-predicted hindcast
+    live = pl.read_parquet(fs.live_path(week))
+    forest = frozen.forest_cells().sort("h3")
+    p_live = live.join(forest.select("cell", "h3"), on="cell").sort("h3")["p"].to_numpy()
+    season = json.loads(
+        gzip.decompress((bundle.bundle_dir() / "seasons/2026.json.gz").read_bytes())
+    )
+    row = [w["week_start"] for w in season["weeks"]].index(week.isoformat())
+    assert season["p_e4"][row] == bundle.encode_p(p_live).tolist()
+
+
+# --- final review: the loaded model's identity (I4), missing files (M4), checks (M5) ------------
+
+
+def _sidecar_pickle(gam, accepted: bool = False) -> str:
+    """Replace the pickle by one with other bytes and a valid sidecar, as ``rebuild`` writes."""
+    path = frozen.model_path()
+    path.write_bytes(pickle.dumps(gam, protocol=4))
+    digest = _sha(path)
+    side = {
+        "pickle_sha256": digest,
+        "reference_max_abs": 0.0,
+        "clim_tmax_max_abs": 0.0,
+        "stations_equal": True,
+        "accepted_differences": accepted,
+    }
+    frozen.sidecar_path().write_text(json.dumps(side))
+    return digest
+
+
+def test_the_store_and_bundle_name_the_pickle_actually_loaded(world, gam):
+    first = _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    committed = frozen.manifest()["pickle_sha256"]
+    assert _manifest()["model"] == {
+        "name": "M2",
+        "adr": "ADR-0021",
+        "pickle_sha256": committed,
+        "frozen_sha256": committed,
+        "accepted_differences": False,
+    }
+    assert first["checks"]["reference_max_abs"] == 0.0
+    digest = _sidecar_pickle(gam, accepted=True)
+    assert digest != committed
+    log = _run(world, date(2026, 11, 9))
+    assert log["seasons_recomputed"] == SEASONS  # another pickle: a full run
+    provenance = json.loads((fs.root() / "model" / PROVENANCE).read_text())
+    assert provenance["pickle_sha256"] == digest
+    assert _manifest()["model"] == {
+        "name": "M2",
+        "adr": "ADR-0021",
+        "pickle_sha256": digest,
+        "frozen_sha256": committed,
+        "accepted_differences": True,
+    }
+    assert log["status"] == "published"
+
+
+def test_a_committed_pickle_keeps_an_existing_provenance_incremental(world):
+    _run(world, date(2026, 11, 9), end=date(2026, 11, 8))
+    path = fs.root() / "model" / PROVENANCE
+    before = path.read_bytes()
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["seasons_recomputed"] == [2025, 2026]
+    assert path.read_bytes() == before
+
+
+def _remove_pickle(frozen_dir, world, monkeypatch):
+    frozen.model_path().unlink()
+
+
+def _garbage_aoa(frozen_dir, world, monkeypatch):
+    aoa.aoa_path().write_bytes(b"not an npz file")
+
+
+def _truncated_aoa(frozen_dir, world, monkeypatch):
+    path = aoa.aoa_path()
+    path.write_bytes(path.read_bytes()[:200])
+
+
+def _aoa_directory(frozen_dir, world, monkeypatch):
+    path = aoa.aoa_path()
+    path.unlink()
+    path.mkdir()
+
+
+def _aoa_other_vars(frozen_dir, world, monkeypatch):
+    path = aoa.aoa_path()
+    with np.load(path) as f:
+        data = dict(f)
+    data["vars"] = np.array(["a", "b"])
+    with open(path, "wb") as out:
+        np.savez(out, **data)
+
+
+def _aoa_missing_key(frozen_dir, world, monkeypatch):
+    path = aoa.aoa_path()
+    with np.load(path) as f:
+        data = {k: v for k, v in f.items() if k != "threshold"}
+    with open(path, "wb") as out:
+        np.savez(out, **data)
+
+
+@pytest.mark.parametrize(
+    ("setup", "reason"),
+    [
+        (_remove_pickle, "frozen model missing: m2_model.pkl"),
+        (_garbage_aoa, "aoa unreadable: "),
+        (_truncated_aoa, "aoa unreadable: "),
+        (_aoa_directory, "aoa missing: run rovellons freeze aoa"),
+        (_aoa_other_vars, "aoa unreadable: "),
+        (_aoa_missing_key, "aoa unreadable: "),
+    ],
+)
+def test_missing_or_unreadable_frozen_files_block(world, frozen_dir, monkeypatch, setup, reason):
+    setup(frozen_dir, world, monkeypatch)
+    with pytest.raises(update.UpdateBlocked) as blocked:
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    run = fs.read_runs()[-1]
+    assert run["status"] == "blocked" and run["reason"].startswith(reason)
+    assert str(blocked.value) == run["reason"]
+    assert fs.live_weeks() == [] and not (fs.root() / "hindcast").exists()
+
+
+def test_the_run_log_records_the_checks_that_passed(world, monkeypatch):
+    check = {"day": date(2026, 11, 3), "stations": 41, "share_within_tol": 0.95, "ok": True}
+    filled = {"holes": [date(2026, 11, 3)], "filled": [date(2026, 11, 3)], "check": check}
+    monkeypatch.setattr(rain_arms, "fill_holes", lambda: filled)
+    log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    assert log["checks"] == {
+        "reference_max_abs": 0.0,
+        "xema_fill": {"day": "2026-11-03", "stations": 41, "share_within_tol": 0.95, "ok": True},
+        "tail_overlap": None,  # no CDS tail on disk
+        "live_archive": "no previous bundle",
+    }
+    assert log["inputs"]["xema_filled_days"] == ["2026-11-03"]
+    assert fs.read_runs()[-1] == log
+    assert "tail_overlap" in log  # the top-level field of the earlier logs stays
+
+
+def test_a_blocked_log_keeps_the_checks_that_passed_before_it(world, frozen_dir):
+    (frozen_dir / "bands.json").unlink()
+    with pytest.raises(update.UpdateBlocked):
+        _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
+    checks = fs.read_runs()[-1]["checks"]
+    assert checks["reference_max_abs"] == 0.0 and checks["live_archive"] == "no previous bundle"

@@ -14,6 +14,9 @@ def _bundle(validate_only: bool) -> None:
     except bundle.BundleInvalid as invalid:
         print("\n".join(invalid.errors))
         raise SystemExit(1) from None
+    except bundle.ProvenanceMissing as missing:
+        print(missing)
+        raise SystemExit(1) from None
     errors = bundle.validate(path)
     if errors:
         print("\n".join(errors))

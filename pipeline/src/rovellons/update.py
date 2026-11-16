@@ -23,24 +23,34 @@ One call, run daily by a scheduler, goes through these steps in this order:
    ``last_week = forecast.last_forecast_week(weather_end)``. When ``last_week`` is before the
    week ``today`` allows (``last_forecast_week(today − 1 day)``), ``waiting`` says which week waits
    for which input, whatever the status. A ``last_week`` earlier than the newest live week blocks
-   here, before the store changes (a XEMA revision thinned days that were complete).
-5. Predict seasons (season by season, never all at once) and write their hindcasts: all of them
-   in a full run, else the season of ``last_week``, the one before and any missing one. Other
-   seasons only get their counts refreshed from the new table. A run is full with ``full``, with
-   no hindcast, no saved push baseline, or a ``forecast/model/store_provenance.json`` that is
-   missing or names another frozen pickle, ``aoa.npz`` or frozen ``cells.json`` (SHA-256). A
+   here, before the store changes (a XEMA revision thinned days that were complete). Then the
+   **live archive check**: every week in the previous bundle's ``live_sha256`` must still have
+   its live file with the same SHA-256, else the run blocks before the store changes (step 6
+   would otherwise write a missing week again, with new values and a ``retro`` label).
+5. Load the frozen model and the AOA; a missing or unreadable file, or a model that fails
+   ``frozen.load``'s checks, blocks. Predict seasons (season by season, never all at once) and
+   write their hindcasts: all of them in a full run, else the season of ``last_week``, the one
+   before and any missing one. Other seasons only get their counts refreshed from the new table.
+   A run is full with ``full``, with no hindcast, no saved push baseline, or a
+   ``forecast/model/store_provenance.json`` that is missing or names another pickle (the one
+   actually loaded, committed or rebuilt), ``aoa.npz`` or frozen ``cells.json`` (SHA-256). A
    full run removes that file first, computes the push baseline from the training seasons, saves
    it to ``forecast/model/push_baseline.parquet``, and writes the provenance file only after every
    season is written, so a crashed full run is followed by another full run.
 6. Write each week of a season >= 2026 up to ``last_week`` that has no live file, with
    ``computed_at = _now()``. An existing live file is never opened for writing.
-7. ``bundle.write``, which validates the new bundle before swapping it in; an invalid one blocks
-   and leaves the previous bundle.
+7. ``bundle.write`` with the loaded model, which validates the new bundle and checks it keeps the
+   previous ``live_sha256`` before swapping it in; an invalid one blocks and leaves the previous
+   bundle.
 8. ``changed``: the bundle's ``content_hash`` (which ignores the input dates) differs from the
    ``bundle_hash`` of the latest earlier ``published`` or ``no-change`` log (or there is none).
    Failed and blocked logs carry no hash.
 
-The run log is written by ``forecast_store.write_run`` in every outcome. ``UpdateBlocked`` is
+The run log is written by ``forecast_store.write_run`` in every outcome. Its ``checks`` record
+the checks that passed (``None`` for one not reached or not run): ``reference_max_abs``
+(``frozen.load``), ``xema_fill`` (the fill check of ``rain_arms.fill_holes``; ``None`` also when
+there was no hole), ``tail_overlap`` (``None`` also without a CDS tail) and ``live_archive``
+(``"ok"``, or ``"no previous bundle"``). ``UpdateBlocked`` is
 raised after a blocked log; an unexpected exception is logged as ``failed`` and re-raised. The
 clock is ``_now()`` (real UTC); ``today`` only drives the date logic. Credentials never reach a
 log or a reason: known credential values and URL user info are redacted from error texts.
@@ -52,6 +62,7 @@ import os
 import re
 import subprocess
 import time
+import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -204,6 +215,10 @@ def _fetch(log: dict, today: date) -> None:
         errors["xema_fill"] = _error_text(exc)
     else:
         log["inputs"]["xema_filled_days"] = _iso(filled["filled"])
+        check = filled["check"]  # None when there were no holes to fill
+        log["checks"]["xema_fill"] = check and {
+            k: v.isoformat() if isinstance(v, date) else v for k, v in check.items()
+        }
     try:
         start = era5land.edh_end() + timedelta(days=1)
         tail_end = _tail_end()
@@ -235,19 +250,30 @@ def _overlap_gate(log: dict) -> None:
             f"(limit {era5land.TEMP_OVERLAP_MAX_K} K); "
             f"check {era5land.TAIL_FILE}, then delete it so the tail is fetched again"
         )
+    log["checks"]["tail_overlap"] = result
 
 
 # --- step 5: predictions ----------------------------------------------------------------------
 
 
-def _load_models() -> tuple[frozen.FrozenM2, aoa.AOA]:
+def _load_models(log: dict) -> tuple[frozen.FrozenM2, aoa.AOA]:
+    """The frozen model and the AOA. A missing frozen file, a model that fails ``frozen.load``'s
+    checks and an absent or unreadable ``aoa.npz`` block (ADR-0023 decision 14)."""
     try:
         model = frozen.load()
+    except FileNotFoundError as exc:
+        name = Path(exc.filename).name if exc.filename else _first_line(exc)
+        raise _Blocked(f"frozen model missing: {name}; run rovellons freeze m2") from exc
     except frozen.FrozenMismatch as exc:
         raise _Blocked(f"frozen model: {_first_line(exc)}") from exc
+    log["checks"]["reference_max_abs"] = model.reference_max_abs
     if not aoa.aoa_path().is_file():
         raise _Blocked("aoa missing: run rovellons freeze aoa")
-    return model, aoa.load()
+    try:
+        area = aoa.load()
+    except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile) as exc:
+        raise _Blocked(f"aoa unreadable: {_error_text(exc)}; run rovellons freeze aoa") from exc
+    return model, area
 
 
 def _computed_baseline(model: frozen.FrozenM2, last_week: date) -> pl.DataFrame:
@@ -288,17 +314,18 @@ def _old_weeks(season: int) -> set[date]:
 
 
 def _provenance_path() -> Path:
-    return fs.root() / "model" / "store_provenance.json"
+    return fs.provenance_path()
 
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _provenance() -> dict:
-    """What the hindcast store was predicted with: the frozen pickle, the AOA and the cells."""
+def _provenance(model: frozen.FrozenM2) -> dict:
+    """What the hindcast store was predicted with: the pickle actually loaded (the committed one
+    or a rebuilt one named by its sidecar), the AOA and the frozen cells."""
     return {
-        "pickle_sha256": frozen.manifest()["pickle_sha256"],
+        "pickle_sha256": model.pickle_sha256,
         "aoa_sha256": _sha256(aoa.aoa_path()),
         "cells_sha256": _sha256(frozen.frozen_dir() / "cells.json"),
     }
@@ -316,12 +343,13 @@ def _write_provenance(provenance: dict) -> None:
     os.replace(tmp, path)
 
 
-def _hindcast(log: dict, last_week: date, full: bool) -> None:
-    model, area = _load_models()
+def _hindcast(log: dict, last_week: date, full: bool) -> frozen.FrozenM2:
+    """Predict and write the seasons; return the loaded model (the bundle names its pickle)."""
+    model, area = _load_models(log)
     first, last = _season(weather.FIRST_WEEK), _season(last_week)
     seasons = range(first, last + 1)
     existing = _hindcast_seasons()
-    provenance = _provenance()
+    provenance = _provenance(model)
     full = (
         full or not existing or not _baseline_path().is_file() or _stored_provenance() != provenance
     )
@@ -351,9 +379,30 @@ def _hindcast(log: dict, last_week: date, full: bool) -> None:
     log["weeks_added"] = _iso(sorted(added))
     if full:
         _write_provenance(provenance)
+    return model
 
 
 # --- step 6: live weeks -----------------------------------------------------------------------
+
+
+def _live_archive_check(log: dict) -> None:
+    """Every week in the previous bundle's ``live_sha256`` must still have its live file with the
+    same SHA-256 (a partial sync-down or a manual delete must not be refilled with new values
+    under a ``retro`` label, ADR-0008 live check). Runs before the store is written; blocks."""
+    previous = bundle.manifest_live_sha256()
+    if previous is None:
+        log["checks"]["live_archive"] = "no previous bundle"
+        return
+    bad = []
+    for key, digest in sorted(previous.items()):
+        path = fs.live_path(date.fromisoformat(key))
+        if not (path.is_file() and _sha256(path) == digest):
+            bad.append(key)
+    if bad:
+        raise _Blocked(
+            f"live archive changed: {len(bad)} week(s) missing or different, first {bad[0]}"
+        )
+    log["checks"]["live_archive"] = "ok"
 
 
 def _live(log: dict, last_week: date) -> None:
@@ -373,9 +422,9 @@ def _live(log: dict, last_week: date) -> None:
 # --- steps 7 and 8: bundle and change ---------------------------------------------------------
 
 
-def _publish(log: dict) -> str:
+def _publish(log: dict, model: frozen.FrozenM2) -> str:
     try:
-        path = bundle.write(run_id=log["run_id"])
+        path = bundle.write(run_id=log["run_id"], model=model)
     except bundle.BandsMissing as exc:
         raise _Blocked("bands missing: run rovellons freeze bands") from exc
     except bundle.BundleInvalid as exc:  # the previous bundle stays on disk
@@ -434,10 +483,11 @@ def _steps(log: dict, today: date, full: bool, fetch: bool) -> None:
             f"weather end moved back: last computable week {last_week}, newest live week "
             f"{live[-1]} (rain complete to {xema_last}, temperature to {era5_end})"
         )
-    _hindcast(log, last_week, full)
+    _live_archive_check(log)
+    model = _hindcast(log, last_week, full)
     _live(log, last_week)
 
-    log["bundle_hash"] = _publish(log)
+    log["bundle_hash"] = _publish(log, model)
     previous = _previous_hash()
     log["changed"] = previous is None or previous != log["bundle_hash"]
     log["status"] = "published" if log["changed"] else "no-change"
@@ -475,6 +525,12 @@ def run(today: date | None = None, full: bool = False, fetch: bool = True) -> di
         "fetch_errors": {},
         "edh_refreshed": False,
         "tail_overlap": None,
+        "checks": {
+            "reference_max_abs": None,
+            "xema_fill": None,
+            "tail_overlap": None,
+            "live_archive": None,
+        },
         "last_week": None,
         "waiting": None,
         "weeks_added": [],

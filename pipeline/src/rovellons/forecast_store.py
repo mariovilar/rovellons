@@ -145,6 +145,11 @@ def live_path(week_start: date) -> Path:
     return root() / "live" / f"week={week_start.isoformat()}.parquet"
 
 
+def provenance_path() -> Path:
+    """``model/store_provenance.json``: what the hindcast was predicted with (``update``)."""
+    return root() / "model" / "store_provenance.json"
+
+
 def write_hindcast(season: int, preds: pl.DataFrame) -> Path:
     """Write (or overwrite) the season's hindcast; every row must belong to ``season``."""
     out = _checked(preds)

@@ -25,6 +25,8 @@ class ModelInfo(_Model):
     name: Literal["M2"]
     adr: Literal["ADR-0021"]
     pickle_sha256: str
+    frozen_sha256: str
+    accepted_differences: bool
 
 
 class DataThrough(_Model):

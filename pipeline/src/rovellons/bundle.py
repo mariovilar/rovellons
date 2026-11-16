@@ -8,9 +8,11 @@ Layout of ``forecast_store.root() / "bundle"`` (models in ``contract``, copies o
 
 Season and detail files are compact JSON compressed with gzip level 9 and ``mtime=0``, so equal
 content gives equal bytes. Only forest cells are in the bundle, in ``cells.json`` order (H3 string
-order). ``write`` builds in a temporary sibling directory, validates it and swaps it in at the
+order). ``write`` builds in a temporary sibling directory, validates it, checks that every
+``live_sha256`` entry of the previous bundle is kept with the same hash, and swaps it in at the
 end, so a failed or invalid write leaves the previous bundle. ``validate`` re-reads everything
-from disk.
+from disk. The manifest's ``model.pickle_sha256`` is the pickle that produced the store (a rebuilt
+pickle differs from the committed ``frozen_sha256``).
 
 e4 encoding: ``p_e4 = round(p*1e4)``, ``lo_e4 = floor(p_lo*1e4)``, ``hi_e4 = ceil(p_hi*1e4)``,
 clipped to [0, 10000]; this keeps ``lo_e4 <= p_e4 <= hi_e4`` and a small probability is never
@@ -53,6 +55,10 @@ ATTRIBUTION = [
 
 class BandsMissing(FileNotFoundError):
     """``bands.json`` does not exist; ``write`` never computes bands."""
+
+
+class ProvenanceMissing(FileNotFoundError):
+    """A standalone ``write`` needs ``store_provenance.json`` to name the pickle of the store."""
 
 
 class BundleInvalid(ValueError):
@@ -133,6 +139,37 @@ def _seasons() -> list[int]:
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def manifest_live_sha256(out_dir: Path | None = None) -> dict[str, str] | None:
+    """The ``live_sha256`` of the bundle in ``out_dir`` (default ``bundle_dir()``); ``None`` when
+    there is no bundle manifest yet."""
+    path = (bundle_dir() if out_dir is None else out_dir) / "manifest.json"
+    if not path.is_file():
+        return None
+    return dict(json.loads(path.read_text())["live_sha256"])
+
+
+def _model_info(model: frozen.FrozenM2 | None) -> contract.ModelInfo:
+    """``pickle_sha256`` is the pickle that produced the store: the loaded model's when ``update``
+    passes it, else the digest in ``store_provenance.json`` (a standalone ``write``)."""
+    if model is not None:
+        digest, accepted = model.pickle_sha256, model.accepted_differences
+    else:
+        path = fs.provenance_path()
+        if not path.is_file():
+            raise ProvenanceMissing(
+                f"{path.name} is missing: the store has no recorded model; run `rovellons update`"
+            )
+        digest = json.loads(path.read_text())["pickle_sha256"]
+        accepted = frozen.accepted_differences(digest)
+    return contract.ModelInfo(
+        name="M2",
+        adr="ADR-0021",
+        pickle_sha256=digest,
+        frozen_sha256=frozen.manifest()["pickle_sha256"],
+        accepted_differences=accepted,
+    )
 
 
 def _dois() -> list[str]:
@@ -231,7 +268,7 @@ def _cells_model() -> tuple[contract.Cells, np.ndarray]:
     return model, cells
 
 
-def _build(target: Path, run_id: str | None, through: dict) -> None:
+def _build(target: Path, run_id: str | None, through: dict, model: contract.ModelInfo) -> None:
     if not (frozen.frozen_dir() / "bands.json").is_file():
         raise BandsMissing("bands.json is missing: run `rovellons freeze bands` once")
     seasons = _seasons()
@@ -247,9 +284,7 @@ def _build(target: Path, run_id: str | None, through: dict) -> None:
         schema_version=contract.SCHEMA_VERSION,
         generated_at=datetime.now(UTC),
         run_id=run_id,
-        model=contract.ModelInfo(
-            name="M2", adr="ADR-0021", pickle_sha256=frozen.manifest()["pickle_sha256"]
-        ),
+        model=model,
         first_week=weeks[0],
         latest_week=weeks[-1],
         seasons=seasons,
@@ -266,24 +301,45 @@ def _build(target: Path, run_id: str | None, through: dict) -> None:
     (target / "manifest.json").write_bytes(_json(manifest, indent=2))
 
 
+def _kept_live(new_dir: Path, out_dir: Path) -> list[str]:
+    """Problems when the new bundle drops or changes a ``live_sha256`` entry of the previous one
+    (it may add weeks): live files are written once, so a hash never changes [INF]."""
+    old = manifest_live_sha256(out_dir)
+    if old is None:
+        return []
+    new = manifest_live_sha256(new_dir) or {}
+    return [
+        f"live_sha256 of week {key} is missing or changed since the previous bundle"
+        for key, digest in sorted(old.items())
+        if new.get(key) != digest
+    ]
+
+
 def write(
-    out_dir: Path | None = None, run_id: str | None = None, data_through: dict | None = None
+    out_dir: Path | None = None,
+    run_id: str | None = None,
+    data_through: dict | None = None,
+    model: frozen.FrozenM2 | None = None,
 ) -> Path:
     """Write the bundle to ``out_dir`` (default ``bundle_dir()``) and return it.
 
-    ``data_through`` defaults to ``data_through()``. The bundle is built in a temporary sibling
-    directory, checked with ``validate`` and swapped in at the end; on any error, or
-    ``BundleInvalid`` when the check fails, the previous bundle is left as it was.
+    ``data_through`` defaults to ``data_through()``. ``model`` is the loaded model the store was
+    predicted with (``update`` passes it); without it the pickle is the one named in
+    ``store_provenance.json`` (``ProvenanceMissing`` when that file does not exist). The bundle
+    is built in a temporary sibling directory, checked with ``validate`` and against the previous
+    bundle's ``live_sha256`` (every entry kept with the same hash), and swapped in at the end; on
+    any error, or ``BundleInvalid`` when a check fails, the previous bundle is left as it was.
     """
     out_dir = bundle_dir() if out_dir is None else out_dir
     through = _data_through() if data_through is None else data_through
+    info = _model_info(model)
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     tag = uuid.uuid4().hex
     tmp = out_dir.parent / f".{out_dir.name}.tmp-{tag}"
     old = out_dir.parent / f".{out_dir.name}.old-{tag}"
     try:
-        _build(tmp, run_id, through)
-        errors = validate(tmp)
+        _build(tmp, run_id, through, info)
+        errors = validate(tmp) + _kept_live(tmp, out_dir)
         if errors:
             raise BundleInvalid(errors)
         _swap(tmp, out_dir, old)

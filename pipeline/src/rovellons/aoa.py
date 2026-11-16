@@ -143,7 +143,8 @@ def save(model: AOA, path: Path | None = None) -> None:
 def load(path: Path | None = None) -> AOA:
     """Read a model written by ``save``; refuse one built on other variables than ``AOA_VARS``."""
     path = aoa_path() if path is None else path
-    with np.load(path, allow_pickle=False) as f:
+    # The file is opened here so it is closed also when numpy cannot read it (a truncated zip).
+    with open(path, "rb") as fh, np.load(fh, allow_pickle=False) as f:
         stored = tuple(str(v) for v in f["vars"])
         if stored != AOA_VARS:
             raise ValueError(f"{path} was built on the variables {stored}, not {AOA_VARS}")

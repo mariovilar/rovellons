@@ -88,7 +88,15 @@ def store(frozen_dir):
             days=3 + 7 * (i == 2)
         )
         fs.write_live(week, _preds([week], SEASON_B, 10 + i), computed)
+    _provenance("ab" * 32)
     return frozen_dir
+
+
+def _provenance(digest: str) -> None:
+    """``store_provenance.json`` as ``update`` writes it after a full run."""
+    path = fs.provenance_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"pickle_sha256": digest, "aoa_sha256": "0", "cells_sha256": "0"}))
 
 
 def _read(path: Path):
@@ -120,6 +128,8 @@ def test_bundle_round_trip_validates(store):
     assert manifest.band_thresholds_e4 == THRESHOLDS
     assert manifest.aoa_threshold == 1.7
     assert manifest.model.pickle_sha256 == "ab" * 32
+    assert manifest.model.frozen_sha256 == "ab" * 32
+    assert manifest.model.accepted_differences is False
     assert manifest.gbif_dois == ["10.1/b", "10.1/deliciosi", "10.1/fungi"]
     assert sorted(manifest.live_sha256) == [w.isoformat() for w in WEEKS_B]
     assert manifest.attribution and not any("10.1/" in a for a in manifest.attribution)
@@ -624,3 +634,72 @@ def test_validate_requires_every_live_week_in_live_sha256(store):
     manifest["live_sha256"][WEEKS_B[1].isoformat()] = "0" * 64
     (path / "manifest.json").write_text(json.dumps(manifest))
     assert any("live_sha256" in e for e in bundle.validate(path))
+
+
+# --- final review: the pickle that produced the store (I4), kept live hashes (I3) ---------------
+
+
+def test_a_standalone_write_needs_the_store_provenance(store, capsys, monkeypatch):
+    from rovellons import cli
+
+    fs.provenance_path().unlink()
+    with pytest.raises(bundle.ProvenanceMissing, match="store_provenance.json"):
+        bundle.write(data_through=THROUGH)
+    monkeypatch.setattr(bundle, "_data_through", lambda: THROUGH)
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["bundle"])
+    assert stop.value.code == 1
+    assert "store_provenance.json" in capsys.readouterr().out
+    assert not bundle.bundle_dir().exists()
+
+
+def test_a_standalone_write_names_the_rebuilt_pickle_of_the_store(store):
+    _provenance("cd" * 32)
+    side = {
+        "pickle_sha256": "cd" * 32,
+        "reference_max_abs": 1e-4,
+        "clim_tmax_max_abs": 0.0,
+        "stations_equal": True,
+        "accepted_differences": True,
+    }
+    frozen.sidecar_path().write_text(json.dumps(side))
+    path = bundle.write(data_through=THROUGH)
+    model = contract.Manifest.model_validate_json((path / "manifest.json").read_text()).model
+    assert model.pickle_sha256 == "cd" * 32
+    assert model.frozen_sha256 == "ab" * 32
+    assert model.accepted_differences is True
+    _provenance("ef" * 32)  # no sidecar names this pickle
+    with pytest.raises(frozen.FrozenMismatch):
+        bundle.write(data_through=THROUGH)
+
+
+def test_write_refuses_a_changed_live_hash_and_keeps_the_old_bundle(store):
+    path = bundle.write(data_through=THROUGH)
+    before = {f.relative_to(path): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+    week = WEEKS_B[0]
+    fs.live_path(week).unlink()
+    fs.write_live(week, _preds([week], SEASON_B, 99), datetime(2026, 8, 5, tzinfo=UTC))
+    assert bundle.validate(path)  # the old bundle no longer matches the disk
+    with pytest.raises(bundle.BundleInvalid) as invalid:
+        bundle.write(data_through=THROUGH)
+    assert invalid.value.errors == [
+        f"live_sha256 of week {week} is missing or changed since the previous bundle"
+    ]
+    after = {f.relative_to(path): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+    assert after == before
+    assert [p.name for p in path.parent.iterdir() if p.name.startswith(".")] == []
+
+
+def test_write_may_add_live_weeks(store):
+    path = bundle.write(data_through=THROUGH)
+    old = bundle.manifest_live_sha256(path)
+    week = WEEKS_B[-1] + timedelta(days=7)
+    preds = _preds([*WEEKS_B, week], SEASON_B, 2)
+    fs.write_hindcast(SEASON_B, preds)
+    when = datetime(2026, 8, 25, tzinfo=UTC)
+    fs.write_live(week, preds.filter(pl.col("week_start") == week), when)
+    path = bundle.write(data_through=THROUGH)
+    new = bundle.manifest_live_sha256(path)
+    assert sorted(new) == sorted([*old, week.isoformat()])
+    assert {k: new[k] for k in old} == old
+    assert bundle.manifest_live_sha256(path.parent / "nothing") is None
