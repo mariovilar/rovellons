@@ -1,7 +1,9 @@
 {
   "additionalProperties": false,
+  "description": "seasons/{season}.detail.json.gz (gzip-compressed JSON): interval, pushes and rain.",
   "properties": {
     "hi_e4": {
+      "description": "Weeks x cells. Upper end of the 95% confidence interval of p, as ceil(p_hi * 10000); p_e4 <= hi_e4. Rows follow the order of this season's weeks (season file). Columns follow the cell order of cells.json (index i is cells.json h3[i]).",
       "items": {
         "items": {
           "type": "integer"
@@ -12,6 +14,7 @@
       "type": "array"
     },
     "lo_e4": {
+      "description": "Weeks x cells. Lower end of the 95% confidence interval of p, as floor(p_lo * 10000); lo_e4 <= p_e4. Rows follow the order of this season's weeks (season file). Columns follow the cell order of cells.json (index i is cells.json h3[i]).",
       "items": {
         "items": {
           "type": "integer"
@@ -22,6 +25,7 @@
       "type": "array"
     },
     "p28_mm": {
+      "description": "Weeks x cells. Station (XEMA) rain over the 28 days ending on the Sunday before the week, rounded to whole mm. Rows follow the order of this season's weeks (season file). Columns follow the cell order of cells.json (index i is cells.json h3[i]).",
       "items": {
         "items": {
           "type": "integer"
@@ -32,6 +36,7 @@
       "type": "array"
     },
     "push": {
+      "description": "Weeks x cells, 0-80. Base-3 code of the pushes: digit k (least significant first, k in push_terms order) is s_k + 1, where s_k = -1 (term pushes down), 0 (usual) or +1 (pushes up); 40 means no push. Rows follow the order of this season's weeks (season file). Columns follow the cell order of cells.json (index i is cells.json h3[i]).",
       "items": {
         "items": {
           "type": "integer"
@@ -43,10 +48,12 @@
     },
     "schema_version": {
       "const": 1,
+      "description": "Version of this contract.",
       "title": "Schema Version",
       "type": "integer"
     },
     "season": {
+      "description": "Season year S, as in the season file.",
       "title": "Season",
       "type": "integer"
     }

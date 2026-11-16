@@ -303,6 +303,36 @@ def test_schemas_committed_match_models(tmp_path):
         assert file.read_bytes() == (committed / file.name).read_bytes(), file.name
 
 
+CONTRACT_MODELS = (
+    contract.Manifest,
+    contract.ModelInfo,
+    contract.DataThrough,
+    contract.Cells,
+    contract.Week,
+    contract.Season,
+    contract.SeasonDetail,
+)
+
+
+@pytest.mark.parametrize("model", CONTRACT_MODELS, ids=lambda m: m.__name__)
+def test_every_contract_field_has_a_description(model):
+    """The schemas alone must be enough to decode the bundle (final review M2)."""
+    assert model.__doc__ and "\n" not in model.__doc__.strip()
+    assert [name for name, f in model.model_fields.items() if not f.description] == []
+
+
+def test_contract_descriptions_state_the_decode_rules():
+    fields = {name: f.description for name, f in contract.Season.model_fields.items()}
+    detail = {name: f.description for name, f in contract.SeasonDetail.model_fields.items()}
+    assert "[week_idx, cell_idx, n_pres, n_bg]" in fields["finds"]
+    assert "round(p * 10000)" in fields["p_e4"]
+    assert "Base-3" in detail["push"] and "push_terms" in detail["push"]
+    assert "rounded to whole mm" in detail["p28_mm"]
+    bands = contract.Manifest.model_fields["band_thresholds_e4"].description
+    assert "number of thresholds that are <= its p_e4" in bands
+    assert "gzip" in contract.Season.__doc__ and "gzip" in contract.SeasonDetail.__doc__
+
+
 def test_content_hash_ignores_generated_at_run_id_and_data_through(store):
     path = bundle.write(run_id="r1", data_through=THROUGH)
     first = bundle.content_hash(path)

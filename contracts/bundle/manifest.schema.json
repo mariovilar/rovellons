@@ -2,18 +2,22 @@
   "$defs": {
     "DataThrough": {
       "additionalProperties": false,
+      "description": "The newest day of each input on the day the bundle was written.",
       "properties": {
         "era5land": {
+          "description": "Last day of ERA5-Land temperature (incl. the CDS tail).",
           "format": "date",
           "title": "Era5Land",
           "type": "string"
         },
         "gbif_created": {
+          "description": "Creation date of the older of the two GBIF downloads behind the counts.",
           "format": "date",
           "title": "Gbif Created",
           "type": "string"
         },
         "xema": {
+          "description": "Last day of the XEMA station rain file (rain_xema.nc).",
           "format": "date",
           "title": "Xema",
           "type": "string"
@@ -29,26 +33,32 @@
     },
     "ModelInfo": {
       "additionalProperties": false,
+      "description": "The frozen M2 that produced the forecasts.",
       "properties": {
         "accepted_differences": {
+          "description": "True when a rebuilt model was accepted although its reference predictions differ from the frozen ones (by at most 0.001); false for the frozen pickle.",
           "title": "Accepted Differences",
           "type": "boolean"
         },
         "adr": {
           "const": "ADR-0021",
+          "description": "Decision record that chose the model.",
           "title": "Adr",
           "type": "string"
         },
         "frozen_sha256": {
+          "description": "SHA-256 (hex) of the frozen pickle named in the committed manifest; differs from pickle_sha256 only after a rebuild.",
           "title": "Frozen Sha256",
           "type": "string"
         },
         "name": {
           "const": "M2",
+          "description": "Model name.",
           "title": "Name",
           "type": "string"
         },
         "pickle_sha256": {
+          "description": "SHA-256 (hex) of the model pickle that produced the forecasts: the frozen one or, after a rebuild, the rebuilt one.",
           "title": "Pickle Sha256",
           "type": "string"
         }
@@ -65,12 +75,15 @@
     }
   },
   "additionalProperties": false,
+  "description": "manifest.json: what the bundle contains and how to read it.",
   "properties": {
     "aoa_threshold": {
+      "description": "Dissimilarity-index threshold of the area of applicability; a cell-week above it is listed in outside_aoa.",
       "title": "Aoa Threshold",
       "type": "number"
     },
     "attribution": {
+      "description": "Data sources and licences to show on the site.",
       "items": {
         "type": "string"
       },
@@ -78,6 +91,7 @@
       "type": "array"
     },
     "band_thresholds_e4": {
+      "description": "Four non-decreasing thresholds on the e4 scale. The band of a cell-week is the number of thresholds that are <= its p_e4 (0-4).",
       "items": {
         "type": "integer"
       },
@@ -87,14 +101,17 @@
       "type": "array"
     },
     "data_through": {
-      "$ref": "#/$defs/DataThrough"
+      "$ref": "#/$defs/DataThrough",
+      "description": "Newest day of each input."
     },
     "first_week": {
+      "description": "Monday of the first week in the bundle.",
       "format": "date",
       "title": "First Week",
       "type": "string"
     },
     "gbif_dois": {
+      "description": "DOIs of the GBIF downloads used (training and counts); cite them.",
       "items": {
         "type": "string"
       },
@@ -102,11 +119,13 @@
       "type": "array"
     },
     "generated_at": {
+      "description": "When the bundle was written (UTC).",
       "format": "date-time",
       "title": "Generated At",
       "type": "string"
     },
     "latest_week": {
+      "description": "Monday of the latest week in the bundle.",
       "format": "date",
       "title": "Latest Week",
       "type": "string"
@@ -115,17 +134,21 @@
       "additionalProperties": {
         "type": "string"
       },
+      "description": "For each live week (key: its Monday, YYYY-MM-DD), the SHA-256 (hex) of its write-once live file; entries are never removed or changed.",
       "title": "Live Sha256",
       "type": "object"
     },
     "model": {
-      "$ref": "#/$defs/ModelInfo"
+      "$ref": "#/$defs/ModelInfo",
+      "description": "The model behind the forecasts."
     },
     "push_logit": {
+      "description": "Logit margin of a push: a term pushes up (down) when its contribution exceeds the cell's usual value for that ISO week (training seasons) by more than this (less than minus this).",
       "title": "Push Logit",
       "type": "number"
     },
     "push_terms": {
+      "description": "The model terms coded in push, in digit order (digit k of push is term k).",
       "items": {
         "type": "string"
       },
@@ -141,14 +164,17 @@
           "type": "null"
         }
       ],
+      "description": "Id of the update run that wrote the bundle (UTC time YYYYMMDDTHHMMSSZ); null when written by a standalone `rovellons bundle`.",
       "title": "Run Id"
     },
     "schema_version": {
       "const": 1,
+      "description": "Version of this contract.",
       "title": "Schema Version",
       "type": "integer"
     },
     "seasons": {
+      "description": "Consecutive season years. Season S runs from August of year S to July of year S+1; each has seasons/{S}.json.gz and seasons/{S}.detail.json.gz.",
       "items": {
         "type": "integer"
       },

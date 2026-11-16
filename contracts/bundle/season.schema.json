@@ -2,6 +2,7 @@
   "$defs": {
     "Week": {
       "additionalProperties": false,
+      "description": "One week (a row of every matrix of the season).",
       "properties": {
         "computed_at": {
           "anyOf": [
@@ -13,13 +14,16 @@
               "type": "null"
             }
           ],
+          "description": "When the live file of the week was written (UTC); null for training and test weeks.",
           "title": "Computed At"
         },
         "evaluated_window": {
+          "description": "True when the week starts in September-December, the months the model was evaluated on.",
           "title": "Evaluated Window",
           "type": "boolean"
         },
         "label": {
+          "description": "training: season <= 2022 (model fitted on it); test: 2023-2025 (held out); live: season >= 2026, computed on or before its Sunday; retro: season >= 2026, computed later.",
           "enum": [
             "training",
             "test",
@@ -30,6 +34,7 @@
           "type": "string"
         },
         "week_start": {
+          "description": "Monday of the week.",
           "format": "date",
           "title": "Week Start",
           "type": "string"
@@ -46,8 +51,10 @@
     }
   },
   "additionalProperties": false,
+  "description": "seasons/{season}.json.gz (gzip-compressed JSON): the weekly probabilities of one season.",
   "properties": {
     "finds": {
+      "description": "Rows [week_idx, cell_idx, n_pres, n_bg], one per cell-week with n_bg > 0, sorted by week_idx then cell_idx; week_idx indexes weeks, cell_idx indexes cells.json, n_pres = rovellon observer-days, n_bg = fungal observer-days (n_pres <= n_bg).",
       "items": {
         "items": {
           "type": "integer"
@@ -58,6 +65,7 @@
       "type": "array"
     },
     "outside_aoa": {
+      "description": "One list per week: the sorted cell indexes (into cells.json) of the cells outside the area of applicability that week; an empty list when none.",
       "items": {
         "items": {
           "type": "integer"
@@ -68,6 +76,7 @@
       "type": "array"
     },
     "p_e4": {
+      "description": "Weeks x cells. M2's p: the expected share of the cell-week's fungal observer-days that record a rovellon, as round(p * 10000), 0-10000. Rows follow the order of this season's weeks (season file). Columns follow the cell order of cells.json (index i is cells.json h3[i]).",
       "items": {
         "items": {
           "type": "integer"
@@ -79,14 +88,17 @@
     },
     "schema_version": {
       "const": 1,
+      "description": "Version of this contract.",
       "title": "Schema Version",
       "type": "integer"
     },
     "season": {
+      "description": "Season year S: August of S to July of S+1.",
       "title": "Season",
       "type": "integer"
     },
     "weeks": {
+      "description": "The season's weeks, contiguous 7-day steps, in order.",
       "items": {
         "$ref": "#/$defs/Week"
       },

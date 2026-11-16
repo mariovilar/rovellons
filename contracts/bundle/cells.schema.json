@@ -1,7 +1,9 @@
 {
   "additionalProperties": false,
+  "description": "cells.json: the forest cells, in the order every matrix of the bundle uses.",
   "properties": {
     "effort_total": {
+      "description": "Fungal observer-days (all non-lichenized Fungi) per cell, summed over all seasons: the recording effort behind finds_total.",
       "items": {
         "type": "integer"
       },
@@ -9,6 +11,7 @@
       "type": "array"
     },
     "finds_total": {
+      "description": "Rovellon (Lactarius sect. Deliciosi) observer-days per cell, summed over all seasons (newest GBIF download).",
       "items": {
         "type": "integer"
       },
@@ -16,6 +19,7 @@
       "type": "array"
     },
     "forest_share_pct": {
+      "description": "Forest share of each cell, percent rounded to an integer (0-100).",
       "items": {
         "type": "integer"
       },
@@ -23,6 +27,7 @@
       "type": "array"
     },
     "h3": {
+      "description": "H3 resolution-7 cell ids (strings), sorted and unique; the position in this list is the cell index used by every matrix and index of the bundle. Only cells with a forest share >= 0.10 are included.",
       "items": {
         "type": "string"
       },
@@ -31,6 +36,7 @@
     },
     "schema_version": {
       "const": 1,
+      "description": "Version of this contract.",
       "title": "Schema Version",
       "type": "integer"
     }
