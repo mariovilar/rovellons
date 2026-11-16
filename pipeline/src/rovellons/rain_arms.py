@@ -19,7 +19,14 @@ import polars as pl
 
 from rovellons import frozen, h10, interp, paths, stations, terrain, weather
 
-CHUNK = 1500  # cells per interpolation call (memory)
+CHUNK = 1500  # cells per interpolation call of the research paths (memory is not bounded)
+# Cells per call on the frozen-station path (``extend_xema``, ``build_xema(stations=[…])``): the
+# lever that bounds the rain step's memory, with bit-identical output (each cell is interpolated
+# alone [INF]). [DATA] 2026-11-14, macOS (Darwin 25.6.0, arm64), full build to 2026-07-31: peak RSS
+# 5.85 GB at 1500 cells and 3.19 GB at 500. [DATA] 2026-11-16, same machine, first real runs of
+# ``rovellons update``: peak RSS 6.17 to 7.24 GB, with ``extend_xema`` at 1500 cells (about 181
+# stations report in 2026, the most of the record) the largest stage at 5.41 GB.
+FROZEN_CELL_CHUNK = 500
 
 
 def rain_features(days: list[date], rain: np.ndarray, weeks: list[date]) -> dict[str, np.ndarray]:
@@ -104,7 +111,8 @@ def _interpolate(
     2026-07-31 on 6,455 cells and 236 stations, peak RSS 5.85 GB at 1500 and 6.40 GB at 1000,
     with identical output.
 
-    ``cell_chunk`` (default ``CHUNK``) is the number of cells per call of
+    ``cell_chunk`` (default ``CHUNK``; the frozen-station paths pass ``FROZEN_CELL_CHUNK``) is
+    the number of cells per call of
     ``interp.interpolate_day`` and is the lever that bounds the peak: [DATA] 2026-11-14, same
     machine, 2,191 days, peak RSS 6.42 GB at 1500 cells and 2.74 GB at 500, bit-identical
     output (each cell is interpolated independently of the others [INF]).
@@ -304,8 +312,9 @@ def build_xema(
     ``stations=None``: stations with ≥ ``h10.MIN_DAYS`` valid days in the span, and the
     calibration of ADR-0017 unchanged. With a list: exactly those stations and the frozen
     calibration (``frozen.armb_params``), which a rebuilt data root can read [INF]. ``chunk_days``
-    and ``cell_chunk`` (cells per call, default ``CHUNK``) are passed to ``_interpolate``; only
-    ``cell_chunk`` bounds the memory (see there).
+    and ``cell_chunk`` (cells per call) are passed to ``_interpolate``; only ``cell_chunk`` bounds
+    the memory (see there). Its default is ``FROZEN_CELL_CHUNK`` with a station list and ``CHUNK``
+    without.
     """
     start = h10.PERIOD[0]
     if stations is None:
@@ -314,6 +323,7 @@ def build_xema(
     else:
         days, P, st = _listed_inputs(stations, (start, end))
         prm = frozen.armb_params()
+        cell_chunk = cell_chunk or FROZEN_CELL_CHUNK
     _require_days(days, start, end)  # a day without any station would leave a gap
     cells, cxy, cz = _frozen_cell_inputs()
     rain = _interpolate(P, st, cxy, cz, prm, chunk_days=chunk_days, cell_chunk=cell_chunk)
@@ -364,7 +374,15 @@ def extend_xema(end: date, revise_days: int = REVISE_DAYS) -> dict:
         .sort()
     )
     attrs["subdaily_days"] = json.dumps([d.isoformat() for d in from_subdaily])
-    fresh = _interpolate(P, st, cxy, cz, prm, rows=slice((first - ctx_start).days, None))
+    fresh = _interpolate(
+        P,
+        st,
+        cxy,
+        cz,
+        prm,
+        rows=slice((first - ctx_start).days, None),
+        cell_chunk=FROZEN_CELL_CHUNK,
+    )
     n_keep = (first - start).days
     total = (new_last - start).days + 1
     rain = np.empty((total, old.shape[1]), dtype="float32")  # the one extra full copy

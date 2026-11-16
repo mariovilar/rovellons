@@ -202,6 +202,41 @@ def test_cells_per_call_do_not_change_the_output(xema_root):
         assert np.array_equal(_rain(), default), block
 
 
+def test_extend_cells_per_call_do_not_change_the_output(xema_root, monkeypatch):
+    """The frozen-station path interpolates ``FROZEN_CELL_CHUNK`` cells per call; any value gives
+    bit-identical rain [INF]."""
+    rain_arms.build_xema(_day(90), stations=xema_root)
+    base = _rain().copy()
+    outputs = {}
+    for block in (1, 2, 10_000):
+        monkeypatch.setattr(rain_arms, "FROZEN_CELL_CHUNK", block)
+        rain_arms.build_xema(_day(90), stations=xema_root)
+        assert np.array_equal(_rain(), base), block
+        rain_arms.extend_xema(_day(120))
+        outputs[block] = _rain().copy()
+    assert outputs[1].shape[0] == 120
+    assert np.array_equal(outputs[1], outputs[2])
+    assert np.array_equal(outputs[1], outputs[10_000])
+
+
+def test_frozen_station_paths_use_the_frozen_cell_chunk(xema_root, monkeypatch):
+    seen = []
+    original = rain_arms._interpolate
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("cell_chunk"))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(rain_arms, "_interpolate", spy)
+    rain_arms.build_xema(_day(90), stations=xema_root)
+    rain_arms.extend_xema(_day(100))
+    assert seen == [rain_arms.FROZEN_CELL_CHUNK] * 2
+    assert rain_arms.FROZEN_CELL_CHUNK == 500 < rain_arms.CHUNK
+    seen.clear()
+    rain_arms.build_xema(_day(90), stations=xema_root, cell_chunk=7)
+    assert seen == [7]
+
+
 def test_last_complete_day_ignores_thin_days(xema_root):
     from rovellons import paths
 

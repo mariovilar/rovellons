@@ -228,7 +228,7 @@ def test_rebuild_uses_the_frozen_keys_stations_and_end(rb, monkeypatch):
     rebuild.run(rb.root)
     assert seen["keys"] == {"deliciosi": "K1", "fungi": "K2"}
     assert seen["rain"] == (date(2026, 7, 31), ["a", "b"], 1500, rebuild.CELL_CHUNK)
-    assert rebuild.CELL_CHUNK <= 500  # the measured lever of the rain step's memory
+    assert rebuild.CELL_CHUNK == rain_arms.FROZEN_CELL_CHUNK  # one number, not two
 
 
 def test_rebuild_refuses_a_data_root_that_holds_state(rb, tmp_path):

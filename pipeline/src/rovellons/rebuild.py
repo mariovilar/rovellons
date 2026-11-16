@@ -51,13 +51,14 @@ ENV = "ROVELLONS_DATA"
 # rain_xema.nc (max abs difference 0.0 on all 10,957 days).
 CHUNK_DAYS = 1500
 # Cells per call of interp.interpolate_day: this is the lever that bounds the rain step's memory.
-# [DATA] 2026-11-14, same machine, 2,191 days: peak RSS 6.42 GB at 1500 cells and 2.74 GB at 500,
-# bit-identical output. The peak builds up inside the day loop (0.6 GB after loading the inputs;
-# the output array is 0.3 GB), so it scales with cells per call and levels off after a few years
-# of days (the number of reporting stations stops growing) [INF]. Full build to 2026-07-31 with
-# CELL_CHUNK = 500 (2026-11-14, same machine): 2,707 s, peak RSS 3.19 GB (footprint 4.08 GB),
-# output equal to the frozen rain_xema.nc (max abs difference 0.0).
-CELL_CHUNK = 500
+# The one constant of the frozen-station path (``rain_arms.FROZEN_CELL_CHUNK``, which ``update``'s
+# ``extend_xema`` also uses). [DATA] 2026-11-14, same machine, 2,191 days: peak RSS 6.42 GB at 1500
+# cells and 2.74 GB at 500, bit-identical output. The peak builds up inside the day loop (0.6 GB
+# after loading the inputs; the output array is 0.3 GB), so it scales with cells per call and
+# levels off after a few years of days (the number of reporting stations stops growing) [INF].
+# Full build to 2026-07-31 with 500 cells (2026-11-14, same machine): 2,707 s, peak RSS 3.19 GB
+# (footprint 4.08 GB), output equal to the frozen rain_xema.nc (max abs difference 0.0).
+CELL_CHUNK = rain_arms.FROZEN_CELL_CHUNK
 ACCEPT_MAX = frozen.ACCEPT_MAX  # --accept-differences never goes beyond this reference difference
 WORST = 5  # reference differences listed when the comparison is not ok
 REMINDER = (
