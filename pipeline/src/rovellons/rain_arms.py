@@ -26,7 +26,8 @@ CHUNK = 1500  # cells per interpolation call of the research paths (memory is no
 # 5.85 GB at 1500 cells and 3.19 GB at 500. [DATA] 2026-11-16, same machine, the whole
 # ``rovellons update`` process (``/usr/bin/time -l``): peak RSS 7.24 GB (``--full``, 922 s), 6.17 GB
 # and 6.65 GB (incremental runs) at 1500 cells; 4.78 GB after the change (incremental run, status
-# ``no-change``, same bundle hash as before); the ``--full`` run has not been re-measured since.
+# ``no-change``, same bundle hash as before). The ``--full`` run of 2026-11-16 (733 s, status
+# ``no-change``) peaked at 7.44 GB: this constant does not bound the full run's peak.
 # [DATA] 2026-11-16, same machine, ``extend_xema`` alone in its own process (``ru_maxrss``): 5.41 GB
 # at 1500 cells, 2.73 GB at 500, output file byte-identical. 181 of the 236 frozen stations
 # reported in October 2026 [DATA] (``data/raw/xema``, read 2026-11-13).
