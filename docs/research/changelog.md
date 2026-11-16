@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 16 November — first local live run
+
+- **Correction: cells per call in `update`.** [ADR-0022](../adr/0022-cloud-hosting.md) and [ADR-0023](../adr/0023-live-operation.md) said `update` and `extend_xema` keep 1,500 cells per interpolation call, with about 2.8 GB estimated and not measured. The first local runs measured 6.17 and 6.65 GB at 1,500 cells; the whole frozen-station path now uses 500 (`rain_arms.FROZEN_CELL_CHUNK`), and the daily `update` peaks at 4.78 GB `[DATA]` (2026-11-16). Both ADRs rewritten in place.
+- **Added: first local runs.** Run table, band thresholds (144, 293, 513, 870, `bands.json` now committed), bundle size and the local checks of design §5.9 are in ADR-0023's Consequences. Two open points added: `update --full` peaks at 7.44 GB, and 43–53% of forest cells lie outside the area of applicability in the last two weeks of November 2026 `[DATA]`.
+
 ## 14 November — engine documentation
 
 - **Correction: the architecture page was stale.** Its status said only the first slice of `pipeline/` existed (as of 2026-10-24), and its model line listed a "two-part model (occurrence × conditional yield)". The pipeline now fits and runs M2, a binomial GAM of the weekly share of rovellon records among fungal records ([ADR-0015](../adr/0015-presence-only-validation.md), [ADR-0016](../adr/0016-first-model.md), [ADR-0021](../adr/0021-m2-station-rain.md)); the two-part yield model needs plot data the project does not use ([model card](../model-card.md)). [Architecture](../architecture.md) rewritten in place to the [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md) (approved by the owner on 2026-11-13, [plans](../superpowers/plans/README.md)) as built, each part marked built or planned; the PMTiles exports and the backtest and methodology pages of the 2026-10-19 target gave way to the design's data bundle and pages. The pipeline README's "later, trains and validates models" was rewritten too.

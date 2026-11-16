@@ -14,7 +14,7 @@ public sources ──► rovellons ingest / build ──► data/raw, data/proce
                                                      │
              rovellons freeze m2 | aoa | bands ──► frozen M2: pickle under the data root,
                                                      │           small JSON in pipeline/frozen/m2/
-                                                     │           (bands.json: after the first full hindcast)
+                                                     │           (bands.json: from the first hindcast)
                                                      ▼
              rovellons update (date-driven) ──► data/forecast/: hindcast, live archive, run logs,
                                                      │           web data bundle
@@ -47,7 +47,7 @@ Owner's statistics: DuckDB ── read-only key ──► R2 Parquet
 
 | Module | Role |
 |---|---|
-| `frozen` | fits M2 once and loads it only after the hash and reference-prediction checks; `bands.json` is written by `rovellons freeze bands` after the first full hindcast, then committed (not in the repository yet, 2026-11-14) |
+| `frozen` | fits M2 once and loads it only after the hash and reference-prediction checks; `bands.json` is written by `rovellons freeze bands` after the first full hindcast, then committed (commit 6e952f3, 2026-11-16; thresholds 144, 293, 513, 870 `[DATA]`) |
 | `rain_arms`, `ingest/xema`, `ingest/cds`, `ingest/era5land` | extend XEMA rain and ERA5-Land temperature day by day; fill holes of the XEMA mirror; check the CDS tail against Earth Data Hub |
 | `forecast` | rows per frozen cell × week, M2's probability with its 95% interval, term contributions and pushes |
 | `aoa` | area of applicability (dissimilarity index to the training rows), required by [ADR-0008](adr/0008-validation-protocol.md) |

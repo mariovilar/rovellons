@@ -35,8 +35,10 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 | `forecast.predict` on one season (335,660 rows, one chunk; `PRED_CHUNK_ROWS = 400_000`) | 0.29 → 2.05 GiB, about 1.8 GiB for the chunk; 1.4 s | engine Task 5 report; `pipeline/src/rovellons/forecast.py` |
 | Rain build 1996-08-01 → 2026-07-31 (6,455 cells, 236 stations), 1,500 cells per interpolation call | 5.85 GB (footprint 7.36 GB) | engine Task 10 report; comment on `CHUNK_DAYS` in `rebuild.py` |
 | Same, 500 cells per call (`rebuild.CELL_CHUNK`) | 3.19 GB (footprint 4.08 GB), 2,707 s, output equal to the frozen file | engine Task 10 report, fix round 2; comment on `CELL_CHUNK` in `rebuild.py` |
-| `extend_xema` in `update` (a few hundred days, 1,500 cells per call) | about 2.8 GB, read from a stage table of a 365-day build, **not measured** `[INF]` | engine Task 10 report |
-| A full `update` run (every season) | not measured yet; the first local run measures it | — |
+| `extend_xema` alone, 1,500 cells per call, then 500 (`rain_arms.FROZEN_CELL_CHUNK`) | 5.41 GB, then 2.73 GB; output byte-identical (2026-11-16) | engine Task 12b; comment on `FROZEN_CELL_CHUNK` in `rain_arms.py` |
+| Daily `update` (two seasons recomputed), 1,500 cells per call | 6.17 GB and 6.65 GB (2026-11-16, runs 2 and 3) | engine Task 12 run numbers; run logs |
+| Daily `update`, 500 cells per call | 4.78 GB (2026-11-16, run 4, `no-change`) | same |
+| `update --full` (all 31 seasons), 500 cells per call | 7.44 GB, 733 s (2026-11-16, run 5); 7.24 GB, 922 s before the change | same |
 
 ## Decision
 
@@ -69,7 +71,7 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 8. **Secrets** in GitHub Actions secrets, never in the repository (design §5.5): GBIF user, password and email; the Earth Data Hub key (`EDH_API_KEY`); the CDS key (`CDSAPI_URL`, `CDSAPI_KEY`); one read-write R2 key for the jobs and one read-only key for statistics; the Vercel token and project IDs. AEMET and Meteocat API keys are not needed: M2 uses neither. The pipeline reads credentials only from the environment or the libraries' own files, and `update` scrubs known credential values and URL user info from every error text it logs (`update._scrub`).
 9. **Runner** (design §7, call 8): designed for the private runner's limits.
     - Each rebuild step stays under about 5 GB of peak memory (design §5.5), and each job within 6 h, splitting the rebuild across jobs if needed.
-    - The rain step meets it with 500 cells per interpolation call: 3.19 GB `[DATA]` (table above). `update` keeps 1,500 cells per call (builder).
+    - The rain step meets it with 500 cells per interpolation call: 3.19 GB `[DATA]` (table above). `update` uses the same 500 cells per call since Task 12b, and the daily run peaks at 4.78 GB `[DATA]` (table above), under about 5 GB. A full `update --full` peaks at 7.44 GB `[DATA]`, which is over the 5 GB target and at the limit of the private runner (7–8 GB `[INST]`); it happens on the first cloud run, in a rebuild and after a re-freeze, and it should be bounded before the cloud rebuild ([ADR-0023](0023-live-operation.md), open point 8). These are macOS figures, so indications for the Linux runner `[INF]`.
 10. **Statistics with DuckDB** (owner, 2026-11-12): DuckDB reads the Parquet files in R2 with the read-only key, on whatever machine asks. Nothing on the website depends on it. A short docs page will give the bucket layout and example queries (design §5.6).
 11. **Docs under `/docs`** in the same deployment (owner, 2026-11-13), after the read-through of design §5.9 (no plot coordinates or data under agreement, [ADR-0006](0006-restricted-data.md); no credentials; quotes within `AGENTS.md`).
 

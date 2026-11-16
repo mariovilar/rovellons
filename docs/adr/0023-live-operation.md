@@ -30,7 +30,7 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
     | `xema_stations.json`, `armb_calibration.json` | the frozen station codes and the arm-B parameters ([ADR-0017](0017-h10-station-rain.md)) |
     | `cells.json` | the 6,455 study cells with `clim_tmax` and forest share; column-oriented, 351,522 bytes, to stay under the repository's 500 KB hook |
 
-    - A sixth file, `bands.json` (the four band thresholds, decision 13), is written by `rovellons freeze bands` after the first full hindcast, then committed. It is not in the repository yet (2026-11-14).
+    - A sixth file, `bands.json` (the four band thresholds, decision 13), is written by `rovellons freeze bands` after the first full hindcast, then committed. It is in the repository (commit 6e952f3, 2026-11-16), with thresholds 144, 293, 513 and 870 `[DATA]` (`rovellons freeze bands`, 2026-11-16).
     - **Load rule** (`frozen.load`, `frozen._read_sidecar`): the pickle's SHA-256 must equal the manifest's or, failing that, the SHA-256 named by a valid rebuild sidecar with equal XEMA stations (decision 12); otherwise `FrozenMismatch`. The reference predictions must then match within `REFERENCE_TOL = 1e-9`. Only for a sidecar pickle whose sidecar says `accepted_differences` is the tolerance widened to the sidecar's `reference_max_abs`, which may not exceed `ACCEPT_MAX = 0.001`. The returned manifest is always the committed one.
     - Measured on the freeze `[DATA]` (engine Task 1 report; `manifest.json`): 8,143 training rows, 287 presence cell-weeks, 236 XEMA stations, 6,455 cells, 3,387 forest cells; reference difference after `load()` 0.0.
     - Predictions reproduce the training rows exactly (max abs difference 0.0), and the term contributions sum to the logit within 5.3e-15 `[DATA]` (engine Task 5 report).
@@ -92,7 +92,7 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
     - **Gate:** the refit's predictions on the reference rows, the cells' `clim_tmax` and the XEMA station list must equal the frozen ones within `REFERENCE_TOL`. A mismatch stops the run (exit code 3).
     - A refit on another machine pickles to other bytes `[INF]`, so `rebuild` writes a sidecar `m2_model.rebuilt.json` with the new pickle's SHA-256 and the comparison. `frozen.load()` then accepts that pickle under the load rule of decision 1, including the widened tolerance for accepted differences.
     - `--accept-differences` goes on after a mismatch only with equal stations and a reference difference of at most `ACCEPT_MAX = 0.001` in probability; beyond that the model must be frozen anew. An acceptance is recorded in the sidecar and the log, and must be logged by hand in the [changelog](../research/changelog.md).
-    - **Memory of the rain step** `[DATA]` (engine Task 10 report; comments in `rebuild.py`): days per chunk do not bound it (5.85 GB at 1,500 days, 6.40 GB at 1,000, with 1,500 cells per call); cells per interpolation call do (2,191-day build: 6.42 GB at 1,500 cells, 2.74 GB at 500, outputs bit-identical). The peak builds up inside the day loop, not in loading (0.6 GB) or writing. With `CELL_CHUNK = 500` the full build took 2,707 s at 3.19 GB, under the design's 5 GB per step, and equalled the frozen `rain_xema.nc` (max abs difference 0.0 over 10,957 days × 6,455 cells). `update` and `extend_xema` keep 1,500 cells per call (about 2.8 GB for a few hundred days, read from the stage table, not measured `[INF]`).
+    - **Memory of the rain step** `[DATA]` (engine Task 10 report; comments in `rebuild.py`): days per chunk do not bound it (5.85 GB at 1,500 days, 6.40 GB at 1,000, with 1,500 cells per call); cells per interpolation call do (2,191-day build: 6.42 GB at 1,500 cells, 2.74 GB at 500, outputs bit-identical). The peak builds up inside the day loop, not in loading (0.6 GB) or writing. With `CELL_CHUNK = 500` the full build took 2,707 s at 3.19 GB, under the design's 5 GB per step, and equalled the frozen `rain_xema.nc` (max abs difference 0.0 over 10,957 days × 6,455 cells). The same 500 cells per call now apply to `extend_xema` and to the whole frozen-station path: `rebuild.CELL_CHUNK` is `rain_arms.FROZEN_CELL_CHUNK = 500`, and `rain_arms.build_xema` and `extend_xema` default to it when given a station list `[DATA]` (code at commit ad1dc93). Measured on 2026-11-16, `extend_xema` alone in its own process: 5.41 GB at 1,500 cells and 2.73 GB at 500, output file byte-identical `[DATA]` (engine Task 12b; comment on `FROZEN_CELL_CHUNK`). An earlier version of this text said `update` kept 1,500 cells per call; that was wrong after Task 12b and is corrected here.
     - The rebuild log's per-step memory is the process high-water mark so far (`peak_rss_bytes_so_far`), not each step's own use. The full rebuild has not been run: only the rain step was measured.
 13. **Pushes and bands** `[INF]` (design §5.4 and §7 call 11; thresholds builder).
     - Each prediction carries the logit contribution of each term group. The push baseline is the mean contribution per cell × ISO week over the training seasons (≤ 2022), saved in a full run (`forecast/model/push_baseline.parquet`). A term (rain, October rain, Tmax, Tmin) pushes up when its contribution exceeds the baseline by more than `PUSH_LOGIT = 0.2`, down when it is more than 0.2 below; the four pushes are coded in base 3 (0–80). ISO week 53 falls back to the mean of the cell's weeks 52 and 1.
@@ -113,7 +113,38 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
 - **Late GBIF records** update the finds of past weeks in the hindcast and the bundle; predictions do not change.
 - **The map greys large areas late in some seasons:** up to 44% of forest cell-weeks in November 2024 `[DATA]` (decision 11).
 - **Cost:** predicting one season (335,660 rows) takes 1.4 s and about 1.8 GiB of extra memory per chunk (`PRED_CHUNK_ROWS = 400_000`) `[DATA]` (engine Task 5 report).
-- **First local run:** *placeholder — the numbers of the first local run (inputs, weeks added, bundle size, largest season file, band thresholds, full-run time and peak memory) are added by the next commit.*
+- **First local runs** (2026-11-16, macOS Darwin 25.6.0 arm64, a clone of the data root; the runner is Linux, so memory is an indication `[INF]`): the commands were `/usr/bin/time -l … rovellons update [--full]`, `freeze bands`, `bundle` and `bundle --validate-only`. Wall time is `real` and peak memory `maximum resident set size` of `/usr/bin/time -l`; statuses and counts are from the run logs under `forecast/runs/`. All `[DATA]` (engine Task 12 run numbers).
+
+| Run | Command | Code at | Status (exit) | Wall | Peak RSS |
+|---|---|---|---|---|---|
+| 1 | `update --full` | cdcfce9 | `blocked`, "bands missing" (2); expected, the bands need the hindcast | 922 s | 7.24 GB |
+| 2 | `update` | 6e952f3 | `published` (0); 2 seasons recomputed | 156 s | 6.17 GB |
+| 3 | `update` | 6e952f3 | `no-change` (0) | 83 s | 6.65 GB |
+| 4 | `update` | 82e01cf | `no-change` (0), same bundle hash | 105 s | 4.78 GB |
+| 5 | `update --full` | ad1dc93 | `no-change` (0), same bundle hash, 31 seasons predicted again | 733 s | 7.44 GB |
+
+| Item | Result (command, 2026-11-16) |
+|---|---|
+| Inputs at run 1 | XEMA rain complete to 2026-11-14; ERA5-Land to 2026-11-10 (Earth Data Hub to 2026-10-31, CDS tail to 2026-11-10); GBIF downloads created 2026-10-28; no fetch errors (`update --full`, run log) |
+| Weeks | 1,559 added (1996-12-30 to 2026-11-09), 31 seasons; each hindcast file holds 6,455 cells × its weeks; last computable week 2026-11-09 (`update --full`, run log and store) |
+| Live files | 15 written, weeks 2026-08-03 to 2026-11-09, all `retro` (computed after each Sunday); none `live` yet; byte-identical after runs 2 to 5 (SHA-256 comparison) |
+| Waiting | "the week of 2026-11-16 needs weather to 2026-11-15; temperature (ERA5-Land) ends 2026-11-10, rain (XEMA) is complete to 2026-11-14" (runs 3 to 5) |
+| Band thresholds | 144, 293, 513, 870 (`freeze bands`; commit 6e952f3) |
+| Bundle | 64 files, 20,840,568 bytes of 50,000,000; largest season file `2019.json.gz` 194,253 bytes, largest detail file `2019.detail.json.gz` 534,157 bytes, of 1,000,000 each (`bundle`, `bundle --validate-only`: no errors) |
+| Latest week (2026-11-09, `retro`) | forest cells per band 0 to 4: 41, 264, 871, 954, 1,257; 1,466 of 3,387 (43.3%) outside the area of applicability (bundle) |
+| Season 2026, weeks starting September to November | `p_e4` over forest cells: minimum 11, median 486, maximum 2,258 (bundle; 10 weeks) |
+
+| Local check (design §5.9) | Result |
+|---|---|
+| Reference predictions of the frozen model | `frozen.load()` passes, maximum reference difference 0.0 (tolerance 1e-9); python, pygam, numpy, scipy, scikit-learn and polars equal the manifest's versions |
+| CDS vs Earth Data Hub | 41 shared days; maximum difference 0.0156 K (Tmax) and 0.0159 K (Tmin), limit 0.25 K; rain 0.0075 mm; `ok` (`tail_overlap` of run 1) |
+| XEMA extension vs the frozen build | `rain_xema.nc` equals the frozen copy on 1996-08-01 to 2026-07-01: maximum absolute difference 0.0 mm over 10,927 days × 6,455 cells (gate 1e-6) |
+| Sub-daily fill | `subdaily_days` = 2026-10-25 to 10-28; the check of 2026-11-13 gave 186 stations, 98.9% within 0.2 mm; run 1 filled no day |
+| Bundle budgets | 20.8 MB of 50 MB; largest file 0.53 MB of 1 MB |
+| Forest cells | 3,387 in the bundle's `cells.json` (gate 3,387) |
+| `processed/final.json` | SHA-256 76363e7f…a74ef before and after; the final evaluation was not run |
+
+- **Memory:** the daily `update` peaks at 4.78 GB `[DATA]` (run 4), under the design's about 5 GB; before the change to 500 cells per call it peaked at 6.17 to 6.65 GB (runs 2 and 3). `update --full` peaks at 7.44 GB (run 5; 7.24 GB in run 1), because its peak is set by the 31 season predictions, not by the rain. Open point 8.
 
 ## Alternatives considered
 
@@ -136,4 +167,5 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
 5. **The continuity rule's consequence:** one day that can never be completed stops the forecast (Consequences). A rule for such days is not written.
 6. **`PUSH_LOGIT = 0.2` and the band percentiles** (decision 13) are this project's choices `[INF]`.
 7. **The area-of-applicability choices** (decision 11) and a literature note for Meyer & Pebesma 2021, which `docs/literature/` lacks.
-8. **Cells per call in `update`:** 1,500, with its memory estimated, not measured (decision 12).
+8. **Memory of `update --full`:** 7.44 GB peak `[DATA]` (run 5 below), against the design's target of about 5 GB per step and the private runner's 7–8 GB. It is not fixed in this plan. A full run happens on the first cloud run, in a rebuild and after a re-freeze, so it should be bounded before the cloud rebuild of plan 4. `[INF]` A likely cause is that `forecast.rows` recomputes the daily weather features over the whole history for every season it predicts and memory is not returned between seasons; this was not verified.
+9. **Forest cells outside the area of applicability in November 2026:** 53.0% in the week of 2026-11-02 and 43.3% in the week of 2026-11-09 `[DATA]` (bundle, 2026-11-16). Whether the map shows such a share greyed is a product decision (decision 11; compare the 44% of November 2024 in Consequences).
