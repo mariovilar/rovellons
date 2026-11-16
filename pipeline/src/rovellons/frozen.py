@@ -45,12 +45,24 @@ class FrozenMismatch(RuntimeError):
     """The frozen artifact does not match its manifest or its reference predictions."""
 
 
+class TrainingMismatch(RuntimeError):
+    """The weekly table on disk is not the one the committed manifest was fitted on."""
+
+
 @dataclass(frozen=True)
 class FrozenM2:
+    """The loaded model. ``manifest`` is always the committed one; ``pickle_sha256`` is the digest
+    of the pickle actually loaded (the committed one or a rebuilt one named by the sidecar),
+    ``accepted_differences`` the sidecar's flag (False for the committed pickle) and
+    ``reference_max_abs`` the reference difference ``load`` measured."""
+
     gam: LogisticGAM
     smooth: list[str]
     lams: tuple[float, float]
     manifest: dict
+    pickle_sha256: str | None = None
+    accepted_differences: bool = False
+    reference_max_abs: float | None = None
 
 
 def frozen_dir() -> Path:
@@ -242,9 +254,43 @@ def _reference(gam: LogisticGAM, groups: list[pl.DataFrame]) -> dict:
     }
 
 
+def check_training(rows: pl.DataFrame) -> None:
+    """Refuse to fit on ``rows`` when a committed manifest exists and the weekly table is not the
+    one it names: the table's two GBIF download keys and the training counts (rows, presence
+    cell-weeks) must equal the manifest's. Raises ``TrainingMismatch`` naming the command that
+    builds the right table. Without a committed manifest (a first freeze) nothing is checked.
+
+    After ``update`` has built the table from newer GBIF downloads, late records change the
+    training rows, so a refit would no longer be the fit of the final evaluation [INF].
+    """
+    if not (frozen_dir() / "manifest.json").is_file():
+        return
+    committed = manifest()
+    want = {q: v.get("key") for q, v in committed.get("gbif", {}).items()}
+    have = {q: v.get("key") for q, v in _gbif().items()}
+    counts = {"rows": rows.height, "presence_cell_weeks": int(rows["pres"].sum())}
+    expected = {k: committed.get("training", {}).get(k) for k in counts}
+    problems = []
+    if have != want:
+        problems.append(f"the table's GBIF keys {have} differ from the manifest's {want}")
+    if counts != expected:
+        problems.append(f"training counts {counts} differ from the manifest's {expected}")
+    if problems:
+        pins = " ".join(f"--gbif-{q} {k}" for q, k in sorted(want.items()))
+        raise TrainingMismatch(
+            "; ".join(problems)
+            + f". Build the table with `rovellons build table {pins}` or use `rovellons rebuild`"
+        )
+
+
 def freeze() -> dict:
-    """Fit M2, write the pickle and the frozen files except ``bands.json``; return the manifest."""
+    """Fit M2, write the pickle and the frozen files except ``bands.json``; return the manifest.
+
+    With a committed manifest the table must be the one it names (``check_training``); nothing
+    is written otherwise.
+    """
     train = _training_rows()
+    check_training(train)
     gam, training = fit_m2(train)
     model = model_path()
     model.parent.mkdir(parents=True, exist_ok=True)
@@ -324,15 +370,16 @@ def _read_sidecar(path: Path, digest: str) -> dict:
     """The validated sidecar of the pickle with SHA-256 ``digest``; ``FrozenMismatch`` otherwise.
 
     It must be complete, name this pickle, say that the XEMA stations are equal to the frozen
-    ones and carry a finite ``reference_max_abs``; with ``accepted_differences`` that number may
-    not exceed ``ACCEPT_MAX``.
+    ones and carry a finite ``reference_max_abs`` and ``clim_tmax_max_abs`` (a finite clim_tmax
+    difference means the rebuilt cells are the frozen ones); with ``accepted_differences`` the
+    reference difference may not exceed ``ACCEPT_MAX``.
     """
     where = sidecar_path()
     try:
         side = json.loads(where.read_text())
         sha = side["pickle_sha256"]
         accepted, equal = side["accepted_differences"], side["stations_equal"]
-        ref = side["reference_max_abs"]
+        ref, clim = side["reference_max_abs"], side["clim_tmax_max_abs"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise FrozenMismatch(
             f"{path} differs from the manifest's pickle_sha256 and its sidecar {where.name} "
@@ -342,8 +389,13 @@ def _read_sidecar(path: Path, digest: str) -> dict:
         raise FrozenMismatch(f"{path} differs from the manifest's and the sidecar's pickle_sha256")
     if not (isinstance(accepted, bool) and isinstance(equal, bool)):
         raise FrozenMismatch(f"sidecar {where.name}: accepted_differences/stations_equal not bool")
-    if isinstance(ref, bool) or not isinstance(ref, int | float) or not math.isfinite(ref):
-        raise FrozenMismatch(f"sidecar {where.name}: reference_max_abs is not a finite number")
+    for name, value in (("reference_max_abs", ref), ("clim_tmax_max_abs", clim)):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+        ):
+            raise FrozenMismatch(f"sidecar {where.name}: {name} is not a finite number")
     if not equal:
         raise FrozenMismatch(f"sidecar {where.name}: the XEMA stations differ from the frozen ones")
     if accepted and ref > ACCEPT_MAX:
@@ -363,18 +415,32 @@ def load() -> FrozenM2:
     ``FrozenMismatch`` (see ``_read_sidecar``). The reference predictions must match within
     ``REFERENCE_TOL``; only a sidecar pickle whose sidecar says ``accepted_differences`` may
     differ, by at most the sidecar's ``reference_max_abs`` (itself at most ``ACCEPT_MAX``).
-    The returned manifest is always the committed one.
+    The returned manifest is always the committed one; the returned ``pickle_sha256``,
+    ``accepted_differences`` and ``reference_max_abs`` describe the pickle actually loaded.
     """
     manifest = _read("manifest")
     path = model_path()
-    digest = _sha256(path)
-    tol = REFERENCE_TOL
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    tol, accepted = REFERENCE_TOL, False
     if digest != manifest["pickle_sha256"]:
         side = _read_sidecar(path, digest)
-        if side["accepted_differences"]:
+        accepted = side["accepted_differences"]
+        if accepted:
             tol = max(tol, float(side["reference_max_abs"]))
-    gam = pickle.loads(path.read_bytes())  # noqa: S301 - our own artifact, see module docstring
+    gam = pickle.loads(data)  # noqa: S301 - our own artifact, see module docstring
     diff = check_reference(gam)
     if not diff <= tol:
         raise FrozenMismatch(f"reference predictions differ by {diff:.3g} (> {tol})")
-    return FrozenM2(gam, list(manifest["smooth"]), tuple(manifest["lams"]), manifest)
+    return FrozenM2(
+        gam, list(manifest["smooth"]), tuple(manifest["lams"]), manifest, digest, accepted, diff
+    )
+
+
+def accepted_differences(digest: str) -> bool:
+    """Whether the pickle with SHA-256 ``digest`` was accepted with reference differences: False
+    for the committed pickle, else the flag of the sidecar that names it (validated as in
+    ``load``; ``FrozenMismatch`` when no valid sidecar names ``digest``). The pickle is not read."""
+    if digest == manifest()["pickle_sha256"]:
+        return False
+    return bool(_read_sidecar(model_path(), digest)["accepted_differences"])

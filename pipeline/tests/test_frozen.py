@@ -269,3 +269,99 @@ def test_accepted_differences_are_capped(synthetic):
         frozen.load()
     _rebuilt(synthetic, reference_max_abs=frozen.ACCEPT_MAX, accepted_differences=True)
     assert frozen.load().gam is not None
+
+
+# --- final review: the loaded model's identity, a guarded freeze, a bounded sidecar -------------
+
+
+def test_load_carries_the_committed_pickle_identity(synthetic):
+    frozen.freeze()
+    loaded = frozen.load()
+    assert loaded.pickle_sha256 == frozen.manifest()["pickle_sha256"]
+    assert loaded.accepted_differences is False
+    assert loaded.reference_max_abs == frozen.check_reference(loaded.gam) <= frozen.REFERENCE_TOL
+    assert frozen.accepted_differences(loaded.pickle_sha256) is False
+
+
+def test_load_carries_the_sidecar_pickle_identity(synthetic):
+    path = _rebuilt(synthetic, reference_max_abs=2e-6, accepted_differences=True)
+    _shift_reference(synthetic, 1e-6)
+    loaded = frozen.load()
+    digest = frozen._sha256(path)
+    assert loaded.pickle_sha256 == digest != loaded.manifest["pickle_sha256"]
+    assert loaded.accepted_differences is True
+    assert 9e-7 < loaded.reference_max_abs < 1.1e-6
+    assert frozen.accepted_differences(digest) is True
+    with pytest.raises(frozen.FrozenMismatch, match="sidecar"):
+        frozen.accepted_differences("0" * 64)
+
+
+@pytest.mark.parametrize("clim", [None, "x", True, float("inf")])
+def test_a_sidecar_needs_a_finite_clim_tmax_difference(synthetic, clim):
+    path = _rebuilt(synthetic)
+    side = json.loads(frozen.sidecar_path().read_text()) | {"clim_tmax_max_abs": clim}
+    frozen.sidecar_path().write_text(json.dumps(side))
+    assert frozen._sha256(path) == side["pickle_sha256"]
+    with pytest.raises(frozen.FrozenMismatch, match="clim_tmax_max_abs"):
+        frozen.load()
+
+
+def _committed_files(directory) -> dict:
+    return {f.name: f.read_bytes() for f in sorted(directory.iterdir()) if f.is_file()}
+
+
+def test_a_refreeze_on_other_gbif_downloads_is_refused(synthetic, monkeypatch):
+    frozen.freeze()
+    before, pickle_bytes = _committed_files(synthetic), frozen.model_path().read_bytes()
+    monkeypatch.setattr(frozen, "_gbif", lambda: {"deliciosi": {"doi": "d2", "key": "k2"}})
+    with pytest.raises(frozen.TrainingMismatch) as refused:
+        frozen.freeze()
+    assert "GBIF" in str(refused.value)
+    assert "rovellons build table --gbif-deliciosi k" in str(refused.value)
+    assert "rovellons rebuild" in str(refused.value)
+    assert _committed_files(synthetic) == before
+    assert frozen.model_path().read_bytes() == pickle_bytes
+
+
+def test_a_refreeze_on_other_training_rows_is_refused(synthetic, monkeypatch):
+    frozen.freeze()
+    before = _committed_files(synthetic)
+    more = _rows(301, 1, date(2020, 9, 7))
+    monkeypatch.setattr(frozen, "_training_rows", lambda: more)
+    with pytest.raises(frozen.TrainingMismatch, match="training counts"):
+        frozen.freeze()
+    assert _committed_files(synthetic) == before
+
+
+def test_cli_freeze_m2_prints_the_refusal(synthetic, monkeypatch, capsys):
+    from rovellons import cli
+
+    frozen.freeze()
+    monkeypatch.setattr(frozen, "_training_rows", lambda: _rows(301, 1, date(2020, 9, 7)))
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["freeze", "m2"])
+    assert stop.value.code == 1
+    assert "rovellons build table" in capsys.readouterr().out
+
+
+def test_a_refreeze_on_the_same_inputs_goes_through(synthetic):
+    first = frozen.freeze()
+    second = frozen.freeze()
+    assert second["training"] == first["training"] and second["gbif"] == first["gbif"]
+
+
+def test_freeze_aoa_refuses_other_training_rows(synthetic, monkeypatch, capsys):
+    from rovellons import aoa, cli
+
+    frozen.freeze()
+    model = aoa.AOA(np.zeros(7), np.ones(7), np.zeros((2, 7)), 1.0, 1.5)
+    monkeypatch.setattr(aoa, "fit", lambda rows: model)
+    cli.main(["freeze", "aoa"])
+    assert aoa.aoa_path().is_file()
+    aoa.aoa_path().unlink()
+    monkeypatch.setattr(frozen, "_training_rows", lambda: _rows(299, 1, date(2020, 9, 7)))
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["freeze", "aoa"])
+    assert stop.value.code == 1
+    assert "training counts" in capsys.readouterr().out
+    assert not aoa.aoa_path().exists()

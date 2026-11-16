@@ -99,6 +99,8 @@ def rb(world, stations, monkeypatch, tmp_path):
     world.rebuilt_calls = calls = []
     rows = _model_rows(300, 1, date(2020, 9, 7))
     monkeypatch.setattr(frozen, "_training_rows", lambda: rows)
+    training = {"seasons_max": 2022, "rows": 300, "presence_cell_weeks": int(rows["pres"].sum())}
+    frozen._write("manifest", frozen.manifest() | {"training": training})
     monkeypatch.setattr(frozen, "_stations", lambda: ["b", "a"])
     spy = lambda module, name, label, **kw: _spy(  # noqa: E731
         monkeypatch, calls, module, name, label, **kw
@@ -431,7 +433,49 @@ def test_logs_and_sidecar_are_strict_json_when_the_cells_differ(rb, monkeypatch)
     assert "cell sets differ" in log["comparison"]["clim_tmax_note"]
 
     accepted = rb.root.with_name("accepted")
-    rebuild.run(accepted, accept_differences=True)
-    side = _strict((accepted / "forecast" / "model" / "m2_model.rebuilt.json").read_text())
-    assert side["clim_tmax_max_abs"] is None and side["accepted_differences"] is True
-    _strict(next((accepted / "forecast" / "runs").glob("rebuild-*.json")).read_text())
+    with pytest.raises(rebuild.RebuildMismatch, match="clim_tmax"):
+        rebuild.run(accepted, accept_differences=True)
+    log = _strict(next((accepted / "forecast" / "runs").glob("rebuild-*.json")).read_text())
+    assert log["status"] == "mismatch" and log["accepted_differences"] is False
+    assert not (accepted / "forecast" / "model" / "m2_model.rebuilt.json").exists()
+    assert not (accepted / "forecast" / "model" / "m2_model.pkl").exists()
+
+
+# --- final review: --accept-differences bounds the cells; the AOA fit needs the pinned table -----
+
+
+def test_accept_differences_refuses_a_clim_tmax_difference_above_tolerance(rb, monkeypatch):
+    def shifted(*_a, **_k):
+        cells = frozen.cells().select("cell", "clim_tmax")
+        bump = np.where(np.arange(cells.height) == 0, 1e-6, 0.0)
+        cells.with_columns(pl.col("clim_tmax") + bump).write_parquet(
+            paths.processed() / "h3r7_folds.parquet"
+        )
+
+    monkeypatch.setattr(splits, "build", shifted)
+    with pytest.raises(rebuild.RebuildMismatch, match="clim_tmax"):
+        rebuild.run(rb.root, accept_differences=True)
+    (log,) = _logs(rb.root)
+    assert log["comparison"]["clim_tmax_max_abs"] == pytest.approx(1e-6)
+    assert "aoa_fit" not in rb.rebuilt_calls and "update" not in rb.rebuilt_calls
+
+
+def test_unacceptable_needs_a_bounded_clim_tmax_difference():
+    base = {"stations_equal": True, "reference_max_abs": 1e-6, "clim_tmax_max_abs": 0.0}
+    assert rebuild._unacceptable(base) is None
+    assert rebuild._unacceptable(base | {"clim_tmax_max_abs": frozen.REFERENCE_TOL}) is None
+    for clim in (None, 2 * frozen.REFERENCE_TOL):
+        assert "clim_tmax" in rebuild._unacceptable(base | {"clim_tmax_max_abs": clim})
+
+
+def test_rebuild_refuses_an_aoa_fit_on_other_training_rows(rb):
+    committed = frozen.manifest()
+    committed["training"]["rows"] = 299
+    frozen._write("manifest", committed)
+    with pytest.raises(frozen.TrainingMismatch, match="training counts"):
+        rebuild.run(rb.root)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "failed" and log["failed_step"] == "model_and_aoa"
+    assert "aoa_fit" not in rb.rebuilt_calls and "update" not in rb.rebuilt_calls
+    model = rb.root / "forecast" / "model"
+    assert not (model / "m2_model.pkl").exists() and not (model / "aoa.npz").exists()

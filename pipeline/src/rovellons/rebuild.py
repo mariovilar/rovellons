@@ -17,7 +17,10 @@ ones within ``frozen.REFERENCE_TOL``. Another machine pickles to other bytes [IN
 sidecar carries the rebuilt pickle's SHA-256 and ``frozen.load`` accepts it. A mismatch stops the
 run (``RebuildMismatch``) unless ``accept_differences``; the acceptance is then recorded in the
 sidecar and in the log, and the owner must log it in ``docs/research/changelog.md`` (the log's
-``reminder`` says so).
+``reminder`` says so). Acceptance covers only the reference predictions (at most
+``ACCEPT_MAX``): the stations must be equal and ``clim_tmax`` within ``REFERENCE_TOL`` on the same
+cells. Before the pickle and the AOA are written, ``frozen.check_training`` checks that the
+table's GBIF keys and training counts are the committed manifest's.
 
 A log ``forecast/runs/rebuild-<run_id>.json`` is written in every outcome: the steps with seconds
 and peak resident memory so far, the comparison (with the five largest reference differences when
@@ -125,6 +128,9 @@ def _unacceptable(comparison: dict) -> str | None:
     reference = comparison["reference_max_abs"]
     if reference is None or reference > ACCEPT_MAX:
         return f"the reference difference ({reference}) is not within {ACCEPT_MAX}"
+    clim = comparison["clim_tmax_max_abs"]
+    if clim is None or clim > frozen.REFERENCE_TOL:
+        return f"the clim_tmax difference ({clim}) is not within {frozen.REFERENCE_TOL}"
     return None
 
 
@@ -235,6 +241,7 @@ def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
         log["reminder"] = REMINDER
 
     with _step(log, "model_and_aoa"):
+        frozen.check_training(rows)  # the AOA is fitted on these rows; nothing written before
         _write_sidecar(_write_pickle(gam), comparison, log["accepted_differences"])
         aoa.save(aoa.fit(rows))
     with _step(log, "gbif_newest"):

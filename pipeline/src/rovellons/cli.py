@@ -381,6 +381,11 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import aoa, frozen
 
         train = frozen.training_rows()
+        try:
+            frozen.check_training(train)
+        except frozen.TrainingMismatch as refused:
+            print(refused)
+            raise SystemExit(1) from None
         model = aoa.fit(train)
         aoa.save(model)
         summary = {
@@ -392,7 +397,11 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "freeze":
         from rovellons import frozen
 
-        manifest = frozen.freeze()
+        try:
+            manifest = frozen.freeze()
+        except frozen.TrainingMismatch as refused:
+            print(refused)
+            raise SystemExit(1) from None
         cells = frozen.cells()
         print(json.dumps(manifest, indent=2))
         print(f"stations: {len(frozen.xema_stations())}")
