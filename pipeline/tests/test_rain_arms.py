@@ -237,6 +237,39 @@ def test_frozen_station_paths_use_the_frozen_cell_chunk(xema_root, monkeypatch):
     assert seen == [7]
 
 
+def test_research_paths_keep_the_default_chunk(xema_root, monkeypatch):
+    """``build_xema(stations=None)`` and ``interpolate_cells`` do not take the frozen chunk."""
+    import json
+
+    from rovellons import h10, paths
+
+    chosen = {"variant": "y", "n_event": 2.0, "n_amount": 3.0}
+    (paths.processed() / "h10_armb_calibration.json").write_text(json.dumps({"chosen": chosen}))
+    monkeypatch.setattr(h10, "MIN_DAYS", 100)
+    seen = []
+    original = rain_arms._interpolate
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("cell_chunk"))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(rain_arms, "_interpolate", spy)
+    rain_arms.build_xema(_day(120))
+    assert seen == [None]  # _interpolate then uses CHUNK
+    assert rain_arms.CHUNK == 1500 and rain_arms.FROZEN_CELL_CHUNK != rain_arms.CHUNK
+    seen.clear()
+    monkeypatch.setattr(rain_arms, "_cells", lambda: (None, np.zeros((1, 2)), np.zeros(1)))
+    monkeypatch.setattr(
+        rain_arms, "_station_inputs", lambda networks, period=None: ([], np.zeros((0, 1)), None)
+    )
+    monkeypatch.setattr(rain_arms, "calibrated_params", lambda: None)
+    monkeypatch.setattr(
+        rain_arms, "_interpolate", lambda *a, **kw: seen.append(kw.get("cell_chunk"))
+    )
+    rain_arms.interpolate_cells(("xema",))
+    assert seen == [None]
+
+
 def test_last_complete_day_ignores_thin_days(xema_root):
     from rovellons import paths
 

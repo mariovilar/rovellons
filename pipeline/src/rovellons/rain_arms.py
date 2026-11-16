@@ -23,9 +23,13 @@ CHUNK = 1500  # cells per interpolation call of the research paths (memory is no
 # Cells per call on the frozen-station path (``extend_xema``, ``build_xema(stations=[…])``): the
 # lever that bounds the rain step's memory, with bit-identical output (each cell is interpolated
 # alone [INF]). [DATA] 2026-11-14, macOS (Darwin 25.6.0, arm64), full build to 2026-07-31: peak RSS
-# 5.85 GB at 1500 cells and 3.19 GB at 500. [DATA] 2026-11-16, same machine, first real runs of
-# ``rovellons update``: peak RSS 6.17 to 7.24 GB, with ``extend_xema`` at 1500 cells (about 181
-# stations report in 2026, the most of the record) the largest stage at 5.41 GB.
+# 5.85 GB at 1500 cells and 3.19 GB at 500. [DATA] 2026-11-16, same machine, the whole
+# ``rovellons update`` process (``/usr/bin/time -l``): peak RSS 7.24 GB (``--full``, 922 s), 6.17 GB
+# and 6.65 GB (incremental runs) at 1500 cells; 4.78 GB after the change (incremental run, status
+# ``no-change``, same bundle hash as before); the ``--full`` run has not been re-measured since.
+# [DATA] 2026-11-16, same machine, ``extend_xema`` alone in its own process (``ru_maxrss``): 5.41 GB
+# at 1500 cells, 2.73 GB at 500, output file byte-identical. 181 of the 236 frozen stations
+# reported in October 2026 [DATA] (``data/raw/xema``, read 2026-11-13).
 FROZEN_CELL_CHUNK = 500
 
 
