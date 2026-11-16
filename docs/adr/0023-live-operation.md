@@ -152,7 +152,7 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
 | Forest cells | 3,387 in the bundle's `cells.json` (gate 3,387) |
 | `processed/final.json` | SHA-256 76363e7f…a74ef before and after; the final evaluation was not run |
 
-- **Memory:** the daily `update` peaked at 4.78 GB `[DATA]` (run 4, one run; runs 2 and 3 on the same code differed by 0.5 GB, so this leaves little margin under the design's about 5 GB); before the change to 500 cells per call it peaked at 6.17 to 6.65 GB (runs 2 and 3). `update --full` peaked at 7.44 GB (run 5, one run). The 500-cell change did not lower it (7.24 GB in run 1, 7.44 GB in run 5). `[INF]` The final review's reading of the code points at `forecast.rows`, called once per season (open point 8); not measured. Run 5 ran with code at 82e01cf; ad1dc93, made while it ran, changes only a comment and a test.
+- **Memory:** the daily `update` peaked at 4.78 GB `[DATA]` (run 4, one run; runs 2 and 3 on the same code differed by 0.5 GB, so this leaves little margin under the design's about 5 GB); before the change to 500 cells per call it peaked at 6.17 to 6.65 GB (runs 2 and 3). `update --full` peaked at 7.44 GB (run 5, one run). The 500-cell change did not lower it (7.24 GB in run 1, 7.44 GB in run 5). `[INF]` The final review's reading of the code points at `forecast.rows`, called about 58 times in a full run (once per season in the baseline pass and once per season predicted; open point 8); not measured. Run 5 ran with code at 82e01cf; ad1dc93, made while it ran, changes only a comment and a test.
 
 ## Alternatives considered
 
