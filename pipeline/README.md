@@ -43,7 +43,11 @@ env -u VIRTUAL_ENV uv run --project pipeline pytest pipeline/tests
 | JSON Schemas of the bundle | `rovellons contract export` | committed `contracts/bundle/*.schema.json` | none |
 | Rebuild the whole state from public sources into a new, empty data root. Exit code 3 when the refit misses the frozen reference, 2 when the final update is blocked | `rovellons rebuild --root PATH [--accept-differences] [--chunk-days N]` | everything under `PATH` | GBIF (`.env`), Earth Data Hub and CDS as above |
 
-`update --today` moves only the date logic; `computed_at` keeps the real clock. On a new data root the first runs go `freeze m2` → `freeze aoa` → `update` (it writes the hindcast and the live files, then blocks without `bands.json`) → `freeze bands` → `update`. `--accept-differences` accepts a reference difference of at most 0.001 and must be logged in [the changelog](../docs/research/changelog.md).
+`update --today` moves only the date logic; `computed_at` keeps the real clock.
+
+The frozen files are committed, so `freeze m2` and `freeze aoa` refuse unless the weekly table names the committed manifest's two GBIF download keys and has its training counts (8,143 rows, 287 presence cell-weeks); `update` builds the table from the newest downloads, so build it pinned first: `rovellons build table --gbif-deliciosi 0011478-261023074918325 --gbif-fungi 0011477-261023074918325` (ADR-0023, decision 1). On the local data root the table was built by `update` from those same two downloads, so the guard passes today (final review, 2026-11-16); after the first new GBIF download it refuses, as intended. A new data root is made with `rovellons rebuild --root PATH`, which builds the table pinned. After a re-freeze, `update` makes a full run, and `freeze bands` must run again after it (the bands come from the hindcast). `--accept-differences` accepts a reference difference of at most 0.001, only with equal stations and cells, and must be logged in [the changelog](../docs/research/changelog.md).
+
+`update` blocks (exit 2) when a live file listed in the previous bundle is missing or changed: restore the file. The check compares with the previous bundle's `live_sha256`, so deleting the bundle would get past it without restoring anything. A standalone `rovellons bundle` needs `forecast/model/store_provenance.json`, written by the first full `update`.
 
 GBIF archives are converted once to `<key>.parquet` next to the zip (zstd, all columns as strings) and the extracted CSV is deleted.
 

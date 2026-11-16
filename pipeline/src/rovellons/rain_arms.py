@@ -243,8 +243,11 @@ def station_rain() -> pl.DataFrame:
 
     The daily mirror (``stations.xema_daily``, source ``daily``) plus the sub-daily day totals
     (source ``subdaily``) for station-days the mirror lacks and whose date is after
-    ``FROZEN_END``; the mirror's value wins, and days up to ``FROZEN_END`` are never filled, so
-    the frozen product stays as built. One row per station and date.
+    ``FROZEN_END``; the mirror's value wins, and days up to ``FROZEN_END`` are never filled from
+    the sub-daily data. This does not keep every frozen day of ``rain_xema.nc`` as built: the
+    first ``extend_xema`` from ``FROZEN_END`` recomputed the frozen build's last ``REVISE_DAYS``
+    days once, with complete smoothing windows (ADR-0023, decision 2). One row per station and
+    date.
     """
     from rovellons.ingest import xema
 
