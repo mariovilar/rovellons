@@ -21,6 +21,10 @@ from rovellons.ingest import era5land
 
 PUSH_LOGIT = 0.2
 PRED_CHUNK_ROWS = 400_000
+# Days before a week's Monday that its inputs read (plan 4, Task 1b): the 14-day temperature means
+# (``weather.daily_features``) and the 28-day rain sum end on the cutoff, the Sunday before.
+TEMP_DAYS = 14
+RAIN_DAYS = 28
 INPUTS = ("tmax_14d", "tmin_14d", "p_28d", "p_oct", "clim_tmax")
 ROW_COLUMNS = (
     "cell",
@@ -81,11 +85,28 @@ def _counts(first_week: date, last_week: date, cells: pl.DataFrame) -> pl.DataFr
     )
 
 
+def _rain_days(first_week: date, last_week: date) -> tuple[date, date]:
+    """The days of rain weeks ``first_week`` … ``last_week`` need (``rain_arms.rain_features``):
+    from the first cutoff's 28-day window or 1 August of its season (``p_season``, ``p_oct``),
+    whichever is earlier, to the last cutoff. Later cutoffs start their windows later."""
+    cutoff = first_week - timedelta(days=1)
+    season = cutoff.year - (cutoff.month < weather.SEASON_START_MONTH)
+    season_start = date(season, weather.SEASON_START_MONTH, 1)
+    return min(first_week - timedelta(days=RAIN_DAYS), season_start), last_week - timedelta(days=1)
+
+
 def _with_rain(rows: pl.DataFrame, first_week: date, last_week: date) -> pl.DataFrame:
-    """``rows`` with M2's XEMA rain inputs (``m2.with_xema_rain``, read once and checked)."""
-    days, rain, cells = m2.xema_daily()
-    need_first = first_week - timedelta(days=28)  # the first 28-day window
-    need_last = last_week - timedelta(days=1)  # the last cutoff
+    """``rows`` with M2's XEMA rain inputs, computed as ``m2.with_xema_rain`` does but on the
+    days ``_rain_days`` only, read once and checked.
+
+    The sums are differences of running sums started on the window's first day instead of the
+    file's. Both are exact, so they agree, while a running sum needs at most the 53 bits of a
+    float64 [INF]: in ``rain_xema.nc`` of 2026-11-16 every value is a multiple of 2^-29 mm and
+    the largest cell total is 48,938 mm, 45 bits [DATA]."""
+    need_first, need_last = _rain_days(first_week, last_week)
+    days, rain, cells = m2.xema_daily(need_first, need_last)
+    if not days:
+        raise ValueError(f"rain_xema.nc has no day from {need_first} to {need_last}")
     if days[-1] < need_last:
         raise ValueError(
             f"rain_xema.nc ends on {days[-1]}; week {last_week} needs rain to {need_last}"
@@ -131,18 +152,28 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
     """One row per frozen cell × week, weeks ``first_week`` … ``last_week`` (Mondays).
 
     Cells are exactly ``frozen.cells()`` in their sorted order, within each week; rows are sorted
-    by week, then cell. Temperatures come from ``era5land.load_daily()`` through the cell → point
+    by week, then cell. Temperatures come from ``era5land.load_daily`` through the cell → point
     map, rain from ``rain_xema.nc``, ``clim_tmax`` from ``frozen.cells()``. The counts are the
     table's, and 0 where the table has no row (weeks after its last week, or a frozen cell the
-    table lacks). Rain is ``m2.with_xema_rain``'s, with the file read once and checked. Raises
-    ``ValueError`` when the weather or the rain do not reach the Sunday before ``last_week``, when
-    a frozen cell has no grid point, when a cell-week has no weather row, or when a model input
-    is missing.
+    table lacks). Rain is ``m2.with_xema_rain``'s, read once and checked. Raises ``ValueError``
+    when the weather or the rain do not reach the Sunday before ``last_week``, when a frozen cell
+    has no grid point, when a cell-week has no weather row, or when a model input is missing.
+
+    Only the days the weeks need are read (plan 4, Task 1b; ADR-0023 open point 8): weather from
+    ``TEMP_DAYS`` before ``first_week``, rain from ``_rain_days``, both to the last cutoff.
+    [DATA] 2026-11-17, data clone, macOS arm64: the 14-day temperature means equal those of the
+    whole history bit for bit (seasons 1996, 2010, 2026, leads of 14, 15 and 21 days); the
+    predictions of those seasons equal the stored hindcast of 2026-11-16 bit for bit (all
+    columns); one call's peak RSS fell from 4.53, 3.99 and 3.81 GB to 0.78, 0.89 and 0.64 GB.
     """
     if first_week.isoweekday() != 1 or last_week.isoweekday() != 1 or last_week < first_week:
         raise ValueError("weeks are identified by their Monday, first_week <= last_week")
     cells = frozen.cells().select("cell", "clim_tmax")
-    daily, _ = era5land.load_daily()
+    daily, _ = era5land.load_daily(
+        first_week - timedelta(days=TEMP_DAYS), last_week - timedelta(days=1)
+    )
+    if daily.is_empty():
+        raise ValueError("weather data do not cover every requested week")
     point_weeks = weather.point_week_features(daily, first_week, last_week).select(
         "point_id", "week_start", "iso_week", "tmax_14d", "tmin_14d"
     )

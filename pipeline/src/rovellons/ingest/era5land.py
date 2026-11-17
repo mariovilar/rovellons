@@ -383,37 +383,104 @@ def _to_long(da: xr.DataArray, name: str) -> pl.DataFrame:
     ).with_columns(pl.col(name).fill_nan(None))
 
 
-def load_daily() -> tuple[pl.DataFrame, dict]:
+def _days(da: xr.DataArray) -> np.ndarray:
+    """The UTC days of ``da``'s time axis (``datetime64[D]``)."""
+    return da[_dims(da.to_dataset(name="v"))[0]].values.astype("datetime64[D]")
+
+
+def _days_between(da: xr.DataArray, first: date | None, last: date | None) -> xr.DataArray:
+    """``da`` on the days ``first`` … ``last`` (each optional, both inclusive)."""
+    if first is None and last is None:
+        return da
+    days = _days(da)
+    keep = np.ones(len(days), dtype=bool)
+    if first is not None:
+        keep &= days >= np.datetime64(first, "D")
+    if last is not None:
+        keep &= days <= np.datetime64(last, "D")
+    return da.isel({_dims(da.to_dataset(name="v"))[0]: keep})
+
+
+def _complete_points(arrays: dict[str, xr.DataArray]) -> tuple[pl.DataFrame, date]:
+    """The ``lat``, ``lon`` that the whole-period join of ``load_daily`` keeps (every value present
+    on every day all files share, after the same rounding of the coordinates) and the last shared
+    day, computed on the gridded arrays without building the long table [INF]."""
+    shared = functools.reduce(np.intersect1d, [_days(da) for da in arrays.values()])
+    masks = None
+    for name, da in arrays.items():
+        time, lat, lon = _dims(da.to_dataset(name="v"))
+        ok = da.isel({time: np.isin(_days(da), shared)}).notnull().all(time).transpose(lat, lon)
+        yy, xx = np.meshgrid(ok[lat].values, ok[lon].values, indexing="ij")
+        mask = pl.DataFrame(
+            {
+                "lat": np.round(yy.ravel().astype(float), 1),
+                "lon": np.round(xx.ravel().astype(float), 1),
+                name: ok.values.ravel(),
+            }
+        )
+        masks = mask if masks is None else masks.join(mask, on=["lat", "lon"], how="inner")
+    complete = masks.filter(pl.all_horizontal(list(arrays))).select("lat", "lon")
+    return complete, shared[-1].astype(object)
+
+
+def load_daily(first: date | None = None, last: date | None = None) -> tuple[pl.DataFrame, dict]:
     """One row per grid point and day: p_mm, tmax_c, tmin_c. Sea points are dropped.
 
     Days after ``edh_end()`` come from ``cds_tail.nc`` when it exists (``cds.fetch_tail``); the
     provenance then has a ``tail`` entry. Days up to ``edh_end()`` always come from the Earth
     Data Hub files. Returns the table and a provenance dict.
+
+    With ``first`` and/or ``last`` only the days ``first`` … ``last`` (inclusive) become rows: the
+    rows of the whole table on those days, with the same points (those complete over the whole
+    period, found on the gridded arrays) and the same checks of the tail. The provenance's
+    ``first_day`` and ``last_day`` are then those of the returned rows. A process that only loads
+    the whole table peaks at 3.90 GB of resident memory [DATA] (2026-11-17, macOS arm64, 622
+    points, 1996-08-01 to 2026-11-10); a forecast call needs a few hundred days (plan 4, Task 1b).
     """
+    window = first is not None or last is not None
     raw = paths.raw("era5land")
     tp_ds = xr.open_dataset(raw / "edh_tp_daily.nc", engine="h5netcdf")
-    p = _to_long(tp_ds["tp"], "p_mm").with_columns((pl.col("p_mm") * 1000).clip(lower_bound=0))
+    p = _to_long(_days_between(tp_ds["tp"], first, last), "p_mm").with_columns(
+        (pl.col("p_mm") * 1000).clip(lower_bound=0)
+    )
     with xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as t_ds:
         t_attrs = dict(t_ds.attrs)
+        if window:
+            complete, edh_last = _complete_points(
+                {"p_mm": tp_ds["tp"], "tmax_c": t_ds["tmax"], "tmin_c": t_ds["tmin"]}
+            )
         temps = [
-            _to_long(t_ds[short].load(), f"{short}_c").with_columns(pl.col(f"{short}_c") - 273.15)
+            _to_long(_days_between(t_ds[short], first, last).load(), f"{short}_c").with_columns(
+                pl.col(f"{short}_c") - 273.15
+            )
             for short in ("tmax", "tmin")
         ]
     df = p.join(temps[0], on=["date", "lat", "lon"], how="inner").join(
         temps[1], on=["date", "lat", "lon"], how="inner"
     )
-    # Sea points have no ERA5-Land values; keep only points complete over the whole period.
-    complete = (
-        df.group_by("lat", "lon")
-        .agg(pl.all_horizontal(pl.col("p_mm", "tmax_c", "tmin_c").is_not_null()).all().alias("ok"))
-        .filter("ok")
-        .drop("ok")
-    )
+    if not window:
+        # Sea points have no ERA5-Land values; keep only points complete over the whole period.
+        complete = (
+            df.group_by("lat", "lon")
+            .agg(
+                pl.all_horizontal(pl.col("p_mm", "tmax_c", "tmin_c").is_not_null())
+                .all()
+                .alias("ok")
+            )
+            .filter("ok")
+            .drop("ok")
+        )
     df = df.join(complete, on=["lat", "lon"], how="semi")
+    if not window:
+        edh_last = df["date"].max()
     tail_prov = None
     if (raw / TAIL_FILE).exists():
-        tail, tail_prov = _tail_rows(raw / TAIL_FILE, tp_ds, df["date"].max(), complete)
+        tail, tail_prov = _tail_rows(raw / TAIL_FILE, tp_ds, edh_last, complete)
         if tail is not None:
+            if first is not None:
+                tail = tail.filter(pl.col("date") >= first)
+            if last is not None:
+                tail = tail.filter(pl.col("date") <= last)
             df = pl.concat([df, tail.select(df.columns)])
     df = df.with_columns(
         pl.Series("point_id", point_id(df["lat"].to_numpy(), df["lon"].to_numpy()))

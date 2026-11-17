@@ -119,6 +119,21 @@ def _fake_table(w: World):
     return build
 
 
+def _mock_daily(monkeypatch, w: World, daily: pl.DataFrame) -> None:
+    """``era5land.load_daily`` over ``daily`` up to ``w.weather_end``, on the days ``first`` …
+    ``last`` when given."""
+
+    def load(first=None, last=None):
+        keep = pl.col("date") <= w.weather_end
+        if first is not None:
+            keep &= pl.col("date") >= first
+        if last is not None:
+            keep &= pl.col("date") <= last
+        return daily.filter(keep), {}
+
+    monkeypatch.setattr(era5land, "load_daily", load)
+
+
 @pytest.fixture
 def world(frozen_dir, monkeypatch, gam, daily) -> World:
     w = World()
@@ -174,9 +189,7 @@ def world(frozen_dir, monkeypatch, gam, daily) -> World:
 
     monkeypatch.setattr(weather, "FIRST_WEEK", FIRST_WEEK)
     monkeypatch.setattr(update, "_now", lambda: w.now)
-    monkeypatch.setattr(
-        era5land, "load_daily", lambda: (daily.filter(pl.col("date") <= w.weather_end), {})
-    )
+    _mock_daily(monkeypatch, w, daily)
     monkeypatch.setattr(era5land, "weather_end", lambda: w.weather_end)
     monkeypatch.setattr(era5land, "edh_end", lambda: w.edh_end)
     monkeypatch.setattr(rain_arms, "last_complete_day", lambda *a, **k: w.rain_end)
@@ -733,9 +746,7 @@ def test_a_live_file_keeps_its_bytes_when_its_hindcast_changes(world, daily, mon
         .otherwise(pl.col("tmax_c"))
         .alias("tmax_c")
     )
-    monkeypatch.setattr(
-        era5land, "load_daily", lambda: (warmer.filter(pl.col("date") <= world.weather_end), {})
-    )
+    _mock_daily(monkeypatch, world, warmer)
     log = _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
     assert 2026 in log["seasons_recomputed"] and log["live_written"] == []
     new_hind = pl.read_parquet(fs.hindcast_path(2026)).filter(pl.col("week_start") == week)

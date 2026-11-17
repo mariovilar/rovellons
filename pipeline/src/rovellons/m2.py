@@ -13,7 +13,7 @@ steps read M2's smooths and penalties through ``spec``.
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import numpy as np
 import polars as pl
@@ -27,9 +27,14 @@ SCHEMES = {"spatial": "spatial_fold", "environmental": "env_fold", "season": "se
 MONTHS = baselines.PRIMARY_MONTHS
 
 
-def xema_daily() -> tuple[list, np.ndarray, np.ndarray]:
-    """Daily XEMA rain per cell (days × cells) and the cell ids."""
+def xema_daily(
+    first: date | None = None, last: date | None = None
+) -> tuple[list, np.ndarray, np.ndarray]:
+    """Daily XEMA rain per cell (days × cells) and the cell ids; with ``first`` and/or ``last``
+    only the days ``first`` … ``last`` (inclusive) of the file are read."""
     with xr.open_dataset(paths.processed() / rain_arms.XEMA_FILE, engine="h5netcdf") as ds:
+        if first is not None or last is not None:
+            ds = ds.sel(date=slice(first and str(first), last and str(last)))
         days = [d.astype("datetime64[D]").item() for d in ds.date.values]
         return days, ds.p_mm.values.astype(float), ds.cell.values
 

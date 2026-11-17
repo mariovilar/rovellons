@@ -341,6 +341,51 @@ def test_load_daily_fails_on_a_gap_between_edh_and_tail(data_root):
         era5land.load_daily()
 
 
+# --- a window of days (plan 4, Task 1b: the forecast reads only the days it needs) ---
+
+
+def _between(df: pl.DataFrame, first: date, last: date) -> pl.DataFrame:
+    return df.filter(pl.col("date").is_between(first, last))
+
+
+def test_load_daily_window_equals_the_whole_table_on_its_days(data_root):
+    whole, _ = era5land.load_daily()
+    first, last = date(1997, 1, 10), date(1997, 2, 20)
+    part, prov = era5land.load_daily(first, last)
+    assert part.height and part.equals(_between(whole, first, last))
+    assert prov["first_day"] == "1997-01-10" and prov["last_day"] == "1997-02-20"
+    assert prov["points"] == whole["point_id"].n_unique()
+
+
+def test_load_daily_window_keeps_the_points_complete_over_the_whole_period(data_root):
+    raw = data_root / "raw" / "era5land"
+    with xr.open_dataset(raw / "edh_t2m_daily.nc", engine="h5netcdf") as ds:
+        t = ds.load()
+    t["tmin"][5, 1, 1] = np.nan  # 1996-08-06 at one land point, long before the window
+    t.to_netcdf(raw / "edh_t2m_daily.nc", engine="h5netcdf")
+    whole, _ = era5land.load_daily()
+    first, last = date(1997, 2, 1), date(1997, 2, 28)
+    part, _ = era5land.load_daily(first, last)
+    assert part.equals(_between(whole, first, last))
+    assert part["point_id"].n_unique() == whole["point_id"].n_unique()
+
+
+def test_load_daily_window_takes_tail_days_and_still_checks_the_tail(data_root):
+    _write_tail(data_root, "1997-03-25", "1997-04-05", dk=0.2)
+    whole, _ = era5land.load_daily()
+    first, last = date(1997, 3, 20), date(1997, 4, 3)
+    part, prov = era5land.load_daily(first, last)
+    assert part.equals(_between(whole, first, last))
+    assert prov["tail"]["last"] == "1997-04-05"
+
+    def hole(ds):
+        ds["tmax"][3, 1, 1] = np.nan  # 1997-04-03 at one land point
+
+    _write_tail(data_root, "1997-03-31", "1997-04-05", mutate=hole)
+    with pytest.raises(ValueError, match=r"1 grid point.*1997-04-03"):
+        era5land.load_daily(date(1997, 1, 1), date(1997, 1, 31))
+
+
 def test_tail_overlap_flags_large_difference(data_root):
     _write_tail(data_root, "1997-03-25", "1997-04-05", dk=0.3, dtp=0.001)
     out = era5land.tail_overlap()

@@ -9,7 +9,7 @@ import pytest
 import xarray as xr
 from pygam import LogisticGAM, l, s
 
-from rovellons import forecast, frozen, models, paths, rain_arms, weather
+from rovellons import forecast, frozen, grid, m2, models, paths, rain_arms, weather
 from rovellons.ingest import era5land
 
 pytestmark = pytest.mark.filterwarnings("ignore:Bitwise inversion:DeprecationWarning:pygam")
@@ -95,12 +95,19 @@ def _daily() -> pl.DataFrame:
 
 
 def _cell_point(cells: list[int]) -> pl.DataFrame:
-    return pl.DataFrame(
+    """The cell → point map ``table.build`` writes for ``cells`` and the points ``POINTS``."""
+    points = pl.DataFrame(
         {
-            "cell": pl.Series(cells, dtype=pl.UInt64),
-            "point_id": pl.Series([1 + i % 2 for i in range(len(cells))], dtype=pl.Int64),
+            "point_id": pl.Series(list(POINTS), dtype=pl.Int64),
+            "lat": [lat for lat, _ in POINTS.values()],
+            "lon": [lon for _, lon in POINTS.values()],
         }
     )
+    return grid.cell_point_map(np.array(cells, dtype=np.uint64), points)
+
+
+def _point_of(cell: int) -> int:
+    return _cell_point([cell])["point_id"].item()
 
 
 @pytest.fixture
@@ -127,9 +134,24 @@ def inputs(frozen_dir, monkeypatch):
     )
     table.write_parquet(out / "h3r7_week.parquet")
     _write_rain(WEATHER[1])
-    daily = _daily()
-    monkeypatch.setattr(era5land, "load_daily", lambda: (daily, {}))
+    _mock_daily(monkeypatch, _daily())
     return table
+
+
+def _mock_daily(monkeypatch, daily: pl.DataFrame, calls: list | None = None) -> None:
+    """``era5land.load_daily`` over ``daily``: the days ``first`` … ``last`` (each optional)."""
+
+    def load(first=None, last=None):
+        if calls is not None:
+            calls.append((first, last))
+        keep = pl.lit(True)
+        if first is not None:
+            keep &= pl.col("date") >= first
+        if last is not None:
+            keep &= pl.col("date") <= last
+        return daily.filter(keep), {}
+
+    monkeypatch.setattr(era5land, "load_daily", load)
 
 
 # --- weeks ----------------------------------------------------------------------------------
@@ -165,7 +187,9 @@ def test_rows_extend_past_the_table(inputs):
 def test_rows_inputs_follow_weather_and_rain(inputs):
     rows = forecast.rows(FIRST, date(2026, 11, 16))
     week = date(2026, 11, 16)
-    cell = CELLS[1]  # point 2
+    cell = CELLS[0]
+    point = _point_of(cell)
+    assert point == 2  # nearest to (41.2, 1.5)
     row = rows.filter((pl.col("cell") == cell) & (pl.col("week_start") == week)).row(0, named=True)
     with xr.open_dataset(paths.processed() / rain_arms.XEMA_FILE, engine="h5netcdf") as ds:
         p = ds.p_mm.sel(cell=cell, date=slice("2026-10-19", "2026-11-15")).values.astype(float)
@@ -173,10 +197,11 @@ def test_rows_inputs_follow_weather_and_rain(inputs):
     assert row["p_28d"] == pytest.approx(p.sum(), abs=1e-9)
     assert row["p_oct"] == pytest.approx(oct_p.sum(), abs=1e-9)
     daily = _daily().filter(
-        (pl.col("point_id") == 2) & pl.col("date").is_between(date(2026, 11, 2), date(2026, 11, 15))
+        (pl.col("point_id") == point)
+        & pl.col("date").is_between(date(2026, 11, 2), date(2026, 11, 15))
     )
     assert row["tmax_14d"] == pytest.approx(daily["tmax_c"].mean(), abs=1e-5)
-    assert row["clim_tmax"] == frozen.cells()["clim_tmax"][1]
+    assert row["clim_tmax"] == frozen.cells()["clim_tmax"][0]
 
 
 def test_rows_keep_only_frozen_cells(inputs):
@@ -212,7 +237,8 @@ def _drop_point_weeks(monkeypatch, keep: pl.Expr) -> None:
 def test_rows_fail_on_a_point_missing_one_sunday(inputs, monkeypatch):
     hole = (pl.col("point_id") == 1) & (pl.col("week_start") == date(2026, 10, 5))
     _drop_point_weeks(monkeypatch, ~hole)
-    with pytest.raises(ValueError, match=r"3 cell-weeks.*2026-10-05"):
+    assert sum(_point_of(c) == 1 for c in CELLS) == 4
+    with pytest.raises(ValueError, match=r"4 cell-weeks.*2026-10-05"):
         forecast.rows(FIRST, date(2026, 11, 16))
 
 
@@ -240,6 +266,64 @@ def test_rows_fail_on_unmapped_frozen_cell(inputs):
         forecast.rows(FIRST, date(2026, 11, 16))
 
 
+def test_rows_read_only_the_days_their_weeks_need(inputs, monkeypatch):
+    """Weather from 14 days before the first week (the 14-day temperature means) and rain from 1
+    August of the first cutoff's season (season and October totals) to the last cutoff: days
+    outside are never read, so holes there change nothing."""
+    last = date(2026, 11, 16)
+    clean = forecast.rows(FIRST, last)
+    reference = m2.with_xema_rain(clean.select("cell", "week_start"))  # the training code's
+    for col in ("p_28d", "p_oct"):
+        assert np.max(np.abs(clean[col].to_numpy() - reference[col].to_numpy())) <= 1e-9
+
+    weather_calls, rain_calls = [], []
+    holed = _daily().with_columns(
+        pl.when(pl.col("date") < date(2026, 8, 24)).then(None).otherwise("tmax_c").alias("tmax_c")
+    )
+    _mock_daily(monkeypatch, holed, weather_calls)
+    path = paths.processed() / rain_arms.XEMA_FILE
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        rain = ds.load()
+    rain["p_mm"].loc[{"date": slice("2026-07-01", "2026-07-31")}] = np.nan
+    rain.to_netcdf(path, engine="h5netcdf")
+    real = m2.xema_daily
+    monkeypatch.setattr(m2, "xema_daily", lambda *a: rain_calls.append(a) or real(*a))
+
+    rows = forecast.rows(FIRST, last)
+    assert weather_calls == [(date(2026, 8, 24), date(2026, 11, 15))]
+    assert rain_calls == [(date(2026, 8, 1), date(2026, 11, 15))]
+    assert rows.drop("p_28d", "p_oct").equals(clean.drop("p_28d", "p_oct"))
+    for col in ("p_28d", "p_oct"):
+        assert np.max(np.abs(rows[col].to_numpy() - clean[col].to_numpy())) <= 1e-9
+
+
+def test_rain_window_reaches_back_to_the_season_of_the_first_cutoff():
+    # the cutoff of a week starting on 1 August is 31 July, in the season before
+    assert forecast._rain_days(date(2022, 8, 1), date(2022, 8, 8)) == (
+        date(2021, 8, 1),
+        date(2022, 8, 7),
+    )
+    # 28 days before the first week is earlier than 1 August
+    assert forecast._rain_days(date(2026, 8, 3), date(2026, 8, 3)) == (
+        date(2026, 7, 6),
+        date(2026, 8, 2),
+    )
+    assert forecast._rain_days(date(2026, 9, 7), date(2026, 11, 16)) == (
+        date(2026, 8, 1),
+        date(2026, 11, 15),
+    )
+
+
+def test_xema_daily_reads_a_window(inputs):
+    days, rain, cells = m2.xema_daily()
+    first, last = date(2026, 8, 1), date(2026, 8, 31)
+    w_days, w_rain, w_cells = m2.xema_daily(first, last)
+    i, j = days.index(first), days.index(last) + 1
+    assert w_days == days[i:j]
+    assert np.array_equal(w_rain, rain[i:j]) and w_rain.dtype == np.float64
+    assert np.array_equal(w_cells, cells)
+
+
 def test_rows_fail_when_rain_ends_before_the_last_cutoff(inputs):
     _write_rain(date(2026, 11, 8))
     with pytest.raises(ValueError, match="2026-11-08"):
@@ -249,6 +333,8 @@ def test_rows_fail_when_rain_ends_before_the_last_cutoff(inputs):
 def test_rows_fail_when_weather_ends_before_the_last_cutoff(inputs):
     with pytest.raises(ValueError, match="weather data do not cover"):
         forecast.rows(FIRST, date(2026, 11, 23))
+    with pytest.raises(ValueError, match="weather data do not cover"):
+        forecast.rows(date(2026, 11, 30), date(2026, 11, 30))  # no day of the window
 
 
 # --- predictions ----------------------------------------------------------------------------
