@@ -260,10 +260,16 @@ def test_rows_fail_on_frozen_cells_absent_from_the_rain(inputs):
         forecast.rows(FIRST, date(2026, 11, 16))
 
 
-def test_rows_fail_on_unmapped_frozen_cell(inputs):
-    _cell_point([*CELLS[1:], EXTRA]).write_parquet(paths.processed() / "h3r7_cell_point.parquet")
-    with pytest.raises(ValueError, match="1 frozen cells"):
-        forecast.rows(FIRST, date(2026, 11, 16))
+def test_rows_do_not_need_every_frozen_cell_in_the_cell_point_file(inputs):
+    """The frozen path maps its cells itself, as ``table.build`` does (``grid.cell_point_map``
+    on the points with weather): a cell → point file without a frozen buffer cell, or no file,
+    changes nothing (ADR-0023 open point 2)."""
+    whole = forecast.rows(FIRST, date(2026, 11, 16))
+    path = paths.processed() / "h3r7_cell_point.parquet"
+    _cell_point([*CELLS[1:], EXTRA]).write_parquet(path)
+    assert forecast.rows(FIRST, date(2026, 11, 16)).equals(whole)
+    path.unlink()
+    assert forecast.rows(FIRST, date(2026, 11, 16)).equals(whole)
 
 
 def test_rows_read_only_the_days_their_weeks_need(inputs, monkeypatch):

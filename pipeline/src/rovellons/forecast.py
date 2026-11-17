@@ -16,7 +16,7 @@ import numpy as np
 import polars as pl
 from pygam.terms import Intercept, LinearTerm, SplineTerm, TensorTerm
 
-from rovellons import frozen, h10, m2, models, paths, splits, weather
+from rovellons import frozen, grid, h10, m2, models, paths, splits, weather
 from rovellons.ingest import era5land
 
 PUSH_LOGIT = 0.2
@@ -59,18 +59,19 @@ def last_forecast_week(weather_end: date) -> date:
 # --- rows -----------------------------------------------------------------------------------
 
 
-def _cell_points(cells: pl.DataFrame) -> pl.DataFrame:
-    """``cell``, ``point_id`` of the frozen cells; every frozen cell must have a point."""
-    cp = pl.read_parquet(
-        paths.processed() / "h3r7_cell_point.parquet", columns=["cell", "point_id"]
-    )
-    out = cells.select("cell").join(
-        cp.with_columns(pl.col("cell").cast(pl.UInt64)), on="cell", how="left"
-    )
-    missing = out["point_id"].null_count()
-    if missing:
-        raise ValueError(f"{missing} frozen cells have no ERA5-Land point in h3r7_cell_point")
-    return out
+def _cell_points(cells: pl.DataFrame, daily: pl.DataFrame) -> pl.DataFrame:
+    """``cell``, ``point_id`` of the frozen cells: each cell's nearest grid point among the points
+    of ``daily`` (``grid.cell_point_map``, the map ``table.build`` writes for its own cells).
+
+    Computed on each call, so the frozen path does not depend on ``h3r7_cell_point.parquet``
+    holding every frozen cell, which a newer GBIF download can break (ADR-0023 open point 2).
+    ``era5land.load_daily`` keeps the same points with or without a window of days. [DATA]
+    2026-11-17, data clone: 622 points in each window tried (seasons 1996, 2010, 2026) and in the
+    whole table; the map equals ``h3r7_cell_point.parquet`` on all 6,455 frozen cells; 0.07–0.09 s
+    per call.
+    """
+    points = daily.select("point_id", "lat", "lon").unique().sort("point_id")
+    return grid.cell_point_map(cells["cell"].to_numpy(), points).select("cell", "point_id")
 
 
 def _counts(first_week: date, last_week: date, cells: pl.DataFrame) -> pl.DataFrame:
@@ -153,11 +154,12 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
 
     Cells are exactly ``frozen.cells()`` in their sorted order, within each week; rows are sorted
     by week, then cell. Temperatures come from ``era5land.load_daily`` through the cell → point
-    map, rain from ``rain_xema.nc``, ``clim_tmax`` from ``frozen.cells()``. The counts are the
-    table's, and 0 where the table has no row (weeks after its last week, or a frozen cell the
-    table lacks). Rain is ``m2.with_xema_rain``'s, read once and checked. Raises ``ValueError``
-    when the weather or the rain do not reach the Sunday before ``last_week``, when a frozen cell
-    has no grid point, when a cell-week has no weather row, or when a model input is missing.
+    map of ``_cell_points``, rain from ``rain_xema.nc``, ``clim_tmax`` from ``frozen.cells()``.
+    The counts are the table's, and 0 where the table has no row (weeks after its last week, or a
+    frozen cell the table lacks). Rain is ``m2.with_xema_rain``'s, read once and checked. Raises
+    ``ValueError`` when the weather or the rain do not reach the Sunday before ``last_week``, when
+    a grid point of a frozen cell has no weather, when a cell-week has no weather row, or when a
+    model input is missing.
 
     Only the days the weeks need are read (plan 4, Task 1b; ADR-0023 open point 8): weather from
     ``TEMP_DAYS`` before ``first_week``, rain from ``_rain_days``, both to the last cutoff.
@@ -177,8 +179,8 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
     point_weeks = weather.point_week_features(daily, first_week, last_week).select(
         "point_id", "week_start", "iso_week", "tmax_14d", "tmin_14d"
     )
+    cell_points = _cell_points(cells, daily)
     del daily
-    cell_points = _cell_points(cells)
     no_weather = cell_points.join(point_weeks, on="point_id", how="anti")["point_id"].n_unique()
     if no_weather:
         raise ValueError(f"{no_weather} grid points of frozen cells have no weather")

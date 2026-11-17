@@ -17,7 +17,7 @@ from datetime import date, timedelta
 import numpy as np
 import polars as pl
 
-from rovellons import frozen, h10, interp, paths, stations, terrain, weather
+from rovellons import frozen, grid, h10, interp, paths, stations, terrain, weather
 
 CHUNK = 1500  # cells per interpolation call of the research paths (memory is not bounded)
 # Cells per call on the frozen-station path (``extend_xema``, ``build_xema(stations=[…])``): the
@@ -261,18 +261,25 @@ def station_rain() -> pl.DataFrame:
     return pl.concat([daily, extra.cast(daily.schema)])
 
 
-def _frozen_cell_inputs() -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
-    """The frozen study cells (sorted) with point coordinates and mean elevation."""
-    cp = pl.read_parquet(paths.processed() / "h3r7_cell_point.parquet")
-    elev = pl.read_parquet(paths.processed() / "h3r7_elevation.parquet")
+def _frozen_cell_inputs(centres: bool = False) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
+    """The frozen study cells (sorted) with point coordinates and mean elevation.
+
+    The coordinates come from ``h3r7_cell_point.parquet`` (``build_xema``, unchanged), or with
+    ``centres`` from the cells' H3 centres (``grid.centroids``, the values ``table.build`` writes
+    to that file), so ``extend_xema`` does not depend on the file holding every frozen cell
+    (ADR-0023 open point 2). [DATA] 2026-11-17, data clone: the centres equal the file's
+    ``cell_lat``, ``cell_lon`` bit for bit on all 6,455 frozen cells.
+    """
     cast = pl.col("cell").cast(pl.UInt64)
-    cells = (
-        frozen.cells()
-        .select("cell")
-        .join(cp.with_columns(cast), on="cell", how="left")
-        .join(elev.select(cast, "elev_mean_m"), on="cell", how="left")
-        .sort("cell")
-    )
+    cells = frozen.cells().select("cell")
+    if centres:
+        lat, lon = grid.centroids(cells["cell"].to_numpy())
+        cells = cells.with_columns(pl.Series("cell_lat", lat), pl.Series("cell_lon", lon))
+    else:
+        cp = pl.read_parquet(paths.processed() / "h3r7_cell_point.parquet")
+        cells = cells.join(cp.with_columns(cast), on="cell", how="left")
+    elev = pl.read_parquet(paths.processed() / "h3r7_elevation.parquet")
+    cells = cells.join(elev.select(cast, "elev_mean_m"), on="cell", how="left").sort("cell")
     missing = cells.filter(
         pl.col("cell_lat").is_null()
         | pl.col("cell_lon").is_null()
@@ -348,13 +355,14 @@ def extend_xema(end: date, revise_days: int = REVISE_DAYS) -> dict:
 
     Station rain is read through ``station_rain()``, so holes filled from the sub-daily data
     count; the file attribute ``subdaily_days`` (JSON list of ISO dates) lists the days where at
-    least one frozen station's value came from it.
+    least one frozen station's value came from it. The cells are placed at their H3 centres
+    (``_frozen_cell_inputs(centres=True)``), not read from ``h3r7_cell_point.parquet``.
     """
     import xarray as xr
 
     path = paths.processed() / XEMA_FILE
     prm = frozen.armb_params()
-    cells, cxy, cz = _frozen_cell_inputs()
+    cells, cxy, cz = _frozen_cell_inputs(centres=True)
     with xr.open_dataset(path, engine="h5netcdf") as ds:
         file_days = ds["date"].values.astype("datetime64[D]")
         if not np.array_equal(ds["cell"].values, cells["cell"].to_numpy()):

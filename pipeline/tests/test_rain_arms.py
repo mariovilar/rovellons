@@ -185,6 +185,28 @@ def test_frozen_cell_without_coordinates_is_an_error(xema_root):
         rain_arms.build_xema(_day(90), stations=xema_root)
 
 
+def test_extend_does_not_need_every_frozen_cell_in_the_cell_point_file(xema_root):
+    """``extend_xema`` places the frozen cells at their H3 centres itself (the coordinates
+    ``table.build`` writes): a cell → point file without a frozen buffer cell, or no file, gives
+    the same rain (ADR-0023 open point 2)."""
+    from rovellons import paths
+
+    rain_arms.build_xema(_day(90), stations=xema_root)
+    rain_arms.extend_xema(_day(120))
+    expected = _rain().copy()
+    cp = paths.processed() / "h3r7_cell_point.parquet"
+    full_map = pl.read_parquet(cp)
+    for drop in ("one cell", "the file"):
+        full_map.write_parquet(cp)  # build_xema still reads the file (research path)
+        rain_arms.build_xema(_day(90), stations=xema_root)
+        if drop == "one cell":
+            full_map.slice(1).write_parquet(cp)
+        else:
+            cp.unlink()
+        rain_arms.extend_xema(_day(120))
+        assert np.array_equal(_rain(), expected), drop
+
+
 def test_chunked_build_equals_single_build(xema_root):
     rain_arms.build_xema(_day(120), stations=xema_root)
     single = _rain()
