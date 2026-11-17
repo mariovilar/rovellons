@@ -168,7 +168,7 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
 
 ## Open points for the owner
 
-Points 2, 5, 8, 9 and 10 were decided on 2026-11-17: the owner left them to the controller of the engine session, so each is this project's choice `[INF]`, and the owner can change it. The other points stay open.
+Points 2, 5, 8, 9 and 10 were decided on 2026-11-17: the owner left them to the controller of the engine session and accepted the result the same day. Each remains this project's choice `[INF]`. The other points stay open.
 
 1. **`ACCEPT_MAX = 0.001`:** the largest reference difference `--accept-differences` may let through.
 2. **A frozen buffer cell can vanish from the cell → point map** `[INF]` (final review, 2026-11-16; likelihood not measured). A frozen cell of the 1 km buffer drops out of `h3r7_cell_point.parquet` when a newer GBIF download loses that cell's only kept presence. `extend_xema` and `forecast.rows` then raise, and every daily run fails until someone intervenes. Options: `table.build` unions its universe with the frozen cells, or the frozen path keeps its own cell → point map.
