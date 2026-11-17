@@ -8,14 +8,28 @@ the next step needs, so the whole chain runs in a fresh data root without a netw
 import json
 import os
 import re
-from datetime import date
+import shutil
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-from rovellons import aoa, cli, frozen, paths, rain_arms, rebuild, splits, table, terrain, update
+from rovellons import (
+    aoa,
+    bundle,
+    cli,
+    frozen,
+    paths,
+    rain_arms,
+    rebuild,
+    splits,
+    table,
+    terrain,
+    update,
+)
+from rovellons import forecast_store as fs
 from rovellons.ingest import boundary, dem, era5land, gbif, xema
 
 from . import test_update as tu
@@ -472,10 +486,111 @@ def test_rebuild_refuses_an_aoa_fit_on_other_training_rows(rb):
     committed = frozen.manifest()
     committed["training"]["rows"] = 299
     frozen._write("manifest", committed)
-    with pytest.raises(frozen.TrainingMismatch, match="training counts"):
+    with pytest.raises(rebuild.RebuildFailed, match="training counts") as stop:
         rebuild.run(rb.root)
+    assert isinstance(stop.value.__cause__, frozen.TrainingMismatch)
     (log,) = _logs(rb.root)
     assert log["status"] == "failed" and log["failed_step"] == "model_and_aoa"
+    assert "training counts" in log["reason"]
+    assert stop.value.log["run_id"] == log["run_id"]
     assert "aoa_fit" not in rb.rebuilt_calls and "update" not in rb.rebuilt_calls
     model = rb.root / "forecast" / "model"
     assert not (model / "m2_model.pkl").exists() and not (model / "aoa.npz").exists()
+
+
+def test_cli_rebuild_reports_a_training_mismatch_as_a_failed_step(rb, capsys):
+    committed = frozen.manifest()
+    committed["training"]["rows"] = 299
+    frozen._write("manifest", committed)
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["rebuild", "--root", str(rb.root)])
+    assert stop.value.code == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "failed" and out["failed_step"] == "model_and_aoa"
+    assert "training counts" in out["reason"]
+
+
+# --- --live-from: a rebuild keeps the live archive (ADR-0023 open point 10) ---------------------
+
+ARCHIVE_WEEK = "2026-09-07"
+
+
+def _archive(w: tu.World, tmp_path: Path) -> Path:
+    """A live archive as published on 2026-11-09: the store's ``live/`` and the ``manifest.json``
+    of the bundle written with it, from an update of the world's own data root."""
+    tu._run(w, date(2026, 11, 9), end=date(2026, 11, 8))
+    source = tmp_path / "archive"
+    shutil.copytree(fs.root() / "live", source / "live")
+    shutil.copy2(bundle.bundle_dir() / "manifest.json", source / "manifest.json")
+    w.rebuilt_calls.clear()
+    w.rain_end = w.weather_end = w.edh_end = date(2026, 11, 15)
+    w.now = datetime(2026, 11, 16, 8, tzinfo=UTC)
+    return source
+
+
+def _hashes(source: Path) -> dict[str, str]:
+    return json.loads((source / "manifest.json").read_text())["live_sha256"]
+
+
+def test_rebuild_live_from_copies_the_archive_and_writes_only_the_weeks_it_lacks(rb, tmp_path):
+    source = _archive(rb, tmp_path)
+    weeks = _hashes(source)
+    assert len(weeks) == 15 and min(weeks) == "2026-08-03" and max(weeks) == "2026-11-09"
+    before = {f.name: f.read_bytes() for f in (source / "live").iterdir()}
+    log = rebuild.run(rb.root, live_from=source)
+    assert log["status"] == "ok" and log["live_copied"] == sorted(weeks)
+    assert [s["step"] for s in log["steps"]][:2] == ["live_archive", "boundary_dem"]
+    live = rb.root / "forecast" / "live"
+    for name, data in before.items():
+        assert (live / name).read_bytes() == data, name
+    runs = rb.root / "forecast" / "runs"
+    final = json.loads((runs / f"{log['update']['run_id']}.json").read_text())
+    assert final["status"] == "published" and final["live_written"] == ["2026-11-16"]
+    published = _hashes(rb.root / "forecast" / "bundle")
+    assert {k: published[k] for k in weeks} == weeks
+
+
+def test_rebuild_without_live_from_copies_nothing(rb):
+    log = rebuild.run(rb.root)
+    assert log["live_copied"] is None
+    assert "live_archive" not in [s["step"] for s in log["steps"]]
+
+
+@pytest.mark.parametrize(
+    ("damage", "match"),
+    [
+        ("missing", rf"week {ARCHIVE_WEEK}.*missing"),
+        ("different", rf"week {ARCHIVE_WEEK}.*differ"),
+        ("unlisted", r"week 2026-11-16.*not in the manifest"),
+        ("no manifest", r"manifest\.json"),
+    ],
+)
+def test_rebuild_live_from_refuses_an_archive_that_does_not_match_its_manifest(
+    rb, tmp_path, damage, match
+):
+    source = _archive(rb, tmp_path)
+    target = source / "live" / f"week={ARCHIVE_WEEK}.parquet"
+    if damage == "missing":
+        target.unlink()
+    elif damage == "different":
+        target.write_bytes(target.read_bytes() + b"\0")
+    elif damage == "unlisted":
+        shutil.copy2(target, source / "live" / "week=2026-11-16.parquet")
+    else:
+        (source / "manifest.json").unlink()
+    with pytest.raises(rebuild.RebuildFailed, match=match) as stop:
+        rebuild.run(rb.root, live_from=source)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "failed" and log["failed_step"] == "live_archive"
+    assert stop.value.log["run_id"] == log["run_id"]
+    assert rb.rebuilt_calls == []  # refused before any step, so before the final update
+    live = rb.root / "forecast" / "live"
+    assert not live.exists() or not any(live.iterdir())
+
+
+def test_cli_rebuild_passes_live_from(rb, tmp_path, capsys):
+    source = _archive(rb, tmp_path)
+    cli.main(["rebuild", "--root", str(rb.root), "--live-from", str(source)])
+    assert json.loads(capsys.readouterr().out)["status"] == "ok"
+    for f in (source / "live").iterdir():
+        assert (rb.root / "forecast" / "live" / f.name).read_bytes() == f.read_bytes()

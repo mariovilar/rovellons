@@ -175,6 +175,12 @@ def main(argv: list[str] | None = None) -> None:
         help="days per interpolation chunk of the rain step (default: rebuild.CHUNK_DAYS); "
         "not a memory bound (the cells per call, rebuild.CELL_CHUNK, are) [DATA]",
     )
+    rb.add_argument(
+        "--live-from",
+        type=Path,
+        help="a live archive to keep: PATH/live/ and the manifest.json of the bundle it was "
+        "published with, checked against its live_sha256 and copied in first",
+    )
     bd = sub.add_parser("bundle", help="write and validate the web data bundle")
     bd.add_argument("--validate-only", action="store_true", help="only validate the bundle")
     ct = sub.add_parser("contract", help="the bundle's JSON Schemas (contracts/bundle/)")
@@ -364,10 +370,14 @@ def main(argv: list[str] | None = None) -> None:
                 args.root,
                 accept_differences=args.accept_differences,
                 chunk_days=args.chunk_days or rebuild.CHUNK_DAYS,
+                live_from=args.live_from,
             )
         except rebuild.RebuildMismatch as mismatch:
             print(json.dumps(rebuild.summary(mismatch.log)))
             raise SystemExit(3) from None
+        except rebuild.RebuildFailed as failed:
+            print(json.dumps(rebuild.summary(failed.log)))
+            raise SystemExit(1) from None
         except update.UpdateBlocked as blocked:
             blocked_summary = {"status": "blocked", "update_run_id": blocked.log.get("run_id")}
             print(json.dumps(blocked_summary | {"reason": str(blocked)}))

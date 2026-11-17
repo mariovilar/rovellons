@@ -11,6 +11,14 @@ reference; 10. the rebuilt pickle, its sidecar ``m2_model.rebuilt.json`` and the
 downloads for both queries (requested together; ``gbif.fetch`` waits for each); 12.
 ``update.run(full=True)``.
 
+With ``live_from`` (``--live-from PATH``) a step 0 copies the live archive in (``copy_live``):
+``PATH/live/`` is checked against the ``live_sha256`` of ``PATH/manifest.json``, the bundle
+manifest it was published with, and copied write-once. A week the manifest lists without its file,
+a file with another SHA-256 and a file the manifest does not list each stop the run before any
+other step. The final update then writes live files only for the weeks the archive lacks
+(``update._live`` skips existing ones), so the copied files stay byte-identical (ADR-0023 open
+point 10). It runs first so that a wrong archive costs seconds, not the whole rebuild [INF].
+
 The gate is the comparison (``compare``): the refit's predictions on the frozen reference rows,
 the study cells' ``clim_tmax`` (the folds file) and the XEMA station list must equal the frozen
 ones within ``frozen.REFERENCE_TOL``. Another machine pickles to other bytes [INF], so the
@@ -20,7 +28,8 @@ sidecar and in the log, and the owner must log it in ``docs/research/changelog.m
 ``reminder`` says so). Acceptance covers only the reference predictions (at most
 ``ACCEPT_MAX``): the stations must be equal and ``clim_tmax`` within ``REFERENCE_TOL`` on the same
 cells. Before the pickle and the AOA are written, ``frozen.check_training`` checks that the
-table's GBIF keys and training counts are the committed manifest's.
+table's GBIF keys and training counts are the committed manifest's; its ``TrainingMismatch``, like
+a ``LiveArchiveMismatch``, is logged as a failed step and raised as ``RebuildFailed``.
 
 A log ``forecast/runs/rebuild-<run_id>.json`` is written in every outcome: the steps with seconds
 and peak resident memory so far, the comparison (with the five largest reference differences when
@@ -33,17 +42,18 @@ import math
 import os
 import pickle
 import resource
+import shutil
 import sys
 import time
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 from pygam import LogisticGAM
 
-from rovellons import aoa, frozen, paths, rain_arms, splits, table, terrain, update
+from rovellons import aoa, bundle, frozen, paths, rain_arms, splits, table, terrain, update
 from rovellons import forecast_store as fs
 from rovellons.ingest import boundary, dem, era5land, gbif, xema
 
@@ -75,6 +85,20 @@ class RebuildMismatch(Exception):
     def __init__(self, reason: str, log: dict):
         super().__init__(reason)
         self.log = log
+
+
+class RebuildFailed(Exception):
+    """A guard refused a step: the freeze guard's ``frozen.TrainingMismatch`` or a ``--live-from``
+    archive that does not match its manifest (``LiveArchiveMismatch``, the cause). ``log`` is the
+    written run log, with ``status = "failed"`` and the step in ``failed_step``."""
+
+    def __init__(self, reason: str, log: dict):
+        super().__init__(reason)
+        self.log = log
+
+
+class LiveArchiveMismatch(ValueError):
+    """The live archive of ``--live-from`` does not match the bundle manifest it came with."""
 
 
 def _peak_rss_bytes() -> int:
@@ -192,7 +216,68 @@ def _write_sidecar(pickle_path: Path, comparison: dict, accepted: bool) -> None:
     frozen.sidecar_path().write_text(json.dumps(sidecar, indent=2, allow_nan=False) + "\n")
 
 
-def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
+def _live_files(directory: Path) -> dict[str, Path]:
+    """The live files in ``directory`` by ISO week, named as the store names them
+    (``forecast_store.live_path``); dot files are ignored, any other name is an error."""
+    if not directory.is_dir():
+        return {}
+    files = {}
+    for f in sorted(directory.iterdir()):
+        if f.name.startswith("."):
+            continue
+        try:
+            week = date.fromisoformat(f.name.removeprefix("week=").removesuffix(".parquet"))
+        except ValueError:
+            week = None
+        if week is None or fs.live_path(week).name != f.name:
+            raise LiveArchiveMismatch(f"unexpected file in the live archive: {f.name}")
+        files[week.isoformat()] = f
+    return files
+
+
+def copy_live(source: Path) -> list[str]:
+    """Copy the live archive ``source/live`` into the store, checked against the ``live_sha256`` of
+    ``source/manifest.json``, the bundle manifest it was published with (ADR-0023 open point 10).
+
+    Every week the manifest lists must have its file with that SHA-256, and every file must be
+    listed; otherwise ``LiveArchiveMismatch`` names the weeks and nothing is copied. Each file is
+    copied write-once (``forecast_store._publish_new``) and the copy is checked again. Returns the
+    weeks copied (ISO dates).
+    """
+    try:
+        expected = bundle.manifest_live_sha256(source)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise LiveArchiveMismatch(
+            f"manifest.json of the live archive is unreadable: {exc}"
+        ) from exc
+    if expected is None:
+        raise LiveArchiveMismatch(f"no manifest.json in the live archive {source}")
+    files = _live_files(source / "live")
+    problems = [f"week {k}: live file missing" for k in sorted(set(expected) - set(files))]
+    problems += [
+        f"week {k}: live file differs from the manifest's SHA-256"
+        for k in sorted(set(expected) & set(files))
+        if update._sha256(files[k]) != expected[k]
+    ]
+    problems += [
+        f"week {k}: live file not in the manifest" for k in sorted(set(files) - set(expected))
+    ]
+    if problems:
+        raise LiveArchiveMismatch("live archive differs from its manifest: " + "; ".join(problems))
+    for key in sorted(expected):
+        dest = fs.live_path(date.fromisoformat(key))
+        fs._publish_new(lambda tmp, src=files[key]: shutil.copyfile(src, tmp), dest)
+        if update._sha256(dest) != expected[key]:
+            raise LiveArchiveMismatch(f"week {key}: the copied live file differs from its SHA-256")
+    return sorted(expected)
+
+
+def _steps(
+    log: dict, accept_differences: bool, chunk_days: int | None, live_from: Path | None
+) -> None:
+    if live_from is not None:
+        with _step(log, "live_archive"):
+            log["live_copied"] = copy_live(live_from)
     manifest = frozen.manifest()
     keys = {q: manifest["gbif"][q]["key"] for q in gbif.QUERIES}
 
@@ -261,7 +346,7 @@ def _steps(log: dict, accept_differences: bool, chunk_days: int | None) -> None:
         log["update"] = {"run_id": done["run_id"], "status": done["status"]}
 
 
-def _run(accept_differences: bool, chunk_days: int | None) -> dict:
+def _run(accept_differences: bool, chunk_days: int | None, live_from: Path | None) -> dict:
     log = {
         "run_id": fs.new_run_id(),
         "started": datetime.now(UTC).isoformat(),
@@ -271,13 +356,14 @@ def _run(accept_differences: bool, chunk_days: int | None) -> dict:
         "training": None,
         "comparison": None,
         "accepted_differences": False,
+        "live_copied": None,
         "update": None,
         "status": None,
         "reason": None,
         "failed_step": None,
     }
     try:
-        _steps(log, accept_differences, chunk_days)
+        _steps(log, accept_differences, chunk_days, live_from)
         log["status"] = "ok"
     except RebuildMismatch as mismatch:
         log |= {"status": "mismatch", "reason": str(mismatch)}
@@ -285,6 +371,9 @@ def _run(accept_differences: bool, chunk_days: int | None) -> dict:
     except update.UpdateBlocked as blocked:
         log |= {"status": "blocked", "reason": update._scrub(str(blocked))}
         raise
+    except (frozen.TrainingMismatch, LiveArchiveMismatch) as refused:
+        log |= {"status": "failed", "reason": update._error_text(refused)}
+        raise RebuildFailed(update._scrub(str(refused)), log) from refused
     except Exception as exc:
         log |= {"status": "failed", "reason": update._error_text(exc)}
         raise
@@ -300,22 +389,32 @@ def _run(accept_differences: bool, chunk_days: int | None) -> dict:
     return log
 
 
-def run(root: Path, accept_differences: bool = False, chunk_days: int | None = CHUNK_DAYS) -> dict:
+def run(
+    root: Path,
+    accept_differences: bool = False,
+    chunk_days: int | None = CHUNK_DAYS,
+    live_from: Path | None = None,
+) -> dict:
     """Rebuild everything into the new data root ``root``; return the run log.
+
+    ``live_from`` holds a ``live/`` directory and the ``manifest.json`` of the bundle it was
+    published with; it is copied in first (``copy_live``, step ``live_archive``).
 
     Raises ``ValueError`` for a ``root`` that exists and is not an empty directory,
     ``RebuildMismatch`` (log in ``.log``) when the comparison is not ok and the differences are
-    not accepted, ``update.UpdateBlocked`` when the final update is blocked, and any other error
+    not accepted, ``RebuildFailed`` (log in ``.log``) when the freeze guard or the live archive
+    check refuses, ``update.UpdateBlocked`` when the final update is blocked, and any other error
     of a step after logging it. ``ROVELLONS_DATA`` is restored in every case.
     """
     root = Path(root).resolve()
+    live_from = None if live_from is None else Path(live_from).resolve()
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise ValueError(f"{root} is not empty: a rebuild never writes into existing state")
     root.mkdir(parents=True, exist_ok=True)
     previous = os.environ.get(ENV)
     os.environ[ENV] = str(root)
     try:
-        return _run(accept_differences, chunk_days)
+        return _run(accept_differences, chunk_days, live_from)
     finally:
         if previous is None:
             os.environ.pop(ENV, None)
