@@ -101,9 +101,12 @@ def _with_rain(rows: pl.DataFrame, first_week: date, last_week: date) -> pl.Data
     days ``_rain_days`` only, read once and checked.
 
     The sums are differences of running sums started on the window's first day instead of the
-    file's. Both are exact, so they agree, while a running sum needs at most the 53 bits of a
-    float64 [INF]: in ``rain_xema.nc`` of 2026-11-16 every value is a multiple of 2^-29 mm and
-    the largest cell total is 48,938 mm, 45 bits [DATA]."""
+    file's. In general they can differ from the whole-file sums in the last bits (rounding of a
+    float64 running sum of at most ≈ 5·10^4 mm, of order 10^-11 mm, far below the 1e-9 gate on
+    ``p``), and they are deterministic: a season's window start is fixed by its first week
+    [INF]. They are exactly equal while every value is a multiple of 2^-29 mm and the running
+    sums stay within 53 bits: checked on ``rain_xema.nc`` of 2026-11-16 only (largest cell total
+    48,938 mm, 45 bits) [DATA]; days appended later by ``extend_xema`` need not keep it."""
     need_first, need_last = _rain_days(first_week, last_week)
     days, rain, cells = m2.xema_daily(need_first, need_last)
     if not days:

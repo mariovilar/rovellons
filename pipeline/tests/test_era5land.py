@@ -370,6 +370,50 @@ def test_load_daily_window_keeps_the_points_complete_over_the_whole_period(data_
     assert part["point_id"].n_unique() == whole["point_id"].n_unique()
 
 
+def _edit_edh(root, name: str, edit) -> None:
+    path = root / "raw" / "era5land" / name
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        loaded = ds.load()
+    edit(loaded).to_netcdf(path, engine="h5netcdf")
+
+
+def test_load_daily_window_uses_only_the_days_both_files_share(data_root):
+    """A day in one Earth Data Hub file only is dropped by the whole table's join, so a hole on
+    that day does not make a point incomplete; nor does an extra day at the end."""
+    dropped = np.datetime64("1997-01-15")
+
+    def without_a_day(ds):
+        return ds.sel(valid_time=ds.valid_time.values != dropped)
+
+    def hole_and_extra_day(ds):
+        ds["tmax"].loc[{"valid_time": dropped}] = np.nan  # every point, on the unshared day
+        extra = ds.isel(valid_time=[-1]).assign_coords(valid_time=[np.datetime64("1997-04-01")])
+        return xr.concat([ds, extra], dim="valid_time")
+
+    n_points = era5land.load_daily()[0]["point_id"].n_unique()
+    _edit_edh(data_root, "edh_tp_daily.nc", without_a_day)
+    _edit_edh(data_root, "edh_t2m_daily.nc", hole_and_extra_day)
+    whole, _ = era5land.load_daily()
+    assert whole["point_id"].n_unique() == n_points
+    assert whole["date"].max() == date(1997, 3, 31) and date(1997, 1, 15) not in whole["date"]
+    for first, last in ((date(1997, 1, 1), date(1997, 1, 31)), (date(1997, 3, 1), None)):
+        part, _ = era5land.load_daily(first, last)
+        assert part.equals(_between(whole, first, last or date(2100, 1, 1))), (first, last)
+
+
+def test_load_daily_window_without_shared_days_is_empty_as_the_whole_table(data_root):
+    """Files without a common day give an empty whole table (its inner join keeps nothing); the
+    window gives the same empty table instead of failing."""
+
+    def later(ds):
+        return ds.assign_coords(valid_time=ds.valid_time.values + np.timedelta64(400, "D"))
+
+    _edit_edh(data_root, "edh_t2m_daily.nc", later)
+    whole, _ = era5land.load_daily()
+    part, _ = era5land.load_daily(date(1997, 1, 1), date(1997, 1, 31))
+    assert whole.height == 0 and part.equals(whole)
+
+
 def test_load_daily_window_takes_tail_days_and_still_checks_the_tail(data_root):
     _write_tail(data_root, "1997-03-25", "1997-04-05", dk=0.2)
     whole, _ = era5land.load_daily()

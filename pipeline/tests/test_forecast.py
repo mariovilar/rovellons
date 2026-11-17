@@ -260,6 +260,28 @@ def test_rows_fail_on_frozen_cells_absent_from_the_rain(inputs):
         forecast.rows(FIRST, date(2026, 11, 16))
 
 
+def test_cell_points_equal_the_map_table_build_writes(data_root):
+    """On the synthetic ERA5-Land files (with a sea point and the real ``load_daily``), the frozen
+    path's map from a window of days equals ``grid.cell_point_map`` on the whole table's points,
+    as ``table.build`` computes it, for the same cells."""
+    whole, _ = era5land.load_daily()
+    lats, lons = np.meshgrid(np.arange(41.47, 41.93, 0.035), np.arange(1.57, 2.03, 0.035))
+    cells = sorted(
+        {
+            h3.str_to_int(h3.latlng_to_cell(a, b, 7))
+            for a, b in zip(lats.ravel(), lons.ravel(), strict=True)
+        }
+    )
+    points = whole.select("point_id", "lat", "lon").unique().sort("point_id")
+    expected = grid.cell_point_map(np.array(cells, dtype=np.uint64), points)
+    frozen_cells = pl.DataFrame({"cell": pl.Series(cells, dtype=pl.UInt64)})
+    window, _ = era5land.load_daily(date(1997, 2, 1), date(1997, 2, 28))
+    got = forecast._cell_points(frozen_cells, window)
+    assert got.height == len(cells) > 100
+    assert got.equals(expected.select("cell", "point_id"))
+    assert expected["point_id"].n_unique() == points.height  # every land point is someone's
+
+
 def test_rows_do_not_need_every_frozen_cell_in_the_cell_point_file(inputs):
     """The frozen path maps its cells itself, as ``table.build`` does (``grid.cell_point_map``
     on the points with weather): a cell → point file without a frozen buffer cell, or no file,

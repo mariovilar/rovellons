@@ -401,11 +401,16 @@ def _days_between(da: xr.DataArray, first: date | None, last: date | None) -> xr
     return da.isel({_dims(da.to_dataset(name="v"))[0]: keep})
 
 
-def _complete_points(arrays: dict[str, xr.DataArray]) -> tuple[pl.DataFrame, date]:
+def _complete_points(arrays: dict[str, xr.DataArray]) -> tuple[pl.DataFrame, date | None]:
     """The ``lat``, ``lon`` that the whole-period join of ``load_daily`` keeps (every value present
     on every day all files share, after the same rounding of the coordinates) and the last shared
-    day, computed on the gridded arrays without building the long table [INF]."""
+    day, computed on the gridded arrays without building the long table [INF].
+
+    Without a shared day the whole table's join keeps no row, so no point and no last day (the
+    whole path then returns an empty table); the same is returned here."""
     shared = functools.reduce(np.intersect1d, [_days(da) for da in arrays.values()])
+    if not len(shared):
+        return pl.DataFrame(schema={"lat": pl.Float64, "lon": pl.Float64}), None
     masks = None
     for name, da in arrays.items():
         time, lat, lon = _dims(da.to_dataset(name="v"))
