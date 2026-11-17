@@ -164,12 +164,15 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
     a grid point of a frozen cell has no weather, when a cell-week has no weather row, or when a
     model input is missing.
 
-    Only the days the weeks need are read (plan 4, Task 1b; ADR-0023 open point 8): weather from
+    Only the days the weeks need are read (plan 4, Task 1b; ADR-0023 decision 14): weather from
     ``TEMP_DAYS`` before ``first_week``, rain from ``_rain_days``, both to the last cutoff.
-    [DATA] 2026-11-17, data clone, macOS arm64: the 14-day temperature means equal those of the
-    whole history bit for bit (seasons 1996, 2010, 2026, leads of 14, 15 and 21 days); the
-    predictions of those seasons equal the stored hindcast of 2026-11-16 bit for bit (all
-    columns); one call's peak RSS fell from 4.53, 3.99 and 3.81 GB to 0.78, 0.89 and 0.64 GB.
+    [DATA] 2026-11-17, data clone, macOS arm64, against the stored hindcast of 2026-11-16: the
+    14-day temperature means equal those of the whole history bit for bit (seasons 1996, 2010,
+    2026, leads of 14, 15 and 21 days); ``p`` is bit-identical in all 31 seasons (after run A);
+    the ten float columns (``p``, ``p_lo``, ``p_hi``, the contributions, ``p_28d``) are equal in
+    seasons 1996, 2010 and 2026, every numeric column in 1996 and 2026. The other columns of the
+    other seasons were not compared; that they are equal too is [INF]. One call's peak RSS fell
+    from 4.53, 3.99 and 3.81 GB to 0.78, 0.89 and 0.64 GB.
     """
     if first_week.isoweekday() != 1 or last_week.isoweekday() != 1 or last_week < first_week:
         raise ValueError("weeks are identified by their Monday, first_week <= last_week")
