@@ -235,15 +235,18 @@ def _live_files(directory: Path) -> dict[str, Path]:
     return files
 
 
-def copy_live(source: Path) -> list[str]:
+def copy_live(source: Path, copied: list[str] | None = None) -> list[str]:
     """Copy the live archive ``source/live`` into the store, checked against the ``live_sha256`` of
     ``source/manifest.json``, the bundle manifest it was published with (ADR-0023 open point 10).
 
     Every week the manifest lists must have its file with that SHA-256, and every file must be
     listed; otherwise ``LiveArchiveMismatch`` names the weeks and nothing is copied. Each file is
     copied write-once (``forecast_store._publish_new``) and the copy is checked again. Returns the
-    weeks copied (ISO dates).
+    weeks copied (ISO dates). Each week is appended to ``copied`` (when given) as soon as its file
+    is in the store, so a caller that keeps the list knows which weeks landed if a later copy or
+    check fails.
     """
+    copied = [] if copied is None else copied
     try:
         expected = bundle.manifest_live_sha256(source)
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -267,17 +270,19 @@ def copy_live(source: Path) -> list[str]:
     for key in sorted(expected):
         dest = fs.live_path(date.fromisoformat(key))
         fs._publish_new(lambda tmp, src=files[key]: shutil.copyfile(src, tmp), dest)
+        copied.append(key)
         if update._sha256(dest) != expected[key]:
             raise LiveArchiveMismatch(f"week {key}: the copied live file differs from its SHA-256")
-    return sorted(expected)
+    return copied
 
 
 def _steps(
     log: dict, accept_differences: bool, chunk_days: int | None, live_from: Path | None
 ) -> None:
     if live_from is not None:
+        log["live_copied"] = []  # the weeks in the store so far, also when a copy fails
         with _step(log, "live_archive"):
-            log["live_copied"] = copy_live(live_from)
+            copy_live(live_from, log["live_copied"])
     manifest = frozen.manifest()
     keys = {q: manifest["gbif"][q]["key"] for q in gbif.QUERIES}
 

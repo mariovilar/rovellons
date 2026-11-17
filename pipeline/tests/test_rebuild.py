@@ -584,8 +584,32 @@ def test_rebuild_live_from_refuses_an_archive_that_does_not_match_its_manifest(
     assert log["status"] == "failed" and log["failed_step"] == "live_archive"
     assert stop.value.log["run_id"] == log["run_id"]
     assert rb.rebuilt_calls == []  # refused before any step, so before the final update
+    assert log["live_copied"] == []
     live = rb.root / "forecast" / "live"
     assert not live.exists() or not any(live.iterdir())
+
+
+def test_rebuild_live_from_logs_the_weeks_copied_before_a_failure(rb, tmp_path, monkeypatch):
+    source = _archive(rb, tmp_path)
+    real = fs._publish_new
+    done = []
+
+    def fails_on_the_third(write, dest):
+        if dest.parent.name != "live":  # the run log goes through the same helper
+            return real(write, dest)
+        if len(done) == 2:
+            raise OSError("disk full")
+        real(write, dest)
+        done.append(dest.name)
+
+    monkeypatch.setattr(fs, "_publish_new", fails_on_the_third)
+    with pytest.raises(OSError, match="disk full"):
+        rebuild.run(rb.root, live_from=source)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "failed" and log["failed_step"] == "live_archive"
+    assert log["live_copied"] == ["2026-08-03", "2026-08-10"]
+    landed = sorted(f.name for f in (rb.root / "forecast" / "live").iterdir())
+    assert landed == ["week=2026-08-03.parquet", "week=2026-08-10.parquet"] == sorted(done)
 
 
 def test_cli_rebuild_passes_live_from(rb, tmp_path, capsys):
