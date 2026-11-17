@@ -39,9 +39,9 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 | Daily `update` (two seasons recomputed), 1,500 cells per call | 6.17 GB and 6.65 GB (2026-11-16, runs 2 and 3) | engine Task 12 run numbers; run logs |
 | Daily `update`, 500 cells per call | 4.78 GB (2026-11-16, run 4, `no-change`; one run each, and runs 2 and 3 differed by 0.5 GB) | same |
 | `update --full` (all 31 seasons), 500 cells per call | 7.44 GB, 733 s, CPU 1,261 s + 417 s (2026-11-16, run 5); 7.24 GB, 922 s before the change | same |
-| `forecast.rows`, one whole season, before and after it reads only the days its weeks need | 3.81–4.53 GB, then 0.64–0.89 GB (2026-11-17) | [ADR-0023](0023-live-operation.md), Consequences; plan 4 Task 1b report |
-| Daily `update` after that change | 4.44 GB, CPU 81 s + 18 s (2026-11-17, run C, `no-change`) | ADR-0023, Consequences; Task 1b run numbers |
-| `update --full` after that change | 4.43 GB, CPU 266 s + 38 s (2026-11-17, run B, `no-change`, bit-identical hindcast) | same |
+| `forecast.rows`, one whole season, before and after it reads only the days its weeks need | 3.81–4.53 GB, then 0.64–0.89 GB (2026-11-17; seasons 1996, 2010, 2026, `ru_maxrss` of a fresh process at commits 75a9056 and 8d3602f) | [ADR-0023](0023-live-operation.md), Consequences |
+| Daily `update` after that change | 4.44 GB, CPU 81 s + 18 s (2026-11-17, run C `20261117T221928Z`, `no-change`) | ADR-0023, Consequences; run logs in the data clone, `/usr/bin/time -l` |
+| `update --full` after that change | 4.43 GB, CPU 266 s + 38 s (2026-11-17, run B `20261117T215557Z`, `no-change`; `p` bit-identical in all 31 seasons after run A `20261117T213844Z`) | same |
 
 ## Decision
 
