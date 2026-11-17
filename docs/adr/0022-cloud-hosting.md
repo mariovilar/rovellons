@@ -99,7 +99,7 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 ## Open points for the owner
 
 1. Accept or change the design's calls this ADR rests on: data inside the Vercel deployment with a private R2 (call 1), a daily `update` (call 2), sizing for the private runner (call 8), the bucket lock on the live prefix (call 9).
-2. The deploy rule of decision 5 (builder): deploy on `published`, and retry by comparing hashes with the last deploy.
+2. The deploy rule of decision 5 (builder): deploy on `published`, and retry by comparing hashes with the last deploy. **Accepted by the owner on 2026-11-17.**
 3. Whether the lag of the "data through" dates on `no-change` days is acceptable, or whether such days should redeploy (one deployment a day, within the 100 a day `[INST]`).
 4. The Vercel rollback and retention properties of the Consequences, the GitHub concurrency group and failed-workflow email (decision 6) and the R2 bucket lock (decision 7), to be confirmed against the vendors' pages in plan 4.
 5. The XEMA terms of use, a launch gate (design §5.9).

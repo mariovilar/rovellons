@@ -2,6 +2,12 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 17 November — owner's decisions after the engine
+
+- **Decided: five open points of [ADR-0023](../adr/0023-live-operation.md).** The owner left them to the controller of the engine session (2026-11-17), so they are this project's choices `[INF]`: the memory of `update --full` is bounded before any cloud run (point 8); the frozen path gets its own cell → point map (point 2); `rebuild` gains `--live-from` (point 10); the continuity stop stays without an automatic rule (point 5); the map greys cells outside the area of applicability as the design says, with the threshold unchanged (point 9). The three code changes are the new Task 1b of [plan 4](../superpowers/plans/2026-11-13-4-cloud.md).
+- **Accepted by the owner:** the deploy rule of [ADR-0022](../adr/0022-cloud-hosting.md) (deploy on `published`), and the two wording corrections of commit `9237f70`, which no reviewer had seen.
+- **Added: disk use of the forecast store.** 393 MB, of which the hindcast is 365 MB `[DATA]` (`du`, 2026-11-17), in ADR-0023 open point 8. Disk, not memory, is the constraint on the owner's machine (owner, 2026-11-17).
+
 ## 16 November — first local live run
 
 - **Correction: frozen XEMA days "never changed".** [ADR-0023](../adr/0023-live-operation.md) decision 2 said days up to 2026-07-31 are never changed by `extend_xema`, and the `station_rain` docstring said the frozen product "stays as built". The first extension, from the frozen build's end, recomputed 2026-07-02 … 07-31 once with complete smoothing windows; the ADR's next bullet already showed 2026-07-31 differing by up to 2.07 mm, while 1996-08-01 … 2026-07-01 stayed equal (engine Task 2 report) `[DATA]`. What is kept: the days before that first revise window. Both texts rewritten in place (final review M1).
