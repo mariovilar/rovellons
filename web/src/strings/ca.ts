@@ -122,4 +122,45 @@ export const ca = {
     dataThrough: (xema: string, era5land: string) =>
       `Dades fins a: XEMA ${xema}, ERA5-Land ${era5land}`,
   },
+  nav: {
+    label: "Navegació principal",
+    map: "Mapa",
+    finds: "Troballes",
+    about: "Sobre",
+    docs: "Documentació",
+  },
+  about: {
+    title: "Sobre",
+    heading: "Sobre aquesta previsió",
+    whatHeading: "Què és",
+    what:
+      "Un indicador setmanal, per zones d'uns 5 km², de la proporció de registres de rovellons entre tots els registres de bolets. Surt del model M2.",
+    modelCard: "Fitxa del model",
+    limitsHeading: "Límits",
+    limits: [
+      "Les troballes segueixen on va la gent, no només on n'hi ha més.",
+      "Les setmanes anteriors al 2023 són dins de les dades d'entrenament.",
+      "Només s'ha avaluat la finestra de setembre a desembre.",
+      "La previsió no dona quilos per hectàrea (kg/ha).",
+    ],
+    disclaimersHeading: "Advertències",
+    disclaimers: [
+      "Bona part del bosc és privat: la responsabilitat d'on entres és teva.",
+      "Això no és cap consell d'identificació ni de comestibilitat.",
+      "Cada hexàgon fa uns 5 km²: no assenyala cap lloc concret.",
+    ],
+    attributionHeading: "Fonts i crèdits",
+    gbifText: "Registres d'observacions: GBIF.org, amb el DOI de cada descàrrega:",
+    gbifLoading: "Carregant les referències de GBIF…",
+    gbifLabel: "Referències DOI de GBIF",
+    attribution: [
+      { text: "Meteorologia: Meteocat (XEMA, dades obertes de la Generalitat de Catalunya)", href: "https://www.meteocat.gencat.cat/" },
+      {
+        text: "Copernicus Climate Change Service, ERA5-Land (Muñoz Sabater 2019, doi:10.24381/cds.68d2bb30), CC BY 4.0",
+        href: "https://doi.org/10.24381/cds.68d2bb30",
+      },
+      { text: "Mapa base: ICGC (CC BY 4.0)", href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base" },
+      { text: "OpenStreetMap contributors, via OpenFreeMap (mapa base de reserva)", href: "https://www.openstreetmap.org/copyright" },
+    ],
+  },
 } as const;

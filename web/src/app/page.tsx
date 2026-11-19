@@ -125,7 +125,7 @@ export default function Home() {
   }
 
   return (
-    <main className="flex h-dvh flex-col">
+    <main className="flex h-full flex-col">
       <header className="px-4 pt-2">
         <h1 className="text-lg font-semibold">{ca.site.name}</h1>
         {state.kind === "ready" && <StatusBar manifest={state.manifest} />}
