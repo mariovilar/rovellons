@@ -9,10 +9,13 @@ export const CENTER_BOUNDS = { west: -0.34, south: 40.02, east: 3.83, north: 43.
 // MapLibre's maxBounds keeps the whole viewport inside the box, so a map wider or taller than
 // the box at some zoom is forced to zoom in (a 4.17 degree box is about 1,000 px wide at zoom
 // 7.4). Instead only the map centre is kept inside the box, which holds at any screen size, and
-// zoom is floored at MIN_ZOOM. At zoom 6 a 320 px wide map spans 320 * 360 / (512 * 2^6)
+// zoom is kept in [MIN_ZOOM, MAX_ZOOM]. At zoom 6 a 320 px wide map spans 320 * 360 / (512 * 2^6)
 // = 3.5 degrees of longitude, more than the 3.17 degrees of Catalonia's box, so small screens
-// can zoom out to see all of it.
+// can zoom out to see all of it. The constraint replaces MapLibre's default one, which is
+// also what applies minZoom/maxZoom, so both limits are applied here.
 export const MIN_ZOOM = 6;
+// MapLibre's default maxZoom.
+export const MAX_ZOOM = 22;
 
 export interface View {
   lng: number;
@@ -27,6 +30,6 @@ export function constrainView({ lng, lat, zoom }: View): View {
   return {
     lng: clamp(lng, CENTER_BOUNDS.west, CENTER_BOUNDS.east),
     lat: clamp(lat, CENTER_BOUNDS.south, CENTER_BOUNDS.north),
-    zoom: Math.max(zoom, MIN_ZOOM),
+    zoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM),
   };
 }

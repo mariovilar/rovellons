@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CENTER, CENTER_BOUNDS, constrainView, MIN_ZOOM, ZOOM } from "@/map/view";
+import { CENTER, CENTER_BOUNDS, constrainView, MAX_ZOOM, MIN_ZOOM, ZOOM } from "@/map/view";
 
 // Width in degrees of longitude that a map `px` pixels wide shows at `zoom` (512 px tiles).
 const spanLng = (px: number, zoom: number) => (px * 360) / (512 * 2 ** zoom);
@@ -9,15 +9,26 @@ describe("constrainView", () => {
     expect(constrainView({ ...CENTER, zoom: ZOOM })).toEqual({ ...CENTER, zoom: ZOOM });
   });
 
-  it("never forces a zoom-in, whatever the screen size (only the centre is bounded)", () => {
-    // The view a 2560 px map would show at zoom 7.4 is wider than the box, and still allowed.
+  it("returns any zoom in [MIN_ZOOM, MAX_ZOOM] unchanged, anywhere in the box", () => {
+    // The input has no screen size, so a map wider than the box (2560 px at zoom 7.4) keeps its
+    // zoom as long as the zoom itself is in range.
     expect(spanLng(2560, ZOOM)).toBeGreaterThan(CENTER_BOUNDS.east - CENTER_BOUNDS.west);
-    expect(constrainView({ ...CENTER, zoom: ZOOM }).zoom).toBe(ZOOM);
-    expect(constrainView({ ...CENTER, zoom: MIN_ZOOM }).zoom).toBe(MIN_ZOOM);
+    const corners = [
+      { lng: CENTER_BOUNDS.west, lat: CENTER_BOUNDS.south },
+      { lng: CENTER_BOUNDS.east, lat: CENTER_BOUNDS.north },
+      CENTER,
+    ];
+    for (const c of corners) {
+      for (const zoom of [MIN_ZOOM, 6.5, ZOOM, 12, MAX_ZOOM]) {
+        expect(constrainView({ ...c, zoom })).toEqual({ ...c, zoom });
+      }
+    }
   });
 
-  it("floors zoom at MIN_ZOOM", () => {
+  it("keeps zoom within [MIN_ZOOM, MAX_ZOOM]", () => {
     expect(constrainView({ ...CENTER, zoom: 3 }).zoom).toBe(MIN_ZOOM);
+    expect(constrainView({ ...CENTER, zoom: 25 }).zoom).toBe(MAX_ZOOM);
+    expect(constrainView({ ...CENTER, zoom: MAX_ZOOM + 0.01 }).zoom).toBe(MAX_ZOOM);
   });
 
   it("pulls a centre outside the box back to its edge", () => {

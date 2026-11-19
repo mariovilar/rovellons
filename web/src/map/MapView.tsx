@@ -16,7 +16,7 @@ import { seasonOf, weekIndex } from "@/data/decode";
 import { ca } from "@/strings/ca";
 import { cellEdge, cellFill, type HexDatum, hexLayerData, labelData } from "./layers";
 import { BASEMAP_SURFACE } from "./palette";
-import { CENTER, constrainView, MIN_ZOOM, ZOOM } from "./view";
+import { CENTER, constrainView, MAX_ZOOM, MIN_ZOOM, ZOOM } from "./view";
 import { useScheme } from "./useScheme";
 
 const ICGC_STYLE = "https://geoserveis.icgc.cat/contextmaps/icgc_mapa_base_gris.json";
@@ -30,10 +30,6 @@ const BLANK_STYLE: StyleSpecification = {
 };
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
-// From this zoom on, cells get a 1 px edge (palette.ts EDGE). [INF] On a synthetic grid of
-// ~3,500 res-7 cells, at zoom 7.4 the edges covered about half of each cell and made the light
-// bands read one step darker; from zoom 8 the fills stayed readable.
-const EDGE_ZOOM = 8;
 
 type Basemap = "icgc" | "openfreemap";
 
@@ -67,7 +63,6 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
   const [basemap, setBasemap] = useState<Basemap | null>(null);
   const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
   const [local, setLocal] = useState(false);
-  const [edges, setEdges] = useState(ZOOM >= EDGE_ZOOM);
   const [result, setResult] = useState<Result>({ week: "", data: null });
   const status = result.week !== week ? "loading" : result.data ? "ready" : "error";
 
@@ -84,6 +79,7 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
       center: [CENTER.lng, CENTER.lat],
       zoom: ZOOM,
       minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
       // Keep the centre near Catalonia (view.ts) instead of maxBounds.
       transformConstrain: (lngLat, zoom) => {
         const v = constrainView({ lng: lngLat.lng, lat: lngLat.lat, zoom });
@@ -95,7 +91,6 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
     map.on("style.load", () => setBeforeId(labelsStart(map.getStyle().layers)));
     const syncZoom = () => {
       setLocal(map.getZoom() >= LOCAL_ZOOM);
-      setEdges(map.getZoom() >= EDGE_ZOOM);
     };
     map.on("zoom", syncZoom);
     const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
@@ -174,15 +169,16 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
           data,
           pickable: true,
           extruded: false,
-          stroked: edges,
+          // Only outside-AOA cells have an edge; band cells get a transparent one (cellEdge).
+          stroked: true,
           // Exact polygons: the instanced approximation left hairline seams between cells.
           highPrecision: true,
           getHexagon: (d) => d.h3,
           getFillColor: (d) => cellFill(d, scheme),
-          getLineColor: (d) => cellEdge(d, scheme),
+          getLineColor: (d) => cellEdge(d),
           getLineWidth: 1,
           lineWidthUnits: "pixels",
-          updateTriggers: { getFillColor: [scheme], getLineColor: [scheme] },
+          updateTriggers: { getFillColor: [scheme] },
           onClick: (info) => {
             if (info.object) clickRef.current(info.object.idx);
           },
@@ -226,7 +222,7 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
         }),
       ],
     });
-  }, [data, highlighted, labels, scheme, edges, beforeId]);
+  }, [data, highlighted, labels, scheme, beforeId]);
 
   const attribution = basemap ? ca.map.attribution[basemap] : [];
 

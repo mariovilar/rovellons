@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Cells, Manifest, Season } from "@/contract/types";
 import { bandOf } from "@/data/decode";
 import { cellEdge, cellFill, hexLayerData, labelData } from "@/map/layers";
-import { BASEMAP_SURFACE, EDGE, hexToRgb, PALETTE } from "@/map/palette";
+import { BASEMAP_SURFACE, hexToRgb, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
 
 const root = path.resolve(__dirname, "../../fixtures/bundle");
 const readJson = <T>(file: string) => JSON.parse(readFileSync(path.join(root, file), "utf8")) as T;
@@ -84,26 +84,24 @@ describe("cell colours", () => {
     }
   });
 
-  it("gives every cell an opaque edge of at least 3:1 against the basemap", () => {
+  it("fills every band at least 3:1 against the basemap, in both schemes", () => {
     for (const scheme of ["light", "dark"] as const) {
-      for (const outside of [false, true]) {
-        for (let band = 0; band < 5; band++) {
-          const edge = cellEdge({ band, outside }, scheme);
-          expect(edge[3]).toBe(255);
-          expect(contrast(edge.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
-        }
+      for (let band = 0; band < 5; band++) {
+        const fill = cellFill({ band, outside: false }, scheme);
+        expect(contrast(fill.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
       }
     }
-    expect(cellEdge({ band: 0, outside: true }, "light").slice(0, 3)).toEqual(
-      hexToRgb(EDGE.outside),
-    );
   });
 
-  it("draws each band's edge no lighter than its fill", () => {
-    for (let band = 0; band < 5; band++) {
-      const fill = cellFill({ band, outside: false }, "light");
-      const edge = cellEdge({ band, outside: false }, "light");
-      expect(lum(edge)).toBeLessThanOrEqual(lum(fill));
-    }
+  it("orders the bands light to dark", () => {
+    const lums = PALETTE.light.map((hex) => lum(hexToRgb(hex)));
+    for (let band = 1; band < 5; band++) expect(lums[band]).toBeLessThan(lums[band - 1]);
+  });
+
+  it("edges outside cells in an opaque grey of at least 3:1, and band cells not at all", () => {
+    const edge = cellEdge({ outside: true });
+    expect(edge).toEqual([...hexToRgb(OUTSIDE_EDGE), 255]);
+    expect(contrast(edge.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
+    expect(cellEdge({ outside: false })[3]).toBe(0);
   });
 });

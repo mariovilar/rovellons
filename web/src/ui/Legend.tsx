@@ -6,8 +6,8 @@ import { ca } from "@/strings/ca";
 
 const css = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a / 255})`;
 
-// Each swatch is drawn as a cell is on the map: the same fill and 1 px edge, on a chip of the
-// basemap's colour (the basemap stays light in dark mode).
+// Each swatch is drawn as a cell is on the map: the same fill and edge (only outside-AOA cells
+// have one), on a chip of the basemap's colour (the basemap stays light in dark mode).
 function Swatch({ fill, edge }: { fill: Rgba; edge: Rgba }) {
   return (
     <span
@@ -34,13 +34,13 @@ export default function Legend() {
           const d = { band, outside: false };
           return (
             <li key={name} className="flex items-center gap-1">
-              <Swatch fill={cellFill(d, scheme)} edge={cellEdge(d, scheme)} />
+              <Swatch fill={cellFill(d, scheme)} edge={cellEdge(d)} />
               {name}
             </li>
           );
         })}
         <li className="flex items-center gap-1">
-          <Swatch fill={cellFill(outside, scheme)} edge={cellEdge(outside, scheme)} />
+          <Swatch fill={cellFill(outside, scheme)} edge={cellEdge(outside)} />
           {ca.legend.outside}
         </li>
       </ul>
