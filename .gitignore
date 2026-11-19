@@ -40,6 +40,8 @@ web/out/
 web/public/data/
 web/next-env.d.ts
 web/*.tsbuildinfo
+web/test-results/
+web/playwright-report/
 
 # Docs build
 site/
