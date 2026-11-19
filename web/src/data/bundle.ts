@@ -63,7 +63,13 @@ async function fetchGzipJson<T>(path: string): Promise<T> {
     if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
       return JSON.parse(new TextDecoder().decode(bytes)) as T;
     }
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const source = new ReadableStream<BufferSource>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+    const stream = source.pipeThrough(new DecompressionStream("gzip"));
     return JSON.parse(await new Response(stream).text()) as T;
   } catch (cause) {
     throw new BundleError(path, "cannot decompress or parse", { cause });
