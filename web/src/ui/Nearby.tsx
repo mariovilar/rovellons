@@ -19,6 +19,8 @@ export interface NearbyProps {
   onWaitingChange?: (waiting: boolean) => void;
   /** Cell indexes of the current results, in rank order (empty when there are none). */
   onResults?: (idxs: number[]) => void;
+  /** Called when the feature is closed, so the page forgets its tap point too. */
+  onClose?: () => void;
 }
 
 // idle: closed. locating: waiting for the browser. denied: no location, waiting for a tap.
@@ -47,6 +49,7 @@ export default function Nearby({
   tapPoint = null,
   onWaitingChange,
   onResults,
+  onClose,
 }: NearbyProps) {
   const radiusId = useId();
   const [mode, setMode] = useState<Mode>("idle");
@@ -149,6 +152,7 @@ export default function Nearby({
     request.current++;
     setPoint(null);
     setMode("idle");
+    onClose?.();
   };
 
   let status: React.ReactNode = null;

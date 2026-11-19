@@ -69,6 +69,8 @@ export default function Home() {
   const [waitingForTap, setWaitingForTap] = useState(false);
   const [tapPoint, setTapPoint] = useState<LatLng | null>(null);
   const onMapClick = useCallback((p: LatLng) => setTapPoint(p), []);
+  // "Oblida el punt": closing "a prop meu" also drops the page's copy of the tap.
+  const onNearbyClose = useCallback(() => setTapPoint(null), []);
   const [nearbyCells, setNearbyCells] = useState<number[]>(NO_HIGHLIGHT);
 
   const highlight = useMemo(() => {
@@ -148,6 +150,7 @@ export default function Home() {
                 tapPoint={tapPoint}
                 onWaitingChange={setWaitingForTap}
                 onResults={setNearbyCells}
+                onClose={onNearbyClose}
               />
             </div>
             {selectedCell !== null && (

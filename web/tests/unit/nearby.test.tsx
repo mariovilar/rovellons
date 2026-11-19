@@ -237,42 +237,15 @@ describe("Nearby on the page", () => {
     expect(screen.queryByRole("complementary", { name: ca.panel.title })).toBeNull();
   });
 
-  it("keeps the location out of the url, storage, cookies, logs and requests", async () => {
-    const lat = 41.312345;
-    const lng = 0.987654;
-    mockGeolocation({ latitude: lat, longitude: lng });
-    const spies = [
-      vi.spyOn(window.history, "replaceState"),
-      vi.spyOn(window.history, "pushState"),
-      vi.spyOn(Storage.prototype, "setItem"),
-      vi.spyOn(console, "log"),
-      vi.spyOn(console, "info"),
-      vi.spyOn(console, "warn"),
-      vi.spyOn(console, "error"),
-      vi.spyOn(console, "debug"),
-    ];
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
+  it("passes only season years to the data loaders", async () => {
+    mockGeolocation({ latitude: 41.312345, longitude: 0.987654 });
     render(<Home />);
     await screen.findByTestId("map");
     fireEvent.click(screen.getByRole("button", { name: ca.nearby.button }));
-    const list = await cardsList();
-    fireEvent.click(within(within(list).getAllByRole("listitem")[0]).getByRole("button"));
-    fireEvent.change(screen.getByRole("slider", { name: ca.nearby.radius }), {
-      target: { value: "30" },
-    });
-    await act(async () => {});
-    const leaks = (s: string) => s.includes("41.312") || s.includes("0.987");
-    for (const spy of spies) expect(leaks(JSON.stringify(spy.mock.calls))).toBe(false);
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(leaks(window.location.href)).toBe(false);
-    expect(window.location.search).toBe(`?w=${LATEST}`);
-    expect(window.localStorage.length).toBe(0);
-    expect(window.sessionStorage.length).toBe(0);
-    expect(document.cookie).toBe("");
-    // The data loaders only ever receive season years.
+    await cardsList();
     for (const call of vi.mocked(loadSeason).mock.calls) expect(typeof call[0]).toBe("number");
     for (const call of vi.mocked(loadDetail).mock.calls) expect(typeof call[0]).toBe("number");
-    vi.unstubAllGlobals();
+    expect(vi.mocked(loadDetail)).toHaveBeenCalled();
   });
+  // The privacy test over real loaders and requests: privacy.test.tsx.
 });
