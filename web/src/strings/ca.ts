@@ -6,6 +6,7 @@ export const ca = {
   },
   errors: {
     bundle: "No s'han pogut carregar les dades de la previsió. Torna-ho a provar d'aquí a una estona.",
+    season: "No s'han pogut carregar les dades d'aquesta temporada. Torna-ho a provar d'aquí a una estona.",
   },
   bands: ["molt baix", "baix", "mitjà", "alt", "molt alt"],
   weekLabels: {
@@ -13,5 +14,38 @@ export const ca = {
     test: "Temporada de prova (avaluada un cop)",
     live: "En directe",
     retro: "Calculada després de la setmana",
+  },
+  map: {
+    label: "Mapa de la previsió per cel·la",
+    loading: "Carregant les dades de la previsió…",
+    attribution: {
+      icgc: [
+        {
+          text: "Mapa base: ICGC (CC BY 4.0)",
+          href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base",
+        },
+        {
+          text: "fora de Catalunya: © OpenMapTiles © col·laboradors d'OpenStreetMap",
+          href: "https://www.openstreetmap.org/copyright",
+        },
+      ],
+      openfreemap: [
+        { text: "Mapa base: OpenFreeMap", href: "https://openfreemap.org" },
+        { text: "© OpenMapTiles", href: "https://www.openmaptiles.org/" },
+        {
+          text: "© col·laboradors d'OpenStreetMap",
+          href: "https://www.openstreetmap.org/copyright",
+        },
+      ],
+    },
+  },
+  legend: {
+    title: "Nivell de previsió",
+    outside: "Fora de l'àrea d'aplicabilitat del model",
+  },
+  status: {
+    updated: (date: string) => `Actualitzat: ${date}`,
+    dataThrough: (xema: string, era5land: string) =>
+      `Dades fins a: XEMA ${xema}, ERA5-Land ${era5land}`,
   },
 } as const;

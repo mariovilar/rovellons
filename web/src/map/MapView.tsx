@@ -1,0 +1,265 @@
+"use client";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { H3HexagonLayer } from "@deck.gl/geo-layers";
+import { TextLayer } from "@deck.gl/layers";
+import { MapboxOverlay } from "@deck.gl/mapbox";
+import {
+  type LayerSpecification,
+  Map as MapLibreMap,
+  type StyleSpecification,
+} from "maplibre-gl";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Cells, Manifest, Season } from "@/contract/types";
+import { loadCells, loadManifest, loadSeason } from "@/data/bundle";
+import { seasonOf, weekIndex } from "@/data/decode";
+import { ca } from "@/strings/ca";
+import { type HexDatum, hexLayerData, labelData } from "./layers";
+import { BASEMAP_SURFACE, hexToRgb, PALETTE } from "./palette";
+import { useScheme } from "./useScheme";
+
+const ICGC_STYLE = "https://geoserveis.icgc.cat/contextmaps/icgc_mapa_base_gris.json";
+const FALLBACK_STYLE = "https://tiles.openfreemap.org/styles/positron";
+const STYLE_TIMEOUT_MS = 10_000;
+// Shown until the basemap style arrives: just the basemap's paper colour.
+const BLANK_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "paper", type: "background", paint: { "background-color": BASEMAP_SURFACE } }],
+};
+const CENTER: [number, number] = [1.6, 41.8];
+const ZOOM = 7.4;
+// Catalonia's bounding box (lon 0.16 to 3.33 E, lat 40.52 to 42.86 N) plus a 0.5 degree margin.
+const MAX_BOUNDS: [[number, number], [number, number]] = [
+  [-0.34, 40.02],
+  [3.83, 43.36],
+];
+// From this zoom on, cells show their "pres/bg" numbers.
+const LOCAL_ZOOM = 10;
+// Band cells are opaque, so they show the legend's exact colour; outside-AOA cells at 50%.
+const OUTSIDE_ALPHA = 128;
+
+type Basemap = "icgc" | "openfreemap";
+
+export interface MapViewProps {
+  week: string;
+  onCellClick: (idx: number) => void;
+  highlight: number[];
+}
+
+type Loaded = { manifest: Manifest; cells: Cells; season: Season; weekIdx: number };
+type Result = { week: string; data: Loaded | null };
+
+async function fetchIcgcStyle(): Promise<StyleSpecification> {
+  const res = await fetch(ICGC_STYLE, { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as StyleSpecification;
+}
+
+/** Id of the first layer of the style's trailing run of label layers (symbols and circles). */
+function labelsStart(layers: LayerSpecification[]): string | undefined {
+  let i = layers.length;
+  while (i > 0 && (layers[i - 1].type === "symbol" || layers[i - 1].type === "circle")) i--;
+  return layers[i]?.id;
+}
+
+export default function MapView({ week, onCellClick, highlight }: MapViewProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<MapboxOverlay | null>(null);
+  const clickRef = useRef(onCellClick);
+  const scheme = useScheme();
+  const [basemap, setBasemap] = useState<Basemap | null>(null);
+  const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
+  const [local, setLocal] = useState(false);
+  const [result, setResult] = useState<Result>({ week: "", data: null });
+  const status = result.week !== week ? "loading" : result.data ? "ready" : "error";
+
+  useEffect(() => {
+    clickRef.current = onCellClick;
+  }, [onCellClick]);
+
+  // Map and deck.gl overlay: created once on the client.
+  useEffect(() => {
+    if (!container.current) return;
+    const map = new MapLibreMap({
+      container: container.current,
+      style: BLANK_STYLE,
+      center: CENTER,
+      zoom: ZOOM,
+      maxBounds: MAX_BOUNDS,
+      attributionControl: false,
+    });
+    // Cells sit above roads and boundaries but under the place names.
+    map.on("style.load", () => setBeforeId(labelsStart(map.getStyle().layers)));
+    const syncZoom = () => setLocal(map.getZoom() >= LOCAL_ZOOM);
+    map.on("zoom", syncZoom);
+    const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+    map.addControl(overlay);
+    overlayRef.current = overlay;
+
+    // The ICGC style if it loads; otherwise OpenFreeMap's Positron.
+    let cancelled = false;
+    fetchIcgcStyle().then(
+      (style) => {
+        if (cancelled) return;
+        setBasemap("icgc");
+        map.setStyle(style, { diff: false });
+      },
+      () => {
+        if (cancelled) return;
+        setBasemap("openfreemap");
+        map.setStyle(FALLBACK_STYLE, { diff: false });
+      },
+    );
+    return () => {
+      cancelled = true;
+      overlayRef.current = null;
+      map.remove();
+    };
+  }, []);
+
+  // Data for the requested week.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [manifest, cells] = await Promise.all([loadManifest(), loadCells()]);
+      const season = await loadSeason(seasonOf(week));
+      const weekIdx = weekIndex(season, week);
+      if (weekIdx < 0) throw new Error(`week ${week} is not in season ${season.season}`);
+      return { manifest, cells, season, weekIdx };
+    })().then(
+      (data) => {
+        if (!cancelled) setResult({ week, data });
+      },
+      () => {
+        if (!cancelled) setResult({ week, data: null });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [week]);
+
+  const data: HexDatum[] = useMemo(() => {
+    if (!result.data) return [];
+    const { manifest, cells, season, weekIdx } = result.data;
+    return hexLayerData(cells, season, weekIdx, manifest.band_thresholds_e4);
+  }, [result]);
+
+  const labels = useMemo(
+    () =>
+      local && result.data ? labelData(data, result.week, result.data.manifest.latest_week) : [],
+    [local, result, data],
+  );
+  const highlighted = useMemo(() => {
+    const set = new Set(highlight);
+    return data.filter((d) => set.has(d.idx));
+  }, [data, highlight]);
+
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    const ramp = PALETTE[scheme].map(hexToRgb);
+    const outside = hexToRgb(PALETTE.outside);
+    // MapboxOverlay reads beforeId from each layer's props; deck.gl's layer types omit it.
+    const under: { beforeId?: string } = { beforeId };
+    overlay.setProps({
+      layers: [
+        new H3HexagonLayer<HexDatum>({
+          id: "cells",
+          ...under,
+          data,
+          pickable: true,
+          extruded: false,
+          stroked: false,
+          getHexagon: (d) => d.h3,
+          getFillColor: (d) =>
+            d.outside ? [...outside, OUTSIDE_ALPHA] : [...ramp[d.band], 255],
+          updateTriggers: { getFillColor: [scheme] },
+          onClick: (info) => {
+            if (info.object) clickRef.current(info.object.idx);
+          },
+        }),
+        // Highlight: a light halo under a dark outline, readable on any band colour.
+        new H3HexagonLayer<HexDatum>({
+          id: "highlight-halo",
+          ...under,
+          data: highlighted,
+          extruded: false,
+          filled: false,
+          stroked: true,
+          getHexagon: (d) => d.h3,
+          getLineColor: [255, 255, 255, 255],
+          getLineWidth: 5,
+          lineWidthUnits: "pixels",
+        }),
+        new H3HexagonLayer<HexDatum>({
+          id: "highlight",
+          ...under,
+          data: highlighted,
+          extruded: false,
+          filled: false,
+          stroked: true,
+          getHexagon: (d) => d.h3,
+          getLineColor: [17, 17, 17, 255],
+          getLineWidth: 2,
+          lineWidthUnits: "pixels",
+        }),
+        new TextLayer({
+          id: "labels",
+          data: labels,
+          getPosition: (d) => d.position,
+          getText: (d) => d.text,
+          getSize: 13,
+          getColor: [17, 17, 17, 255],
+          fontSettings: { sdf: true },
+          outlineWidth: 3,
+          outlineColor: [255, 255, 255, 255],
+          characterSet: "0123456789/",
+        }),
+      ],
+    });
+  }, [data, highlighted, labels, scheme, beforeId]);
+
+  const attribution = basemap ? ca.map.attribution[basemap] : [];
+
+  return (
+    <div
+      role="region"
+      aria-label={ca.map.label}
+      aria-busy={status === "loading"}
+      data-cells={data.length}
+      className="relative h-full w-full"
+    >
+      {/* MapLibre's stylesheet makes this element position: relative, so it is sized in flow. */}
+      <div ref={container} className="h-full w-full" />
+      {status === "loading" && (
+        <div
+          role="status"
+          className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded bg-white/95 px-3 py-1 text-sm text-neutral-900 shadow"
+        >
+          {ca.map.loading}
+        </div>
+      )}
+      {status === "error" && (
+        <div
+          role="alert"
+          className="absolute left-1/2 top-3 z-10 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"
+        >
+          {ca.errors.season}
+        </div>
+      )}
+      {attribution.length > 0 && (
+        <p className="absolute bottom-0 right-0 z-10 max-w-full bg-white/85 px-1 text-[11px] text-neutral-800">
+          {attribution.map((a, i) => (
+            <span key={a.href}>
+              {i > 0 && " · "}
+              <a href={a.href} target="_blank" rel="noreferrer" className="underline">
+                {a.text}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
