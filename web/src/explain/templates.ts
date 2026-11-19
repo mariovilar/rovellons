@@ -2,9 +2,14 @@
 import { decodePush, type Push } from "@/data/decode";
 import { ca } from "@/strings/ca";
 
-/** An e4 value as a percentage with one decimal and a comma: 1234 -> "12,3". */
+/**
+ * An e4 value as a percentage with one decimal and a comma, rounded half up: 1234 -> "12,3".
+ * Integer arithmetic (toFixed rounds binary halves inconsistently); monotone, so lo <= p <= hi
+ * still holds after display.
+ */
 export function formatE4(e4: number): string {
-  return (e4 / 100).toFixed(1).replace(".", ",");
+  const tenths = Math.floor((Math.round(e4) + 5) / 10);
+  return `${Math.floor(tenths / 10)},${tenths % 10}`;
 }
 
 export function shareSentence(pE4: number, loE4: number, hiE4: number): string {

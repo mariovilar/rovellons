@@ -17,6 +17,17 @@ describe("templates", () => {
     expect(formatE4(0)).toBe("0,0");
   });
 
+  it("rounds half up with integer arithmetic", () => {
+    expect(formatE4(5)).toBe("0,1");
+    expect(formatE4(15)).toBe("0,2");
+    expect(formatE4(25)).toBe("0,3");
+    expect(formatE4(1035)).toBe("10,4");
+    expect(formatE4(1235)).toBe("12,4");
+    expect(formatE4(1245)).toBe("12,5");
+    expect(formatE4(9995)).toBe("100,0");
+    expect(formatE4(10000)).toBe("100,0");
+  });
+
   it("test_push_sentences_order_and_limit", () => {
     // 32 = digits (rain, october, tmax, tmin) = (+1, 0, -1, 0)
     expect(pushSentences(32, "2026-11-16")).toEqual([ca.push.rain.up, ca.push.tmax.down]);
