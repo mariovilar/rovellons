@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Cells, Manifest, Season, SeasonDetail } from "@/contract/types";
+import { loadCells, loadDetail, loadManifest, loadSeason } from "@/data/bundle";
+import { bandOf } from "@/data/decode";
+import { ca } from "@/strings/ca";
+
+vi.mock("@/data/bundle", () => ({
+  loadManifest: vi.fn(),
+  loadCells: vi.fn(),
+  loadSeason: vi.fn(),
+  loadDetail: vi.fn(),
+}));
+
+import CellPanel from "@/ui/CellPanel";
+
+const FIXTURE = path.resolve(__dirname, "../../fixtures/bundle");
+const readJson = <T,>(f: string): T => JSON.parse(readFileSync(path.join(FIXTURE, f), "utf8")) as T;
+const readGz = <T,>(f: string): T =>
+  JSON.parse(gunzipSync(readFileSync(path.join(FIXTURE, f))).toString()) as T;
+const manifest = readJson<Manifest>("manifest.json");
+const cells = readJson<Cells>("cells.json");
+const season2026 = readGz<Season>("seasons/2026.json.gz");
+const detail2026 = readGz<SeasonDetail>("seasons/2026.detail.json.gz");
+const season2025 = readGz<Season>("seasons/2025.json.gz");
+
+beforeEach(() => {
+  vi.mocked(loadManifest).mockResolvedValue(manifest);
+  vi.mocked(loadCells).mockResolvedValue(cells);
+  vi.mocked(loadSeason).mockImplementation(async (s) => (s === 2026 ? season2026 : season2025));
+  vi.mocked(loadDetail).mockResolvedValue(detail2026);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.mocked(loadDetail).mockReset();
+});
+
+describe("CellPanel", () => {
+  it("shows the band name and the share sentence for a fixture cell", async () => {
+    const week = manifest.latest_week;
+    const wi = season2026.weeks.findIndex((w) => w.week_start === week);
+    render(<CellPanel idx={3} week={week} onClose={() => {}} />);
+    const band = ca.bands[bandOf(season2026.p_e4[wi][3], manifest.band_thresholds_e4)];
+    expect(await screen.findByText(band)).toBeTruthy();
+    const x = (season2026.p_e4[wi][3] / 100).toFixed(1).replace(".", ",");
+    expect(await screen.findByText(new RegExp(`se n'esperen ${x} de rovellons`))).toBeTruthy();
+    expect(screen.getByRole("img", { name: /.+/ })).toBeTruthy();
+    // latest week: no "this week" finds line, totals always
+    expect(screen.queryByText(ca.finds.none)).toBeNull();
+    expect(screen.getByText(/En totes les temporades/)).toBeTruthy();
+  });
+
+  it("marks a cell outside the AOA first, with the outside label as its band", async () => {
+    const week = manifest.latest_week;
+    render(<CellPanel idx={0} week={week} onClose={() => {}} />);
+    expect(await screen.findByText(ca.outsideAoa)).toBeTruthy();
+    expect(screen.getByText(ca.legend.outside)).toBeTruthy();
+  });
+
+  it("shows this week's finds for a week before the latest", async () => {
+    render(<CellPanel idx={3} week="2026-08-10" onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    expect(screen.getByText(/Aquesta setmana/)).toBeTruthy();
+  });
+
+  it("shows a readable error when the detail file fails, keeping the rest", async () => {
+    vi.mocked(loadDetail).mockRejectedValue(new Error("down"));
+    render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
+    expect(await screen.findByText(ca.panel.errorDetail)).toBeTruthy();
+    expect(screen.getByText(/En totes les temporades/)).toBeTruthy();
+  });
+
+  it("closes with the button and with Escape", async () => {
+    const onClose = vi.fn();
+    render(<CellPanel idx={3} week={manifest.latest_week} onClose={onClose} />);
+    await screen.findByText(/se n'esperen/);
+    fireEvent.click(screen.getByRole("button", { name: ca.panel.close }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});

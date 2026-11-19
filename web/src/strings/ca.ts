@@ -56,6 +56,49 @@ export const ca = {
     title: "Nivell de previsió",
     outside: "Fora de l'àrea d'aplicabilitat del model",
   },
+  share: (x: string, lo: string, hi: string) =>
+    `De cada 100 registres de bolets en aquesta zona i setmana, se n'esperen ${x} de rovellons (interval del 95%: ${lo}–${hi}).`,
+  push: {
+    rain: {
+      up: "Pluja dels últims 28 dies per sobre del normal en aquesta zona",
+      down: "Pluja dels últims 28 dies per sota del normal en aquesta zona",
+    },
+    october: {
+      up: "Pluja d'octubre per sobre del normal",
+      down: "Pluja d'octubre per sota del normal",
+    },
+    tmax: {
+      up: "Màximes de les dues últimes setmanes més altes que de costum",
+      down: "Màximes de les dues últimes setmanes més baixes que de costum",
+    },
+    tmin: {
+      up: "Mínimes de les dues últimes setmanes més altes que de costum",
+      down: "Mínimes de les dues últimes setmanes més baixes que de costum",
+    },
+  },
+  finds: {
+    week: (pres: number, bg: number) =>
+      `Aquesta setmana: ${pres} dies amb rovellons de ${bg} dies amb registres de bolets.`,
+    none: "Aquesta setmana no hi ha cap registre de bolets en aquesta zona.",
+    total: (pres: number, bg: number) =>
+      `En totes les temporades: ${pres} dies amb rovellons de ${bg} dies amb registres de bolets. Els registres segueixen on va la gent, no només on n'hi ha més.`,
+  },
+  outsideAoa:
+    "Les condicions d'aquesta setmana s'allunyen de les de l'entrenament: la previsió és poc fiable.",
+  panel: {
+    title: "Cel·la seleccionada",
+    close: "Tanca el panell de la cel·la",
+    loadingDetail: "Carregant el detall…",
+    errorDetail:
+      "No s'ha pogut carregar el detall d'aquesta cel·la (interval i causes). Torna-ho a provar d'aquí a una estona.",
+    errorSeason:
+      "No s'han pogut carregar les dades d'aquesta cel·la. Torna-ho a provar d'aquí a una estona.",
+    pushTitle: "Què hi influeix aquesta setmana",
+    chartTitle: "Previsió durant la temporada",
+    chartLabel: (season: number, week: string, x: string, min: string, max: string) =>
+      `Gràfic de línia: previsió setmanal de la temporada ${season}–${season + 1} en aquesta cel·la, entre ${min}% i ${max}%. La setmana del ${week} és al ${x}%.`,
+    chartMarker: "Setmana seleccionada",
+  },
   status: {
     updated: (date: string) => `Actualitzat: ${date}`,
     dataThrough: (xema: string, era5land: string) =>

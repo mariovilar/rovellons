@@ -1,11 +1,12 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Manifest, Season, Week } from "@/contract/types";
 import { loadManifest, loadSeason } from "@/data/bundle";
 import { seasonOf, weekIndex, weekList } from "@/data/decode";
 import { parseWeekParam, withWeekParam } from "@/data/weekParam";
 import MapLoader from "@/map/MapLoader";
 import { ca } from "@/strings/ca";
+import CellPanel from "@/ui/CellPanel";
 import Legend from "@/ui/Legend";
 import StatusBar from "@/ui/StatusBar";
 import WeekSlider from "@/ui/WeekSlider";
@@ -17,9 +18,8 @@ type State =
   | { kind: "error" }
   | { kind: "ready"; manifest: Manifest; weeks: string[]; week: string };
 
-// Until the cell panel and "a prop meu" exist (Tasks 5-6): no click action, no highlight.
+// "A prop meu" (Task 6) will replace this: the highlighted cells are just the selected one.
 const NO_HIGHLIGHT: number[] = [];
-const ignoreClick = () => {};
 
 export default function Home() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -44,6 +44,14 @@ export default function Home() {
       cancelled = true;
     };
   }, []);
+
+  // The cell whose panel is open; the panel follows the selected week.
+  const [selectedCell, setSelectedCell] = useState<number | null>(null);
+  const closePanel = useCallback(() => setSelectedCell(null), []);
+  const highlight = useMemo(
+    () => (selectedCell === null ? NO_HIGHLIGHT : [selectedCell]),
+    [selectedCell],
+  );
 
   const week = state.kind === "ready" ? state.week : null;
   const season = week === null ? null : seasonOf(week);
@@ -101,7 +109,12 @@ export default function Home() {
       </header>
       <div className="relative min-h-0 flex-1">
         {state.kind === "ready" ? (
-          <MapLoader week={state.week} onCellClick={ignoreClick} highlight={NO_HIGHLIGHT} />
+          <>
+            <MapLoader week={state.week} onCellClick={setSelectedCell} highlight={highlight} />
+            {selectedCell !== null && (
+              <CellPanel idx={selectedCell} week={state.week} onClose={closePanel} />
+            )}
+          </>
         ) : (
           <div role="status" className="flex h-full items-center justify-center text-sm">
             {ca.map.loading}
