@@ -7,6 +7,17 @@ export const ca = {
   errors: {
     bundle: "No s'han pogut carregar les dades de la previsió. Torna-ho a provar d'aquí a una estona.",
     season: "No s'han pogut carregar les dades d'aquesta temporada. Torna-ho a provar d'aquí a una estona.",
+    webgl:
+      "Aquest navegador no pot dibuixar el mapa (cal WebGL). Prova-ho amb un altre navegador o dispositiu.",
+    notFoundTitle: "No hem trobat aquesta pàgina",
+    notFound: "Potser l'adreça no és correcta, o la pàgina encara no existeix.",
+    pageTitle: "Alguna cosa ha fallat",
+    page: "No s'ha pogut mostrar aquesta pàgina.",
+    retry: "Torna-ho a provar",
+    backToMap: "Torna al mapa",
+  },
+  dates: {
+    unknown: "data desconeguda",
   },
   bands: ["molt baix", "baix", "mitjà", "alt", "molt alt"],
   weekLabels: {

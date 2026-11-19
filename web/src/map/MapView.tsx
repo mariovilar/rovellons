@@ -86,6 +86,8 @@ export default function MapView({
   const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
   const [local, setLocal] = useState(false);
   const [result, setResult] = useState<Result>({ week: "", data: null });
+  // True when MapLibre could not start (no WebGL): a message replaces the map.
+  const [mapFailed, setMapFailed] = useState(false);
   const status = result.week !== week ? "loading" : result.data ? "ready" : "error";
 
   useEffect(() => {
@@ -98,20 +100,29 @@ export default function MapView({
   // Map and deck.gl overlay: created once on the client.
   useEffect(() => {
     if (!container.current) return;
-    const map = new MapLibreMap({
-      container: container.current,
-      style: BLANK_STYLE,
-      center: [CENTER.lng, CENTER.lat],
-      zoom: ZOOM,
-      minZoom: MIN_ZOOM,
-      maxZoom: MAX_ZOOM,
-      // Keep the centre near Catalonia (view.ts) instead of maxBounds.
-      transformConstrain: (lngLat, zoom) => {
-        const v = constrainView({ lng: lngLat.lng, lat: lngLat.lat, zoom });
-        return { center: new LngLat(v.lng, v.lat), zoom: v.zoom };
-      },
-      attributionControl: false,
-    });
+    let map: MapLibreMap;
+    try {
+      map = new MapLibreMap({
+        container: container.current,
+        style: BLANK_STYLE,
+        center: [CENTER.lng, CENTER.lat],
+        zoom: ZOOM,
+        minZoom: MIN_ZOOM,
+        maxZoom: MAX_ZOOM,
+        // Keep the centre near Catalonia (view.ts) instead of maxBounds.
+        transformConstrain: (lngLat, zoom) => {
+          const v = constrainView({ lng: lngLat.lng, lat: lngLat.lat, zoom });
+          return { center: new LngLat(v.lng, v.lat), zoom: v.zoom };
+        },
+        attributionControl: false,
+      });
+    } catch {
+      // MapLibre throws when the browser cannot give it a WebGL context. It only reports this
+      // by throwing here, so the effect records it; one extra render, once, on a fatal error.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMapFailed(true);
+      return;
+    }
     // Cells sit above roads and boundaries but under the place names.
     map.on("style.load", () => setBeforeId(labelsStart(map.getStyle().layers)));
     const syncZoom = () => {
@@ -295,7 +306,15 @@ export default function MapView({
     >
       {/* MapLibre's stylesheet makes this element position: relative, so it is sized in flow. */}
       <div ref={container} className="h-full w-full" />
-      {status === "loading" && (
+      {mapFailed && (
+        <div
+          role="alert"
+          className="absolute left-1/2 top-24 z-30 lg:top-3 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"
+        >
+          {ca.errors.webgl}
+        </div>
+      )}
+      {!mapFailed && status === "loading" && (
         <div
           role="status"
           className="absolute left-1/2 top-24 z-30 lg:top-3 -translate-x-1/2 rounded bg-white/95 px-3 py-1 text-sm text-neutral-900 shadow"
@@ -303,7 +322,7 @@ export default function MapView({
           {ca.map.loading}
         </div>
       )}
-      {status === "error" && (
+      {!mapFailed && status === "error" && (
         <div
           role="alert"
           className="absolute left-1/2 top-24 z-30 lg:top-3 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"

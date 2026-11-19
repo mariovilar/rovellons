@@ -2,7 +2,15 @@
 import { useEffect, useState } from "react";
 import type { Cells, Manifest, Season, SeasonDetail } from "@/contract/types";
 import { loadCells, loadDetail, loadManifest, loadSeason } from "@/data/bundle";
-import { bandOf, findsByCell, outsideSet, seasonOf, weekIndex } from "@/data/decode";
+import {
+  bandOf,
+  cellAt,
+  findsByCell,
+  outsideSet,
+  seasonOf,
+  valueAt,
+  weekIndex,
+} from "@/data/decode";
 import { findsSentence, pushSentences, shareSentence, totalsSentence } from "@/explain/templates";
 import { ca } from "@/strings/ca";
 import SeasonChart from "./SeasonChart";
@@ -75,10 +83,11 @@ export default function CellPanel({ idx, week, onClose }: CellPanelProps) {
   } else {
     const { manifest, cells, season } = baseData;
     const wi = weekIndex(season, week);
-    if (wi < 0) {
+    // A season file without this week or this cell's column gets the same readable error.
+    const pE4 = wi < 0 ? undefined : cellAt(season.p_e4, wi, idx);
+    if (pE4 === undefined) {
       body = <p role="alert">{ca.panel.errorSeason}</p>;
     } else {
-      const pE4 = season.p_e4[wi][idx];
       const outside = outsideSet(season, wi).has(idx);
       const bandName = outside
         ? ca.legend.outside
@@ -87,13 +96,21 @@ export default function CellPanel({ idx, week, onClose }: CellPanelProps) {
       // Same rule as the map's labels: this week's finds only before the latest week.
       const showWeekFinds = week < manifest.latest_week;
       const d = detailNow?.data;
-      const pushes = d ? pushSentences(d.push[wi][idx], week) : [];
+      // A detail file without this week or cell counts as a failed one.
+      const push = d ? cellAt(d.push, wi, idx) : undefined;
+      const lo = d ? cellAt(d.lo_e4, wi, idx) : undefined;
+      const hi = d ? cellAt(d.hi_e4, wi, idx) : undefined;
+      const detailOk = push !== undefined && lo !== undefined && hi !== undefined;
+      const pushes = detailOk ? pushSentences(push, week) : [];
+      const chart = season.p_e4.map((row) => valueAt(row, idx));
+      const findsTotal = valueAt(cells.finds_total, idx);
+      const effortTotal = valueAt(cells.effort_total, idx);
       body = (
         <>
           {outside && <p className="font-medium">{ca.outsideAoa}</p>}
           <p className="text-lg font-semibold">{bandName}</p>
-          {d ? (
-            <p>{shareSentence(pE4, d.lo_e4[wi][idx], d.hi_e4[wi][idx])}</p>
+          {detailOk ? (
+            <p>{shareSentence(pE4, lo, hi)}</p>
           ) : detailNow ? (
             <p role="alert">{ca.panel.errorDetail}</p>
           ) : (
@@ -110,16 +127,20 @@ export default function CellPanel({ idx, week, onClose }: CellPanelProps) {
             </div>
           )}
           {showWeekFinds && <p>{findsSentence(f?.pres ?? 0, f?.bg ?? 0)}</p>}
-          <div>
-            <h3 className="font-medium">{ca.panel.chartTitle}</h3>
-            <SeasonChart
-              season={season.season}
-              weeks={season.weeks.map((w) => w.week_start)}
-              values={season.p_e4.map((row) => row[idx])}
-              selected={wi}
-            />
-          </div>
-          <p>{totalsSentence(cells.finds_total[idx], cells.effort_total[idx])}</p>
+          {chart.every((v) => v !== undefined) && chart.length === season.weeks.length && (
+            <div>
+              <h3 className="font-medium">{ca.panel.chartTitle}</h3>
+              <SeasonChart
+                season={season.season}
+                weeks={season.weeks.map((w) => w.week_start)}
+                values={chart as number[]}
+                selected={wi}
+              />
+            </div>
+          )}
+          {findsTotal !== undefined && effortTotal !== undefined && (
+            <p>{totalsSentence(findsTotal, effortTotal)}</p>
+          )}
         </>
       );
     }

@@ -36,6 +36,15 @@ describe("rankNearby", () => {
     expect(rankNearby({ lat: 41.0, lng: 3.5 }, 50, cells, season2026, WI)).toEqual([]);
   });
 
+  it("skips cells whose value is missing from a short row", () => {
+    const short: Season = {
+      ...season2026,
+      p_e4: season2026.p_e4.map((row, i) => (i === WI ? row.slice(0, 4) : row)),
+    };
+    const out = rankNearby(PRADES, 15, cells, short, WI);
+    expect(out.map((r) => r.idx)).toEqual([3]);
+  });
+
   it("breaks pE4 ties by distance and keeps at most k", () => {
     const tied: Season = {
       ...season2026,

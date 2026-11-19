@@ -74,6 +74,36 @@ describe("CellPanel", () => {
     expect(screen.getByText(/En totes les temporades/)).toBeTruthy();
   });
 
+  it("shows the readable season error when the season file lacks the cell's column", async () => {
+    const week = manifest.latest_week;
+    const wi = season2026.weeks.findIndex((w) => w.week_start === week);
+    const broken: Season = {
+      ...season2026,
+      p_e4: season2026.p_e4.map((row, i) => (i === wi ? row.slice(0, 3) : row)),
+    };
+    vi.mocked(loadSeason).mockResolvedValue(broken);
+    render(<CellPanel idx={3} week={week} onClose={() => {}} />);
+    expect(await screen.findByText(ca.panel.errorSeason)).toBeTruthy();
+  });
+
+  it("shows the readable detail error when the detail file lacks the week's rows", async () => {
+    const broken: SeasonDetail = { ...detail2026, push: [], lo_e4: [], hi_e4: [] };
+    vi.mocked(loadDetail).mockResolvedValue(broken);
+    const week = manifest.latest_week;
+    const wi = season2026.weeks.findIndex((w) => w.week_start === week);
+    render(<CellPanel idx={3} week={week} onClose={() => {}} />);
+    expect(await screen.findByText(ca.panel.errorDetail)).toBeTruthy();
+    const band = ca.bands[bandOf(season2026.p_e4[wi][3], manifest.band_thresholds_e4)];
+    expect(screen.getByText(band)).toBeTruthy();
+  });
+
+  it("skips the totals line when cells.json lacks the cell", async () => {
+    vi.mocked(loadCells).mockResolvedValue({ ...cells, finds_total: [], effort_total: [] });
+    render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    expect(screen.queryByText(/En totes les temporades/)).toBeNull();
+  });
+
   it("closes with the button and with Escape", async () => {
     const onClose = vi.fn();
     render(<CellPanel idx={3} week={manifest.latest_week} onClose={onClose} />);

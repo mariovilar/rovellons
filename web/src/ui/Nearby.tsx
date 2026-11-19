@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Cells, Manifest, Season, SeasonDetail } from "@/contract/types";
 import { loadCells, loadDetail, loadManifest, loadSeason } from "@/data/bundle";
-import { bandOf, seasonOf, weekIndex } from "@/data/decode";
+import { bandOf, cellAt, seasonOf, valueAt, weekIndex } from "@/data/decode";
 import { distanceLabel, pushSentences, shareSentence, totalsSentence } from "@/explain/templates";
 import { type LatLng, rankNearby } from "@/nearby/rank";
 import { ca } from "@/strings/ca";
@@ -162,6 +162,17 @@ export default function Nearby({
   const thresholds = baseNow?.data?.manifest.band_thresholds_e4 ?? [];
   const cells = baseNow?.data?.cells;
   const d = detailNow?.data;
+  // A card's detail: undefined when the file lacks this week or cell (it counts as failed).
+  const cardDetail = (idx: number) => {
+    if (!d) return undefined;
+    const push = cellAt(d.push, wi, idx);
+    const lo = cellAt(d.lo_e4, wi, idx);
+    const hi = cellAt(d.hi_e4, wi, idx);
+    return push === undefined || lo === undefined || hi === undefined
+      ? undefined
+      : { push, lo, hi };
+  };
+  const detailBroken = results !== null && results.some((r) => d && !cardDetail(r.idx));
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-2 md:right-auto md:w-80 md:justify-start md:p-2">
@@ -218,14 +229,17 @@ export default function Nearby({
           )}
           {results && results.length > 0 && cells && (
             <>
-              {detailNow && !d && (
+              {detailNow && (!d || detailBroken) && (
                 <p role="alert" className="mt-2">
                   {ca.panel.errorDetail}
                 </p>
               )}
               <ol aria-label={ca.nearby.results} className="mt-2 flex flex-col gap-2">
                 {results.map((r, i) => {
-                  const pushes = d ? pushSentences(d.push[wi][r.idx], week) : [];
+                  const cd = cardDetail(r.idx);
+                  const pushes = cd ? pushSentences(cd.push, week) : [];
+                  const findsTotal = valueAt(cells.finds_total, r.idx);
+                  const effortTotal = valueAt(cells.effort_total, r.idx);
                   return (
                     <li key={r.idx}>
                       <button
@@ -247,19 +261,19 @@ export default function Nearby({
                             {distanceLabel(r.distanceKm)}
                           </span>
                         </span>
-                        {d && (
-                          <span className="mt-1 block">
-                            {shareSentence(r.pE4, d.lo_e4[wi][r.idx], d.hi_e4[wi][r.idx])}
-                          </span>
+                        {cd && (
+                          <span className="mt-1 block">{shareSentence(r.pE4, cd.lo, cd.hi)}</span>
                         )}
                         {pushes.map((s) => (
                           <span key={s} className="mt-1 block text-xs">
                             {s}
                           </span>
                         ))}
-                        <span className="mt-1 block text-xs text-neutral-700 dark:text-neutral-300">
-                          {totalsSentence(cells.finds_total[r.idx], cells.effort_total[r.idx])}
-                        </span>
+                        {findsTotal !== undefined && effortTotal !== undefined && (
+                          <span className="mt-1 block text-xs text-neutral-700 dark:text-neutral-300">
+                            {totalsSentence(findsTotal, effortTotal)}
+                          </span>
+                        )}
                       </button>
                     </li>
                   );

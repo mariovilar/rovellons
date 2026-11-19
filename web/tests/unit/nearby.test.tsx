@@ -165,6 +165,16 @@ describe("Nearby", () => {
     expect(onSelect).toHaveBeenCalledWith(5);
   });
 
+  it("keeps the cards and shows the detail error when the detail file lacks the week", async () => {
+    vi.mocked(loadDetail).mockResolvedValue({ ...detail2026, push: [], lo_e4: [], hi_e4: [] });
+    mockGeolocation({ latitude: PRADES.lat, longitude: PRADES.lng });
+    render(<Nearby week={LATEST} onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: ca.nearby.button }));
+    expect(within(await cardsList()).getAllByRole("listitem")).toHaveLength(3);
+    expect(await screen.findByText(ca.panel.errorDetail)).toBeTruthy();
+    expect(screen.queryByText(/se n'esperen/)).toBeNull();
+  });
+
   it("re-ranks when the week changes, for the same point", async () => {
     mockGeolocation({ latitude: PRADES.lat, longitude: PRADES.lng });
     const { rerender } = render(<Nearby week={LATEST} onSelect={() => {}} />);

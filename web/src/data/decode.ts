@@ -60,6 +60,25 @@ export function weekIndex(season: Season, weekStart: string): number {
   return season.weeks.findIndex((w) => w.week_start === weekStart);
 }
 
+/**
+ * rows[weekIdx][idx] when it is a finite number; undefined when a row or column is missing or
+ * the value is not a number (a file whose shape does not match cells.json or its weeks).
+ */
+export function cellAt(
+  rows: readonly (readonly number[] | undefined)[] | undefined,
+  weekIdx: number,
+  idx: number,
+): number | undefined {
+  const v = rows?.[weekIdx]?.[idx];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+/** values[idx] when it is a finite number; undefined otherwise. */
+export function valueAt(values: readonly number[] | undefined, idx: number): number | undefined {
+  const v = values?.[idx];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
 /** Observer-day counts per cell index for one week of a season. */
 export function findsByCell(
   season: Season,

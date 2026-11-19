@@ -2,7 +2,7 @@
 // leaves this function.
 import { cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
-import { outsideSet } from "@/data/decode";
+import { outsideSet, valueAt } from "@/data/decode";
 
 export interface LatLng {
   lat: number;
@@ -47,9 +47,12 @@ export function rankNearby(
   const out: Ranked[] = [];
   cells.h3.forEach((h3, idx) => {
     if (outside.has(idx)) return;
+    // A row shorter than cells.json (malformed file): the cell has no value to rank.
+    const pE4 = valueAt(row, idx);
+    if (pE4 === undefined) return;
     const [lat, lng] = cellToLatLng(h3);
     const distanceKm = haversineKm(point, { lat, lng });
-    if (distanceKm <= radiusKm) out.push({ idx, distanceKm, pE4: row[idx] });
+    if (distanceKm <= radiusKm) out.push({ idx, distanceKm, pE4 });
   });
   out.sort((a, b) => b.pE4 - a.pE4 || a.distanceKm - b.distanceKm);
   return out.slice(0, k);
