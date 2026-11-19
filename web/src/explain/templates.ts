@@ -1,4 +1,4 @@
-// Template sentences for the cell panel and, later, the "a prop meu" cards. Pure: no DOM, no fetch.
+// Template sentences for the cell panel and the "a prop meu" cards. Pure: no DOM, no fetch.
 import { decodePush, type Push } from "@/data/decode";
 import { ca } from "@/strings/ca";
 
@@ -10,6 +10,16 @@ import { ca } from "@/strings/ca";
 export function formatE4(e4: number): string {
   const tenths = Math.floor((Math.round(e4) + 5) / 10);
   return `${Math.floor(tenths / 10)},${tenths % 10}`;
+}
+
+/**
+ * A distance as "a {d} km" with one decimal, rounded half up like formatE4: km in hundredths
+ * (truncated, after rounding to the metre so 4.35 stored as 4.3499… stays 4.35), which formatE4
+ * reads as hundredths of its unit.
+ */
+export function distanceLabel(km: number): string {
+  const hundredths = Math.floor(Math.round(km * 1000) / 10);
+  return ca.nearby.distance(formatE4(hundredths));
 }
 
 export function shareSentence(pE4: number, loE4: number, hiE4: number): string {

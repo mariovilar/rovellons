@@ -3,6 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import { TextLayer } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
+import { cellToLatLng } from "h3-js";
 import {
   type LayerSpecification,
   LngLat,
@@ -30,6 +31,12 @@ const BLANK_STYLE: StyleSpecification = {
 };
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
+// Panels over the map (Tailwind md = 48rem): the cell panel covers the right 24rem from md and
+// the bottom 65% below it; "a prop meu" covers the left 20rem (+ margins) from md.
+const MD_QUERY = "(min-width: 48rem)";
+const PANEL_RIGHT_PX = 384;
+const NEARBY_LEFT_PX = 336;
+const SHEET_SHARE = 0.65;
 
 type Basemap = "icgc" | "openfreemap";
 
@@ -37,6 +44,13 @@ export interface MapViewProps {
   week: string;
   onCellClick: (idx: number) => void;
   highlight: number[];
+  /** Cell index to centre on; the map moves each time it changes to a cell. */
+  focus?: number | null;
+  /**
+   * When set, every tap (on a cell or not) goes here with its position, and onCellClick is not
+   * called. The position is passed on and not kept.
+   */
+  onMapClick?: (point: { lat: number; lng: number }) => void;
 }
 
 type Loaded = { manifest: Manifest; cells: Cells; season: Season; weekIdx: number };
@@ -55,10 +69,18 @@ function labelsStart(layers: LayerSpecification[]): string | undefined {
   return layers[i]?.id;
 }
 
-export default function MapView({ week, onCellClick, highlight }: MapViewProps) {
+export default function MapView({
+  week,
+  onCellClick,
+  highlight,
+  focus = null,
+  onMapClick,
+}: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const clickRef = useRef(onCellClick);
+  const mapClickRef = useRef(onMapClick);
   const scheme = useScheme();
   const [basemap, setBasemap] = useState<Basemap | null>(null);
   const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
@@ -69,6 +91,9 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
   useEffect(() => {
     clickRef.current = onCellClick;
   }, [onCellClick]);
+  useEffect(() => {
+    mapClickRef.current = onMapClick;
+  }, [onMapClick]);
 
   // Map and deck.gl overlay: created once on the client.
   useEffect(() => {
@@ -93,9 +118,15 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
       setLocal(map.getZoom() >= LOCAL_ZOOM);
     };
     map.on("zoom", syncZoom);
+    // deck.gl's layer onClick and this listener run in the same synchronous dispatch of
+    // MapLibre's click event, so both see the same mapClickRef value.
+    map.on("click", (e) => {
+      mapClickRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    });
     const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
     map.addControl(overlay);
     overlayRef.current = overlay;
+    mapRef.current = map;
 
     // The ICGC style if it loads; otherwise OpenFreeMap's Positron.
     let cancelled = false;
@@ -114,9 +145,36 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
     return () => {
       cancelled = true;
       overlayRef.current = null;
+      mapRef.current = null;
       map.remove();
     };
   }, []);
+
+  // Centre on the focused cell, clear of the panels, zooming in to where finds labels show.
+  useEffect(() => {
+    if (focus === null) return;
+    let cancelled = false;
+    loadCells().then(
+      (cells) => {
+        const map = mapRef.current;
+        const h3 = cells.h3[focus];
+        if (cancelled || !map || !h3) return;
+        const [lat, lng] = cellToLatLng(h3);
+        // The cell goes to the middle of the uncovered area. An offset, unlike padding, does
+        // not stay on the map after the move.
+        const wide = window.matchMedia(MD_QUERY).matches;
+        const offset: [number, number] = wide
+          ? [(NEARBY_LEFT_PX - PANEL_RIGHT_PX) / 2, 0]
+          : [0, (-map.getContainer().clientHeight * SHEET_SHARE) / 2];
+        map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), LOCAL_ZOOM), offset });
+      },
+      // The data effect already shows a load error.
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [focus]);
 
   // Data for the requested week.
   useEffect(() => {
@@ -180,7 +238,8 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
           lineWidthUnits: "pixels",
           updateTriggers: { getFillColor: [scheme] },
           onClick: (info) => {
-            if (info.object) clickRef.current(info.object.idx);
+            // While a point is being chosen, the map click listener takes every tap.
+            if (info.object && !mapClickRef.current) clickRef.current(info.object.idx);
           },
         }),
         // Highlight: a light halo under a dark outline, readable on any band colour.
@@ -239,7 +298,7 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
       {status === "loading" && (
         <div
           role="status"
-          className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded bg-white/95 px-3 py-1 text-sm text-neutral-900 shadow"
+          className="absolute left-1/2 top-24 z-30 lg:top-3 -translate-x-1/2 rounded bg-white/95 px-3 py-1 text-sm text-neutral-900 shadow"
         >
           {ca.map.loading}
         </div>
@@ -247,7 +306,7 @@ export default function MapView({ week, onCellClick, highlight }: MapViewProps) 
       {status === "error" && (
         <div
           role="alert"
-          className="absolute left-1/2 top-3 z-10 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"
+          className="absolute left-1/2 top-24 z-30 lg:top-3 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"
         >
           {ca.errors.season}
         </div>

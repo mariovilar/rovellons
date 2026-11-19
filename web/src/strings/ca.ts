@@ -99,6 +99,24 @@ export const ca = {
       `Gràfic de línia: previsió setmanal de la temporada ${season}–${season + 1} en aquesta cel·la, entre ${min}% i ${max}%. La setmana del ${week} és al ${x}%.`,
     chartMarker: "Setmana seleccionada",
   },
+  nearby: {
+    button: "A prop meu",
+    pick: "Tria un punt al mapa",
+    pickHint: "Toca el mapa per triar un punt.",
+    locating: "Buscant la teva ubicació…",
+    fallback: "No tenim la teva ubicació: toca el mapa per triar un punt",
+    privacy: "La teva ubicació no surt del navegador.",
+    title: "Les millors zones a prop",
+    close: "Tanca «A prop meu» i oblida el punt",
+    radius: "Radi de cerca",
+    km: (n: number) => `${n} km`,
+    distance: (d: string) => `a ${d} km`,
+    rank: (n: number) => `${n}.`,
+    results: "Zones amb la previsió més alta dins del radi",
+    loading: "Calculant…",
+    empty:
+      "No hi ha cap zona de bosc dins d'aquest radi amb una previsió fiable aquesta setmana.",
+  },
   status: {
     updated: (date: string) => `Actualitzat: ${date}`,
     dataThrough: (xema: string, era5land: string) =>

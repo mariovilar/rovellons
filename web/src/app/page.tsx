@@ -5,20 +5,21 @@ import { loadManifest, loadSeason } from "@/data/bundle";
 import { seasonOf, weekIndex, weekList } from "@/data/decode";
 import { parseWeekParam, withWeekParam } from "@/data/weekParam";
 import MapLoader from "@/map/MapLoader";
+import type { LatLng } from "@/nearby/rank";
 import { ca } from "@/strings/ca";
 import CellPanel from "@/ui/CellPanel";
 import Legend from "@/ui/Legend";
+import Nearby from "@/ui/Nearby";
 import StatusBar from "@/ui/StatusBar";
 import WeekSlider from "@/ui/WeekSlider";
 
-// `week` is the page's single selected week: the map, the URL (?w=) and, later, the cell panel
-// and "a prop meu" all follow it.
+// `week` is the page's single selected week: the map, the URL (?w=), the cell panel and
+// "a prop meu" all follow it.
 type State =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "ready"; manifest: Manifest; weeks: string[]; week: string };
 
-// "A prop meu" (Task 6) will replace this: the highlighted cells are just the selected one.
 const NO_HIGHLIGHT: number[] = [];
 
 export default function Home() {
@@ -47,11 +48,33 @@ export default function Home() {
 
   // The cell whose panel is open; the panel follows the selected week.
   const [selectedCell, setSelectedCell] = useState<number | null>(null);
-  const closePanel = useCallback(() => setSelectedCell(null), []);
-  const highlight = useMemo(
-    () => (selectedCell === null ? NO_HIGHLIGHT : [selectedCell]),
-    [selectedCell],
-  );
+  // The cell the map should centre on: set by a "a prop meu" card, cleared when the panel
+  // closes or a cell is tapped, so that a later card re-centres even on the same cell.
+  const [focus, setFocus] = useState<number | null>(null);
+  const closePanel = useCallback(() => {
+    setSelectedCell(null);
+    setFocus(null);
+  }, []);
+  const onCellClick = useCallback((idx: number) => {
+    setSelectedCell(idx);
+    setFocus(null);
+  }, []);
+  const onNearbySelect = useCallback((idx: number) => {
+    setSelectedCell(idx);
+    setFocus(idx);
+  }, []);
+
+  // "A prop meu": while it waits for a point, every map tap goes to it (as tapPoint) instead
+  // of opening a cell. The tap is held in React state only.
+  const [waitingForTap, setWaitingForTap] = useState(false);
+  const [tapPoint, setTapPoint] = useState<LatLng | null>(null);
+  const onMapClick = useCallback((p: LatLng) => setTapPoint(p), []);
+  const [nearbyCells, setNearbyCells] = useState<number[]>(NO_HIGHLIGHT);
+
+  const highlight = useMemo(() => {
+    if (selectedCell === null || nearbyCells.includes(selectedCell)) return nearbyCells;
+    return [...nearbyCells, selectedCell];
+  }, [selectedCell, nearbyCells]);
 
   const week = state.kind === "ready" ? state.week : null;
   const season = week === null ? null : seasonOf(week);
@@ -110,7 +133,23 @@ export default function Home() {
       <div className="relative min-h-0 flex-1">
         {state.kind === "ready" ? (
           <>
-            <MapLoader week={state.week} onCellClick={setSelectedCell} highlight={highlight} />
+            <MapLoader
+              week={state.week}
+              onCellClick={onCellClick}
+              highlight={highlight}
+              focus={focus}
+              onMapClick={waitingForTap ? onMapClick : undefined}
+            />
+            {/* Phones: hidden (not unmounted) while the cell panel's sheet is open. */}
+            <div className={selectedCell === null ? undefined : "max-md:hidden"}>
+              <Nearby
+                week={state.week}
+                onSelect={onNearbySelect}
+                tapPoint={tapPoint}
+                onWaitingChange={setWaitingForTap}
+                onResults={setNearbyCells}
+              />
+            </div>
             {selectedCell !== null && (
               <CellPanel idx={selectedCell} week={state.week} onClose={closePanel} />
             )}
