@@ -1,13 +1,21 @@
 "use client";
-import { useEffect, useState } from "react";
-import type { Manifest } from "@/contract/types";
-import { loadManifest } from "@/data/bundle";
+import { useCallback, useEffect, useState } from "react";
+import type { Manifest, Season, Week } from "@/contract/types";
+import { loadManifest, loadSeason } from "@/data/bundle";
+import { seasonOf, weekIndex, weekList } from "@/data/decode";
+import { parseWeekParam, withWeekParam } from "@/data/weekParam";
 import MapLoader from "@/map/MapLoader";
 import { ca } from "@/strings/ca";
 import Legend from "@/ui/Legend";
 import StatusBar from "@/ui/StatusBar";
+import WeekSlider from "@/ui/WeekSlider";
 
-type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; manifest: Manifest };
+// `week` is the page's single selected week: the map, the URL (?w=) and, later, the cell panel
+// and "a prop meu" all follow it.
+type State =
+  | { kind: "loading" }
+  | { kind: "error" }
+  | { kind: "ready"; manifest: Manifest; weeks: string[]; week: string };
 
 // Until the cell panel and "a prop meu" exist (Tasks 5-6): no click action, no highlight.
 const NO_HIGHLIGHT: number[] = [];
@@ -15,12 +23,18 @@ const ignoreClick = () => {};
 
 export default function Home() {
   const [state, setState] = useState<State>({ kind: "loading" });
+  // The season file of the selected week (the memoised one MapView also loads), for its labels.
+  const [labelSeason, setLabelSeason] = useState<Season | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     loadManifest().then(
       (manifest) => {
-        if (!cancelled) setState({ kind: "ready", manifest });
+        if (cancelled) return;
+        const weeks = weekList(manifest);
+        // Read once: a ?w= outside the bundle or malformed snaps to a valid week.
+        const raw = new URLSearchParams(window.location.search).get("w");
+        setState({ kind: "ready", manifest, weeks, week: parseWeekParam(raw, weeks) });
       },
       () => {
         if (!cancelled) setState({ kind: "error" });
@@ -30,6 +44,45 @@ export default function Home() {
       cancelled = true;
     };
   }, []);
+
+  const week = state.kind === "ready" ? state.week : null;
+  const season = week === null ? null : seasonOf(week);
+
+  // The URL always shows the selected week, also right after snapping an incoming value.
+  useEffect(() => {
+    if (week === null) return;
+    const { pathname, search, hash } = window.location;
+    const url = pathname + withWeekParam(search, week) + hash;
+    window.history.replaceState(window.history.state, "", url);
+  }, [week]);
+
+  useEffect(() => {
+    if (season === null) return;
+    let cancelled = false;
+    loadSeason(season).then(
+      (s) => {
+        if (!cancelled) setLabelSeason(s);
+      },
+      // MapView shows the season error; the badge keeps its placeholder.
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [season]);
+
+  const setWeek = useCallback((w: string) => {
+    setState((s) => (s.kind === "ready" ? { ...s, week: w } : s));
+  }, []);
+
+  const labelOf = useCallback(
+    (w: string): Week | undefined => {
+      if (!labelSeason || labelSeason.season !== seasonOf(w)) return undefined;
+      const i = weekIndex(labelSeason, w);
+      return i < 0 ? undefined : labelSeason.weeks[i];
+    },
+    [labelSeason],
+  );
 
   if (state.kind === "error") {
     return (
@@ -48,18 +101,23 @@ export default function Home() {
       </header>
       <div className="relative min-h-0 flex-1">
         {state.kind === "ready" ? (
-          <MapLoader
-            week={state.manifest.latest_week}
-            onCellClick={ignoreClick}
-            highlight={NO_HIGHLIGHT}
-          />
+          <MapLoader week={state.week} onCellClick={ignoreClick} highlight={NO_HIGHLIGHT} />
         ) : (
           <div role="status" className="flex h-full items-center justify-center text-sm">
             {ca.map.loading}
           </div>
         )}
       </div>
-      <footer className="px-4 py-2">
+      <footer className="flex flex-col gap-2 px-4 py-2">
+        {state.kind === "ready" && (
+          <WeekSlider
+            weeks={state.weeks}
+            seasons={state.manifest.seasons}
+            value={state.week}
+            onChange={setWeek}
+            labelOf={labelOf}
+          />
+        )}
         <Legend />
       </footer>
     </main>

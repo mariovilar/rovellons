@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Manifest } from "@/contract/types";
-import { loadManifest } from "@/data/bundle";
+import { gunzipSync } from "node:zlib";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Manifest, Season } from "@/contract/types";
+import { loadManifest, loadSeason } from "@/data/bundle";
 import { ca } from "@/strings/ca";
 
-vi.mock("@/data/bundle", () => ({ loadManifest: vi.fn() }));
+vi.mock("@/data/bundle", () => ({ loadManifest: vi.fn(), loadSeason: vi.fn() }));
 // MapLibre and deck.gl need WebGL; the page only needs a stand-in that shows its week.
 vi.mock("@/map/MapLoader", () => ({
   default: ({ week }: { week: string }) => <div data-testid="map" data-week={week} />,
@@ -14,13 +15,24 @@ vi.mock("@/map/MapLoader", () => ({
 
 import Home from "@/app/page";
 
-const manifest = JSON.parse(
-  readFileSync(path.resolve(__dirname, "../../fixtures/bundle/manifest.json"), "utf8"),
-) as Manifest;
+const FIXTURE = path.resolve(__dirname, "../../fixtures/bundle");
+const manifest = JSON.parse(readFileSync(path.join(FIXTURE, "manifest.json"), "utf8")) as Manifest;
+const seasons = new Map<number, Season>(
+  manifest.seasons.map((s) => [
+    s,
+    JSON.parse(gunzipSync(readFileSync(path.join(FIXTURE, `seasons/${s}.json.gz`))).toString()),
+  ]),
+);
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.mocked(loadSeason).mockImplementation(async (s) => seasons.get(s)!);
+});
 
 afterEach(() => {
   cleanup();
   vi.mocked(loadManifest).mockReset();
+  vi.mocked(loadSeason).mockReset();
 });
 
 describe("page", () => {
@@ -37,9 +49,39 @@ describe("page", () => {
     expect(screen.getByRole("status").textContent).toBe(ca.map.loading);
     const map = await screen.findByTestId("map");
     expect(map.dataset.week).toBe(manifest.latest_week);
+    expect(window.location.search).toBe(`?w=${manifest.latest_week}`);
     expect(screen.getByText(ca.status.updated("23/08/2026"))).toBeTruthy();
     expect(screen.getByText(ca.status.dataThrough("16/08/2026", "14/08/2026"))).toBeTruthy();
     for (const band of ca.bands) expect(screen.getByText(band)).toBeTruthy();
     expect(screen.getByText(ca.legend.outside)).toBeTruthy();
+  });
+
+  it("shows the week's label from its season file", async () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<Home />);
+    expect(await screen.findByText(ca.weekLabels.live)).toBeTruthy();
+    expect(screen.getByText(ca.week.weekOf("17/08/2026"))).toBeTruthy();
+    expect(screen.getByText(ca.week.outsideWindow)).toBeTruthy();
+    expect(loadSeason).toHaveBeenCalledWith(2026);
+  });
+
+  it("snaps a ?w= outside the bundle to the first week and writes it back", async () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    window.history.replaceState(null, "", "/?x=1&w=1990-01-01");
+    render(<Home />);
+    const map = await screen.findByTestId("map");
+    expect(map.dataset.week).toBe(manifest.first_week);
+    expect(window.location.search).toBe(`?x=1&w=${manifest.first_week}`);
+    expect(await screen.findByText(ca.weekLabels.test)).toBeTruthy();
+  });
+
+  it("moves the map and the url one week back", async () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<Home />);
+    await screen.findByTestId("map");
+    fireEvent.click(screen.getByRole("button", { name: ca.week.prevLabel }));
+    expect(screen.getByTestId("map").dataset.week).toBe("2026-08-10");
+    expect(window.location.search).toBe("?w=2026-08-10");
+    expect(await screen.findAllByText(ca.weekLabels.retro)).toHaveLength(1);
   });
 });
