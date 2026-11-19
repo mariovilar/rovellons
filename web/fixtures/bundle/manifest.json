@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-08-23T07:00:00Z",
+  "run_id": "20260823T070000Z",
+  "model": {
+    "name": "M2",
+    "adr": "ADR-0021",
+    "pickle_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "frozen_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "accepted_differences": false
+  },
+  "first_week": "2026-07-13",
+  "latest_week": "2026-08-17",
+  "seasons": [
+    2025,
+    2026
+  ],
+  "band_thresholds_e4": [
+    144,
+    293,
+    513,
+    870
+  ],
+  "push_terms": [
+    "rain",
+    "october",
+    "tmax",
+    "tmin"
+  ],
+  "push_logit": 0.5,
+  "data_through": {
+    "xema": "2026-08-16",
+    "era5land": "2026-08-14",
+    "gbif_created": "2026-07-01"
+  },
+  "gbif_dois": [
+    "10.0000/fixture-1",
+    "10.0000/fixture-2"
+  ],
+  "aoa_threshold": 0.4,
+  "live_sha256": {
+    "2026-08-17": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "attribution": [
+    "Synthetic fixture data, not real forecasts."
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "h3": [
+    "873944d45ffffff",
+    "873944d55ffffff",
+    "873944d68ffffff",
+    "873971282ffffff",
+    "873971290ffffff",
+    "873971665ffffff"
+  ],
+  "forest_share_pct": [
+    55,
+    40,
+    35,
+    48,
+    62,
+    80
+  ],
+  "finds_total": [
+    0,
+    0,
+    2,
+    0,
+    0,
+    1
+  ],
+  "effort_total": [
+    3,
+    3,
+    9,
+    3,
+    3,
+    6
+  ]
+}
