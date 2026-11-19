@@ -9,11 +9,22 @@ Static Next.js site (`output: 'export'`, Catalan only) that shows the weekly M2 
 | `npm run copy-bundle` | Validate `$BUNDLE_DIR` against the schemas and copy it to `public/data/` |
 | `npm run gen:types` / `check:types` | Write / verify `src/contract/types.ts` from `contracts/bundle/*.schema.json` |
 | `npm test` / `typecheck` / `lint` | Vitest, `tsc --noEmit`, ESLint |
-| `npm run e2e` | Playwright (Chromium) against `serve out`; run `npm run build` first |
+| `npm run e2e` | Playwright (Chromium) against `serve out`; needs `out/` built from the fixture (below) |
 
-`BUNDLE_DIR` defaults to `web/fixtures/bundle`, a small synthetic bundle (all values invented). Point it at a real bundle to build with real data: `BUNDLE_DIR=/path/to/bundle npm run build`.
+`BUNDLE_DIR` defaults to `web/fixtures/bundle`, a small synthetic bundle (all values invented).
 
-CI uses Node 24 (`.nvmrc`); development also works on newer Node.
+| Goal | Commands |
+|---|---|
+| End-to-end test | `npm run build` (no `BUNDLE_DIR`, so the fixture), then `npm run e2e`. The test expects the fixture's cells and weeks, so it fails on an `out/` built from a real bundle. |
+| Look at the site with real data | `BUNDLE_DIR=/path/to/bundle npm run build`, then `node_modules/.bin/serve out -l 4318` and open `http://localhost:4318`. |
+
+`public/data/` and `out/` are build output (git-ignored): never commit them.
+
+## Node
+
+- **Target:** Node 24 (`.nvmrc`; `@types/node` is pinned to 24.x to match). No CI workflow exists yet; it comes with the hosting plan (plan 4).
+- **Minimum:** Node 24.15 on the 24 line. jsdom 31.0.1 declares `engines.node` `^22.22.2 || ^24.15.0 || >=26.0.0` and vitest 5.1.1 `^22.12.0 || ^24.0.0 || >=26.0.0`; Next 16.4.6 needs `>=20.9.0`.
+- **Observed:** the site was developed and tested on Node 26.13.0; that newer Node works is an observation from this machine, not something CI checks.
 
 ## Hosting
 
