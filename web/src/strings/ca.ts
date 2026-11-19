@@ -145,12 +145,12 @@ export const ca = {
     heading: "Sobre aquesta previsió",
     whatHeading: "Què és",
     what:
-      "Un indicador setmanal, per zones d'uns 5 km², de la proporció de registres de rovellons entre tots els registres de bolets. Surt del model M2.",
+      "Un indicador setmanal, per zones d'uns 5 km², de la proporció esperada de registres de rovellons entre els registres de bolets. No és la probabilitat de trobar-ne. Surt del model M2.",
     modelCard: "Fitxa del model",
     limitsHeading: "Límits",
     limits: [
       "Les troballes segueixen on va la gent, no només on n'hi ha més.",
-      "Les setmanes anteriors al 2023 són dins de les dades d'entrenament.",
+      "Les temporades fins a la 2022–2023 (setmanes fins al juliol del 2023) són dins de les dades d'entrenament.",
       "Només s'ha avaluat la finestra de setembre a desembre.",
       "La previsió no dona quilos per hectàrea (kg/ha).",
     ],
@@ -161,17 +161,41 @@ export const ca = {
       "Cada hexàgon fa uns 5 km²: no assenyala cap lloc concret.",
     ],
     attributionHeading: "Fonts i crèdits",
-    gbifText: "Registres d'observacions: GBIF.org, amb el DOI de cada descàrrega:",
+    gbifText:
+      "Registres d'observacions: GBIF.org, amb llicències diverses, entre les quals CC BY-NC 4.0. DOI de cada descàrrega:",
     gbifLoading: "Carregant les referències de GBIF…",
     gbifLabel: "Referències DOI de GBIF",
+    // Mirrors the bundle's manifest.attribution (contracts/bundle/manifest.schema.json: "Data
+    // sources and licences to show on the site"), whose strings are English; GBIF is gbifText.
+    // When the bundle adds a source, add its Catalan line here. The basemap lines match the map.
     attribution: [
       { text: "Meteorologia: Meteocat (XEMA, dades obertes de la Generalitat de Catalunya)", href: "https://www.meteocat.gencat.cat/" },
       {
         text: "Copernicus Climate Change Service, ERA5-Land (Muñoz Sabater 2019, doi:10.24381/cds.68d2bb30), CC BY 4.0",
         href: "https://doi.org/10.24381/cds.68d2bb30",
       },
+      {
+        text: "Àrea d'estudi: divisions administratives de l'Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0",
+        href: "https://www.icgc.cat/",
+      },
+      {
+        text: "Àrea basimètrica del bosc: variables biofísiques de l'arbrat v1.1, de l'ICGC i el CREAF, CC BY 4.0",
+        href: "https://www.creaf.cat/",
+      },
+      {
+        text: "Màscara de bosc: generada amb informació del Servei de Monitoratge Terrestre de Copernicus de la Unió Europea (Copernicus Land Monitoring Service), CORINE Land Cover 2018",
+        href: "https://land.copernicus.eu/",
+      },
       { text: "Mapa base: ICGC (CC BY 4.0)", href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base" },
-      { text: "OpenStreetMap contributors, via OpenFreeMap (mapa base de reserva)", href: "https://www.openstreetmap.org/copyright" },
+      {
+        text: "© OpenMapTiles (mapa base fora de Catalunya i mapa base de reserva)",
+        href: "https://www.openmaptiles.org/",
+      },
+      {
+        text: "© col·laboradors d'OpenStreetMap (mapa base fora de Catalunya i mapa base de reserva)",
+        href: "https://www.openstreetmap.org/copyright",
+      },
+      { text: "Mapa base de reserva: OpenFreeMap", href: "https://openfreemap.org" },
     ],
   },
 } as const;

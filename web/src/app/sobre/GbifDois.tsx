@@ -24,24 +24,23 @@ export default function GbifDois() {
     };
   }, []);
 
-  if (state.kind === "loading") {
-    return <p role="status">{ca.about.gbifLoading}</p>;
-  }
-  if (state.kind === "error") {
-    return <p role="alert">{ca.errors.bundle}</p>;
-  }
+  // The credit and its licences show at once; only the DOI list waits for the manifest.
   return (
     <>
       <p>{ca.about.gbifText}</p>
-      <ul aria-label={ca.about.gbifLabel} className="mt-1 list-disc space-y-1 pl-5">
-        {state.dois.map((doi) => (
-          <li key={doi} className="break-all">
-            <a href={`https://doi.org/${doi}`} className="underline underline-offset-4">
-              {`https://doi.org/${doi}`}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {state.kind === "loading" && <p role="status">{ca.about.gbifLoading}</p>}
+      {state.kind === "error" && <p role="alert">{ca.errors.bundle}</p>}
+      {state.kind === "ready" && (
+        <ul aria-label={ca.about.gbifLabel} className="mt-1 list-disc space-y-1 pl-5">
+          {state.dois.map((doi) => (
+            <li key={doi} className="break-all">
+              <a href={`https://doi.org/${doi}`} className="underline underline-offset-4">
+                {`https://doi.org/${doi}`}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
