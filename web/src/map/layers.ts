@@ -2,6 +2,23 @@
 import { cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
+import { EDGE, hexToRgb, PALETTE, type Scheme } from "./palette";
+
+export type Rgba = [number, number, number, number];
+
+// Outside-AOA cells are filled at 50%; their edge and every band cell are opaque.
+const OUTSIDE_FILL_ALPHA = 128;
+
+/** Fill colour of a cell: its band's colour, or the outside grey at 50%. */
+export function cellFill(d: Pick<HexDatum, "band" | "outside">, scheme: Scheme): Rgba {
+  if (d.outside) return [...hexToRgb(PALETTE.outside), OUTSIDE_FILL_ALPHA];
+  return [...hexToRgb(PALETTE[scheme][d.band]), 255];
+}
+
+/** Edge colour of a cell: its band's edge step, or the outside edge grey. */
+export function cellEdge(d: Pick<HexDatum, "band" | "outside">, scheme: Scheme): Rgba {
+  return [...hexToRgb(d.outside ? EDGE.outside : EDGE[scheme][d.band]), 255];
+}
 
 export interface HexDatum {
   h3: string;

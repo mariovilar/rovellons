@@ -17,6 +17,18 @@ export const PALETTE: { light: Ramp; dark: Ramp; outside: string } = {
   outside: "#8a8a8a",
 };
 
+// Cell edges (1 px), so every cell's boundary clears 3:1 against the basemap even where its
+// fill does not (WCAG 1.4.11). Band edges are the fill's ramp step two steps darker, capped at
+// step 700: 500 #256abf 4.93:1, 600 #184f95 7.41:1, 700 #0d366b 10.92:1 vs #f8f4f0. The
+// outside edge #6f6f6f is 4.59:1 vs #f8f4f0 and 3.66:1 vs the basemap's darkest grey #dcdcdc.
+const EDGE_RAMP: Ramp = ["#256abf", "#184f95", "#0d366b", "#0d366b", "#0d366b"];
+
+export const EDGE: { light: Ramp; dark: Ramp; outside: string } = {
+  light: EDGE_RAMP,
+  dark: EDGE_RAMP,
+  outside: "#6f6f6f",
+};
+
 /** Background colour of the ICGC grey basemap (its style's background layer). */
 export const BASEMAP_SURFACE = "#f8f4f0";
 

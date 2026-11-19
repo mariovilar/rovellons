@@ -4,7 +4,8 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { Cells, Manifest, Season } from "@/contract/types";
 import { bandOf } from "@/data/decode";
-import { hexLayerData, labelData } from "@/map/layers";
+import { cellEdge, cellFill, hexLayerData, labelData } from "@/map/layers";
+import { BASEMAP_SURFACE, EDGE, hexToRgb, PALETTE } from "@/map/palette";
 
 const root = path.resolve(__dirname, "../../fixtures/bundle");
 const readJson = <T>(file: string) => JSON.parse(readFileSync(path.join(root, file), "utf8")) as T;
@@ -53,5 +54,56 @@ describe("labelData", () => {
 
   it("shows no numbers for the latest week", () => {
     expect(labelData(data, manifest.latest_week, manifest.latest_week)).toEqual([]);
+  });
+});
+
+describe("cell colours", () => {
+  // WCAG 2 relative luminance and contrast ratio.
+  const lum = ([r, g, b]: number[]) => {
+    const lin = (c: number) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const surface = hexToRgb(BASEMAP_SURFACE);
+
+  it("fills bands from the palette, opaque, and outside cells grey at 50%", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      PALETTE[scheme].forEach((hex, band) => {
+        expect(cellFill({ band, outside: false }, scheme)).toEqual([...hexToRgb(hex), 255]);
+      });
+      expect(cellFill({ band: 3, outside: true }, scheme)).toEqual([
+        ...hexToRgb(PALETTE.outside),
+        128,
+      ]);
+    }
+  });
+
+  it("gives every cell an opaque edge of at least 3:1 against the basemap", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      for (const outside of [false, true]) {
+        for (let band = 0; band < 5; band++) {
+          const edge = cellEdge({ band, outside }, scheme);
+          expect(edge[3]).toBe(255);
+          expect(contrast(edge.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+    expect(cellEdge({ band: 0, outside: true }, "light").slice(0, 3)).toEqual(
+      hexToRgb(EDGE.outside),
+    );
+  });
+
+  it("draws each band's edge no lighter than its fill", () => {
+    for (let band = 0; band < 5; band++) {
+      const fill = cellFill({ band, outside: false }, "light");
+      const edge = cellEdge({ band, outside: false }, "light");
+      expect(lum(edge)).toBeLessThanOrEqual(lum(fill));
+    }
   });
 });

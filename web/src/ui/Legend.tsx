@@ -1,37 +1,46 @@
 "use client";
-import { BASEMAP_SURFACE, PALETTE } from "@/map/palette";
+import { cellEdge, cellFill, type Rgba } from "@/map/layers";
+import { BASEMAP_SURFACE } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 
-// Each swatch sits on a chip of the basemap's colour, so it looks as the cell does on the
-// map in both colour schemes (the basemap stays light in dark mode).
-function Swatch({ color, opacity = 1 }: { color: string; opacity?: number }) {
+const css = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a / 255})`;
+
+// Each swatch is drawn as a cell is on the map: the same fill and 1 px edge, on a chip of the
+// basemap's colour (the basemap stays light in dark mode).
+function Swatch({ fill, edge }: { fill: Rgba; edge: Rgba }) {
   return (
     <span
       aria-hidden="true"
       className="inline-block rounded-sm p-0.5 ring-1 ring-black/15 dark:ring-white/25"
       style={{ backgroundColor: BASEMAP_SURFACE }}
     >
-      <span className="block h-3 w-5 rounded-[1px]" style={{ backgroundColor: color, opacity }} />
+      <span
+        className="block h-3 w-5 border"
+        style={{ backgroundColor: css(fill), borderColor: css(edge) }}
+      />
     </span>
   );
 }
 
 export default function Legend() {
   const scheme = useScheme();
-  const colors = PALETTE[scheme];
+  const outside = { band: 0, outside: true };
   return (
     <div className="text-xs">
       <p className="font-medium">{ca.legend.title}</p>
       <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-        {ca.bands.map((name, i) => (
-          <li key={name} className="flex items-center gap-1">
-            <Swatch color={colors[i]} />
-            {name}
-          </li>
-        ))}
+        {ca.bands.map((name, band) => {
+          const d = { band, outside: false };
+          return (
+            <li key={name} className="flex items-center gap-1">
+              <Swatch fill={cellFill(d, scheme)} edge={cellEdge(d, scheme)} />
+              {name}
+            </li>
+          );
+        })}
         <li className="flex items-center gap-1">
-          <Swatch color={PALETTE.outside} opacity={0.5} />
+          <Swatch fill={cellFill(outside, scheme)} edge={cellEdge(outside, scheme)} />
           {ca.legend.outside}
         </li>
       </ul>
