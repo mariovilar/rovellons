@@ -15,7 +15,8 @@ export interface Ranked {
   pE4: number;
 }
 
-// Mean Earth radius (IUGG).
+// Earth radius for the haversine distance: the value the plan brief sets (plan 2, Task 6). A
+// sphere is accurate enough within a 50 km search radius [INF].
 export const EARTH_RADIUS_KM = 6371.0088;
 
 const rad = (deg: number) => (deg * Math.PI) / 180;

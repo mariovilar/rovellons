@@ -3,8 +3,9 @@ import { ca } from "@/strings/ca";
 
 const DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})/;
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
-// ISO 8601 timestamp; any number of fractional digits (the bundle writes six, which not every
-// browser's Date parses), Z or a numeric offset.
+// ISO 8601 timestamp; any number of fractional digits, Z or a numeric offset. The bundle writes
+// six fractional digits, outside the ECMAScript date-time string format, so how a browser's Date
+// parses them is up to the browser [INF]; this parses them by hand instead.
 const TIMESTAMP =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?(Z|([+-])(\d{2}):?(\d{2}))$/;
 
