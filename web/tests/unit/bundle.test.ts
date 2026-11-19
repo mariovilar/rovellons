@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BundleError,
@@ -75,6 +76,36 @@ describe("bundle loaders", () => {
     vi.stubGlobal(
       "fetch",
       serve({ "/data/seasons/2026.json.gz": () => okResponse("not gzip") }),
+    );
+    const err = await loadSeason(2026).catch((e) => e);
+    expect(err).toBeInstanceOf(BundleError);
+    expect(err.path).toBe("/data/seasons/2026.json.gz");
+  });
+
+  it("parses season and detail bodies a host already decompressed (Content-Encoding: gzip)", async () => {
+    const plain = (p: string) => () => okResponse(gunzipSync(file(p)));
+    const f = serve({
+      "/data/seasons/2026.json.gz": plain("seasons/2026.json.gz"),
+      "/data/seasons/2026.detail.json.gz": plain("seasons/2026.detail.json.gz"),
+    });
+    vi.stubGlobal("fetch", f);
+    expect((await loadSeason(2026)).season).toBe(2026);
+    expect((await loadDetail(2026)).season).toBe(2026);
+  });
+
+  it("still decompresses a gzip body (magic bytes 1f 8b)", async () => {
+    const gz = file("seasons/2025.json.gz");
+    expect([gz[0], gz[1]]).toEqual([0x1f, 0x8b]);
+    vi.stubGlobal("fetch", serve());
+    expect((await loadSeason(2025)).season).toBe(2025);
+  });
+
+  it("rejects with a BundleError on a gzip body that does not decompress", async () => {
+    vi.stubGlobal(
+      "fetch",
+      serve({
+        "/data/seasons/2026.json.gz": () => okResponse(Buffer.from([0x1f, 0x8b, 0x00, 0x01, 0x02])),
+      }),
     );
     const err = await loadSeason(2026).catch((e) => e);
     expect(err).toBeInstanceOf(BundleError);

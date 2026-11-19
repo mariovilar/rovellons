@@ -50,11 +50,20 @@ async function fetchJson<T>(path: string): Promise<T> {
   }
 }
 
+/**
+ * A .json.gz file. If a host serves it with `Content-Encoding: gzip`, the browser has already
+ * decompressed it: bytes that do not start with the gzip magic number (1f 8b) are read as
+ * plain JSON.
+ */
 async function fetchGzipJson<T>(path: string): Promise<T> {
   const res = await fetchResponse(path);
   try {
-    if (!res.body) throw new Error("empty body");
-    const stream = res.body.pipeThrough(new DecompressionStream("gzip"));
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length === 0) throw new Error("empty body");
+    if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
+      return JSON.parse(new TextDecoder().decode(bytes)) as T;
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
     return JSON.parse(await new Response(stream).text()) as T;
   } catch (cause) {
     throw new BundleError(path, "cannot decompress or parse", { cause });
