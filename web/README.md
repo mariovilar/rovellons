@@ -6,6 +6,8 @@ Static Next.js site (`output: 'export'`, Catalan only) that shows the weekly M2 
 |---|---|
 | `npm run dev` | Dev server (run `npm run copy-bundle` first so `/data/` exists) |
 | `npm run build` | `copy-bundle`, then `next build` into `out/` |
+| `npm run build:docs` | Build the MkDocs site from `../docs/` into `out/docs/` (strict; run after `build`, which wipes `out/`; needs `uv`) |
+| `npm run build:site` | `build`, `build:docs`, then `scripts/web/check_findings.py` on the findings against `out/docs` |
 | `npm run copy-bundle` | Validate `$BUNDLE_DIR` against the schemas and copy it to `public/data/` |
 | `npm run gen:types` / `check:types` | Write / verify `src/contract/types.ts` from `contracts/bundle/*.schema.json` |
 | `npm test` / `typecheck` / `lint` | Vitest, `tsc --noEmit`, ESLint |
@@ -28,10 +30,11 @@ Static Next.js site (`output: 'export'`, Catalan only) that shows the weekly M2 
 
 ## Hosting
 
-`out/` is a plain static site, but three host settings matter:
+`out/` is a plain static site, but these host settings matter:
 
 | Setting | Why |
 |---|---|
 | Serve `data/seasons/*.json.gz` as bytes, **without** `Content-Encoding: gzip` | The browser decompresses them itself (`DecompressionStream`). If a host adds the header anyway, the browser decompresses first; `src/data/bundle.ts` then sees no gzip magic bytes and reads plain JSON, but it wastes the host's compression and should not be relied on. |
 | Compress `*.json`, `*.js`, `*.css` and `*.html` at the host (gzip or Brotli) | `manifest.json` and `cells.json` are plain JSON files. |
+| `/docs/` | Directory-URL static site (`/docs/<page>/index.html`); needs no rewrite. Set `SITE_URL` when building to give MkDocs its `site_url`. |
 | Clean URLs, or `trailingSlash` | The export writes `/sobre` as `sobre.html` (and the 404 page as `404.html`). The host must map `/sobre` to `sobre.html`, or `next.config.ts` needs `trailingSlash: true` (not set yet; a decision for the hosting plan). |

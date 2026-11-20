@@ -3,7 +3,7 @@
 - **Status**: Proposed
 - **Date**: 2026-11-14
 
-Who decided what is marked on every item: **owner** (with the date), **design** (a call of the [design](../superpowers/specs/2026-11-13-cloud-forecast-design.md), approved by the owner on 2026-11-13 ([plans](../superpowers/plans/README.md)); its §7 calls were written "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; this ADR is Proposed so the owner can accept or change them. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
+Who decided what is marked on every item: **owner** (with the date), **design** (a call of the design (`docs/superpowers/specs/2026-11-13-cloud-forecast-design.md`, not published), approved by the owner on 2026-11-13 (plans (`docs/superpowers/plans/README.md`, not published)); its §7 calls were written "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; this ADR is Proposed so the owner can accept or change them. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
 
 ## Context
 
@@ -106,4 +106,4 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 3. Whether the lag of the "data through" dates on `no-change` days is acceptable, or whether such days should redeploy (one deployment a day, within the 100 a day `[INST]`).
 4. The Vercel rollback and retention properties of the Consequences, the GitHub concurrency group and failed-workflow email (decision 6) and the R2 bucket lock (decision 7), to be confirmed against the vendors' pages in plan 4.
 5. The XEMA terms of use, a launch gate (design §5.9).
-6. The design's own header still says "draft for the owner's approval", while the [plans](../superpowers/plans/README.md) record the owner's approval on 2026-11-13. The header is stale; this task did not edit the design.
+6. The design's own header still says "draft for the owner's approval", while the plans (`docs/superpowers/plans/README.md`, not published) record the owner's approval on 2026-11-13. The header is stale; this task did not edit the design.

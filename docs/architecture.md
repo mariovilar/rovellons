@@ -1,7 +1,7 @@
 # Architecture
 
 !!! note "Status (2026-11-14)"
-    The engine runs on a local data root: ingestion, the H3 × week table, the models, the frozen live model M2, weekly forecasts, the write-once live archive, the web data bundle, and the `update` and `rebuild` commands. The website and the cloud jobs are **planned**: they are designed in the [cloud forecast design](superpowers/specs/2026-11-13-cloud-forecast-design.md), approved by the owner on 2026-11-13 ([plans](superpowers/plans/README.md)), and proposed in [ADR-0022](adr/0022-cloud-hosting.md) and [ADR-0023](adr/0023-live-operation.md). Every item below says whether it is built or planned.
+    The engine runs on a local data root: ingestion, the H3 × week table, the models, the frozen live model M2, weekly forecasts, the write-once live archive, the web data bundle, and the `update` and `rebuild` commands. The website and the cloud jobs are **planned**: they are designed in the cloud forecast design (`docs/superpowers/specs/2026-11-13-cloud-forecast-design.md`, not published), approved by the owner on 2026-11-13 (plans (`docs/superpowers/plans/README.md`, not published)), and proposed in [ADR-0022](adr/0022-cloud-hosting.md) and [ADR-0023](adr/0023-live-operation.md). Every item below says whether it is built or planned.
 
 ## Overview
 

@@ -2,6 +2,10 @@ site_name: Rovellons
 site_description: Weekly, evidence-traced model of Lactarius sect. Deliciosi fruiting in Catalonia
 repo_url: ""  # TODO: set when the repository is created
 docs_dir: docs
+site_url: !ENV [MKDOCS_SITE_URL, ""]
+use_directory_urls: true
+exclude_docs: |
+  superpowers/
 theme:
   name: material
   features:
