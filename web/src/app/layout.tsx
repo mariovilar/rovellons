@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ca } from "@/strings/ca";
 import SiteNav from "@/ui/SiteNav";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,14 +12,23 @@ export const metadata: Metadata = {
   description: ca.site.description,
 };
 
-// The viewport-high column: the nav sits on top, and the page below scrolls on its own
-// (the map page fills it exactly).
+// The browser bar takes the ground colour of each scheme (globals.css --color-ground).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8faf7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1a15" },
+  ],
+  viewportFit: "cover",
+};
+
+// The document scrolls on content pages under a sticky header; the map page sizes its own
+// column to the viewport below the header (100dvh - --header-h).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ca">
-      <body className="flex h-dvh flex-col">
+    <html lang="ca" className={fontVariables}>
+      <body className="flex min-h-dvh flex-col">
         <SiteNav />
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+        {children}
       </body>
     </html>
   );

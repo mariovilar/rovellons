@@ -139,6 +139,11 @@ export const ca = {
     finds: "Troballes",
     about: "Sobre",
     docs: "Documentació",
+    // The docs are in English: shown after "Documentació" (the link also has hreflang="en").
+    docsLang: "(en anglès)",
+    home: "Rovellons, inici",
+    menuOpen: "Obre el menú",
+    menuClose: "Tanca el menú",
   },
   findings: {
     title: "Troballes",

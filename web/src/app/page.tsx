@@ -127,9 +127,10 @@ export default function Home() {
   }
 
   return (
-    <main className="flex h-full flex-col">
+    <main className="flex h-[calc(100dvh-var(--header-h))] flex-col">
       <header className="px-4 pt-2">
-        <h1 className="text-lg font-semibold">{ca.site.name}</h1>
+        {/* The site header shows the name with the mark; the heading stays for the outline. */}
+        <h1 className="sr-only">{ca.site.name}</h1>
         {state.kind === "ready" && <StatusBar manifest={state.manifest} />}
       </header>
       <div className="relative min-h-0 flex-1">
