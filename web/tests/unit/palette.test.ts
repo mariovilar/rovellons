@@ -43,6 +43,14 @@ describe("forecast ramp", () => {
     }
   });
 
+  it("lets the low bands read quiet: chroma rises from band 0 to band 2", () => {
+    const C = ramp.map((hex) => oklch(hex)[1]);
+    expect(C[1]).toBeGreaterThanOrEqual(C[0]);
+    expect(C[2]).toBeGreaterThanOrEqual(C[1]);
+    // Band 0 is clearly the least saturated of the ramp.
+    for (let band = 1; band < 5; band++) expect(C[0]).toBeLessThan(C[band]);
+  });
+
   it("is the same in dark mode (the basemap stays light)", () => {
     expect(PALETTE.dark).toEqual(PALETTE.light);
   });

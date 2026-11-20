@@ -1,83 +1,121 @@
-// The site's colour tokens in globals.css, checked by computation in both schemes: text at
-// least 4.5:1 (WCAG 1.4.3), control boundaries at least 3:1 (WCAG 1.4.11), and the world's
-// rules (plate white, pine-green dark ground, verdigris action, saffron bands).
+// The site's shadcn semantic tokens in globals.css, checked by computation in both schemes: text
+// at least 4.5:1 (WCAG 1.4.3), control boundaries at least 3:1 (WCAG 1.4.11), and the folio's
+// rules (cream background, walnut-sepia night, leaf-green primary, saffron bands).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PALETTE } from "@/map/palette";
+import { THEME_COLOR } from "@/app/theme";
+import { BASEMAP_SURFACE, PALETTE } from "@/map/palette";
+import { NAV_QUERY } from "@/ui/SiteNav";
 import { contrast, oklch } from "./color";
 
 const css = readFileSync(path.resolve(__dirname, "../../src/app/globals.css"), "utf8");
 
-/** The `--color-*: #hex` declarations inside the first block that starts with `opener`. */
-function colours(opener: string): Record<string, string> {
+/** The text of the first block that starts with `opener`, braces balanced. */
+function block(opener: string): string {
   const start = css.indexOf(opener);
   if (start < 0) throw new Error(`no block ${opener}`);
   let depth = 0;
-  let end = start;
   for (let i = css.indexOf("{", start); i < css.length; i++) {
     if (css[i] === "{") depth++;
-    if (css[i] === "}" && --depth === 0) {
-      end = i;
-      break;
-    }
+    if (css[i] === "}" && --depth === 0) return css.slice(start, i);
   }
-  const block = css.slice(start, end);
+  throw new Error(`unclosed block ${opener}`);
+}
+
+/** The `--name: #hex` declarations of a block. */
+function colours(text: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of block.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[m[1]] = m[2].toLowerCase();
+  for (const m of text.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[m[1]] = m[2].toLowerCase();
   return out;
 }
 
-const light = colours("@theme static");
-const dark = { ...light, ...colours("@media (prefers-color-scheme: dark)") };
+const theme = block("@theme static");
+const light = colours(block(":root {"));
+const dark = { ...light, ...colours(block("@media (prefers-color-scheme: dark)")) };
 const schemes = { light, dark } as const;
 
 describe.each(Object.entries(schemes))("%s scheme", (_name, t) => {
   it("defines every token of the interface", () => {
-    for (const key of ["ground", "plate", "ink", "ink-muted", "rule", "rule-strong", "verdet", "verdet-ink"]) {
+    for (const key of [
+      "background", "foreground", "card", "card-foreground", "popover", "popover-foreground",
+      "primary", "primary-foreground", "secondary", "secondary-foreground", "muted",
+      "muted-foreground", "accent", "accent-foreground", "destructive", "border", "input", "ring",
+      "rule-strong", "sage",
+    ]) {
       expect(t[key], key).toMatch(/^#[0-9a-f]{6}$/);
     }
   });
 
-  it("sets text at least 4.5:1 on the ground and on plates", () => {
-    for (const surface of [t.ground, t.plate]) {
-      expect(contrast(t.ink, surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(t["ink-muted"], surface)).toBeGreaterThanOrEqual(4.5);
-      // Links and the focus ring are verdigris.
-      expect(contrast(t.verdet, surface)).toBeGreaterThanOrEqual(4.5);
+  it("sets text at least 4.5:1 on the background and on cards", () => {
+    for (const surface of [t.background, t.card]) {
+      expect(contrast(t.foreground, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["muted-foreground"], surface)).toBeGreaterThanOrEqual(4.5);
+      // Links, the focus ring and the active mark are leaf green.
+      expect(contrast(t.primary, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.destructive, surface)).toBeGreaterThanOrEqual(4.5);
     }
-    expect(contrast(t["verdet-ink"], t.verdet)).toBeGreaterThanOrEqual(4.5);
+    expect(t.ring).toBe(t.primary);
+    expect(contrast(t["primary-foreground"], t.primary)).toBeGreaterThanOrEqual(4.5);
+    for (const fill of ["secondary", "muted", "accent"]) {
+      expect(contrast(t[`${fill}-foreground`] ?? t.foreground, t[fill])).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(t["muted-foreground"], t.muted)).toBeGreaterThanOrEqual(4.5);
+    expect(t["card-foreground"]).toBe(t.foreground);
+    expect(t["popover-foreground"]).toBe(t.foreground);
   });
 
   it("draws control boundaries at least 3:1", () => {
-    for (const surface of [t.ground, t.plate]) {
+    for (const surface of [t.background, t.card]) {
       expect(contrast(t["rule-strong"], surface)).toBeGreaterThanOrEqual(3);
+      expect(contrast(t.input, surface)).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("keeps verdigris for actions: a blue-green hue", () => {
-    const h = oklch(t.verdet)[2];
-    expect(h).toBeGreaterThanOrEqual(160);
-    expect(h).toBeLessThanOrEqual(200);
+  it("keeps leaf green for actions (primary): a green hue, not the forecast's", () => {
+    const h = oklch(t.primary)[2];
+    expect(h).toBeGreaterThanOrEqual(130);
+    expect(h).toBeLessThanOrEqual(165);
   });
 
   it("gives the bands the forecast ramp, unchanged in dark mode", () => {
     expect([0, 1, 2, 3, 4].map((b) => t[`band-${b}`])).toEqual(PALETTE.light);
+    expect(t.basemap).toBe(BASEMAP_SURFACE);
   });
 });
 
 describe("grounds", () => {
-  it("light: plate white, not cream", () => {
-    const [L, C] = oklch(light.ground);
-    expect(L).toBeGreaterThan(0.97);
-    expect(C).toBeLessThan(0.01);
+  it("light: plate cream, warm and pale", () => {
+    const [L, C, h] = oklch(light.background);
+    expect(L).toBeGreaterThan(0.93);
+    expect(C).toBeGreaterThan(0.01);
+    expect(C).toBeLessThan(0.04);
+    expect(h).toBeGreaterThanOrEqual(70);
+    expect(h).toBeLessThanOrEqual(100);
   });
 
-  it("dark: a pine-needle green-black, not a neutral near-black", () => {
-    const [L, C, h] = oklch(dark.ground);
-    expect(L).toBeLessThan(0.25);
-    expect(C).toBeGreaterThan(0.012);
-    expect(h).toBeGreaterThanOrEqual(140);
-    expect(h).toBeLessThanOrEqual(180);
+  it("dark: the folio at night, a walnut-sepia ground, not a neutral near-black", () => {
+    const [L, C, h] = oklch(dark.background);
+    expect(L).toBeLessThan(0.28);
+    expect(C).toBeGreaterThan(0.01);
+    expect(h).toBeGreaterThanOrEqual(40);
+    expect(h).toBeLessThanOrEqual(80);
+  });
+});
+
+describe("values kept in step outside the CSS", () => {
+  it("colours the browser bar with each scheme's background", () => {
+    expect(THEME_COLOR.light).toBe(light.background);
+    expect(THEME_COLOR.dark).toBe(dark.background);
+  });
+
+  it("swaps the menu for the inline links at --breakpoint-nav", () => {
+    const bp = theme.match(/--breakpoint-nav:\s*([0-9.]+rem)\s*;/)?.[1];
+    expect(bp).toBeTruthy();
+    expect(NAV_QUERY).toBe(`(min-width: ${bp})`);
+  });
+
+  it("makes the interface face Tailwind's default sans", () => {
+    expect(theme).toMatch(/--font-sans:\s*var\(--font-ui\)\s*;/);
   });
 });

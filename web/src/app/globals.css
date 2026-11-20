@@ -1,51 +1,160 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /*
- * The field-guide plate ("làmina de camp"). Light: plate white ground, pine-ink text. Dark: a
- * deep pine-needle green-black ground. Rovelló saffron-to-rust (band-0..4) carries only the
- * forecast; verdigris ("verdet") carries only what can be pressed (buttons, links, focus, the
- * selected cell, the active nav mark). Contrasts [INF: computed, WCAG 2; checked by
- * tests/unit/tokens.test.ts]:
+ * The botanical folio ("foli botànic"), as shadcn/ui semantic tokens. Light: plate cream
+ * background, sepia hairline borders, graphite foreground. Dark: the folio at night, a
+ * walnut-sepia background with cream foreground. The organism's colours are the only
+ * saturation: rovelló saffron-to-rust (--band-0..4) carries only the forecast; leaf green
+ * (--primary, --ring: the host pine) carries only what can be pressed (buttons, links, focus,
+ * the selected cell, the active nav mark). Sage (--accent) is a quiet tint, never text.
+ * Contrasts [INF: computed, WCAG 2; checked by tests/unit/tokens.test.ts]:
  *
- * | token       | light   | on ground / plate | dark    | on ground / plate |
- * |-------------|---------|-------------------|---------|-------------------|
- * | ground      | #f8faf7 |                   | #0d1a15 |                   |
- * | plate       | #ffffff |                   | #15241e |                   |
- * | ink         | #132820 | 14.80 / 15.53     | #e4ece5 | 14.82 / 13.38     |
- * | ink-muted   | #4b5d55 |  6.68 /  7.01     | #aab8b0 |  8.67 /  7.82     |
- * | verdet      | #127367 |  5.45 /  5.72     | #65c5b3 |  8.67 /  7.82     |
- * | verdet-ink  | #ffffff | 5.72 on verdet    | #0d1a15 | 8.67 on verdet    |
- * | rule-strong | #7b8a84 |  3.44 /  3.61     | #67756f |  3.70 /  3.34     |
- * | rule        | #c9d4cf | hairline, decor   | #34443d | hairline, decor   |
+ * | token                | light   | on background / card | dark    | on background / card |
+ * |----------------------|---------|----------------------|---------|----------------------|
+ * | background           | #f6f1e6 |                      | #201811 |                      |
+ * | card, popover        | #fbf8f1 |                      | #2a2119 |                      |
+ * | foreground           | #2b2a27 | 12.74 / 13.53        | #ece4d2 | 13.83 / 12.48        |
+ * | muted-foreground     | #645c53 |  5.83 /  6.19        | #bdb3a3 |  8.45 /  7.62        |
+ * | primary, ring        | #2e5e3d |  6.70 /  7.11        | #7cbd89 |  7.91 /  7.14        |
+ * | primary-foreground   | #fbf8f1 | 7.11 on primary      | #201811 | 7.91 on primary      |
+ * | input, rule-strong   | #8d7e69 |  3.50 /  3.72        | #807262 |  3.75 /  3.38        |
+ * | border               | #d9cdb5 | hairline, decorative | #493d32 | hairline, decorative |
+ * | secondary, muted     | #ece4d3 | foreground 11.35     | #33291f | foreground 11.23     |
+ * | accent (sage tint)   | #dfe8d9 | foreground 11.40     | #2f3a2a | foreground  9.43     |
+ * | destructive          | #9b2c2c |  6.68 /  7.10        | #e08a7d |  6.75 on background  |
  *
  * The bands are the map ramp of src/map/palette.ts (same in both schemes: the basemap stays
- * light). Type scale: rem steps at ratio 1.2 up from a 1rem body (lg 1.2, xl 1.44, 2xl 1.728,
- * 3xl 2.074, 4xl 2.488); below the body, Tailwind's sm (0.875rem) and xs (0.75rem) stay; text
- * needed to read the map should not go below sm on phones (AR P2-13).
+ * light). Dark mode follows prefers-color-scheme (Tailwind's default `dark:` variant), so the
+ * dark values sit in the media query below. Type: EB Garamond (--font-display, --font-text)
+ * for headings, Read-page text, Latin names and small-caps labels; Atkinson Hyperlegible Next
+ * (--font-ui, also --font-sans) for the map's controls and numbers. Scale: rem steps at ratio
+ * 1.2 up from a 1rem body; below it Tailwind's sm and xs stay; text needed to read the map
+ * should not go below sm on phones (AR P2-13).
  */
+:root {
+  --background: #f6f1e6;
+  --foreground: #2b2a27;
+  --card: #fbf8f1;
+  --card-foreground: #2b2a27;
+  --popover: #fbf8f1;
+  --popover-foreground: #2b2a27;
+  --primary: #2e5e3d;
+  --primary-foreground: #fbf8f1;
+  --secondary: #ece4d3;
+  --secondary-foreground: #2b2a27;
+  --muted: #ece4d3;
+  --muted-foreground: #645c53;
+  --accent: #dfe8d9;
+  --accent-foreground: #2b2a27;
+  --destructive: #9b2c2c;
+  --border: #d9cdb5;
+  --input: #8d7e69;
+  --ring: #2e5e3d;
+  --radius: 0.1875rem;
+
+  /* Project tokens beside shadcn's. */
+  --rule-strong: #8d7e69;
+  --sage: #7fa37a;
+  --selection: #c8dfc3;
+  --band-0: #ac8150;
+  --band-1: #a5642b;
+  --band-2: #994712;
+  --band-3: #842f0e;
+  --band-4: #691f10;
+  --basemap: #f8f4f0;
+  --header-h: 3.5rem;
+  --shadow-plate: 0 1px 2px rgb(60 45 25 / 0.08), 0 8px 20px -8px rgb(60 45 25 / 0.22);
+  /* The etched mark's zone lines: the band colours on cream, lighter tints of the same hues at
+     night (rust on walnut would vanish) [INF: computed, 3.9-9.9:1 on the dark background]. */
+  --mark-zone-0: var(--band-0);
+  --mark-zone-1: var(--band-1);
+  --mark-zone-2: var(--band-2);
+  --mark-zone-3: var(--band-3);
+  --mark-zone-4: var(--band-4);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #201811;
+    --foreground: #ece4d2;
+    --card: #2a2119;
+    --card-foreground: #ece4d2;
+    --popover: #2a2119;
+    --popover-foreground: #ece4d2;
+    --primary: #7cbd89;
+    --primary-foreground: #201811;
+    --secondary: #33291f;
+    --secondary-foreground: #ece4d2;
+    --muted: #33291f;
+    --muted-foreground: #bdb3a3;
+    --accent: #2f3a2a;
+    --accent-foreground: #ece4d2;
+    --destructive: #e08a7d;
+    --border: #493d32;
+    --input: #807262;
+    --ring: #7cbd89;
+
+    --rule-strong: #807262;
+    --sage: #5f7a59;
+    --selection: #2f472f;
+    --shadow-plate: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 24px -8px rgb(0 0 0 / 0.55);
+    --mark-zone-0: #e2bd93;
+    --mark-zone-1: #dca377;
+    --mark-zone-2: #d18b67;
+    --mark-zone-3: #c0765e;
+    --mark-zone-4: #a96657;
+    color-scheme: dark;
+  }
+}
+
+/* shadcn's Tailwind 4 wiring: utilities read the variables above. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-rule-strong: var(--rule-strong);
+  --color-sage: var(--sage);
+  --color-band-0: var(--band-0);
+  --color-band-1: var(--band-1);
+  --color-band-2: var(--band-2);
+  --color-band-3: var(--band-3);
+  --color-band-4: var(--band-4);
+  --color-basemap: var(--basemap);
+
+  /* The folio is mostly square: hairlines with barely softened corners. */
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --shadow-plate: var(--shadow-plate);
+}
+
 @theme static {
-  --color-ground: #f8faf7;
-  --color-plate: #ffffff;
-  --color-ink: #132820;
-  --color-ink-muted: #4b5d55;
-  --color-rule: #c9d4cf;
-  --color-rule-strong: #7b8a84;
-  --color-verdet: #127367;
-  --color-verdet-hover: #075d53;
-  --color-verdet-ink: #ffffff;
-  --color-selection: #bae3db;
-
-  --color-band-0: #bf7b1f;
-  --color-band-1: #b15f09;
-  --color-band-2: #9e450f;
-  --color-band-3: #853115;
-  --color-band-4: #692216;
-  --color-basemap: #f8f4f0;
-
   /* The faces by name (src/app/fonts.ts declares them with their real family names), then the
      next/font variable for its metric-matched fallback, then the system. */
   --font-ui: "Atkinson Hyperlegible Next", var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Alegreya", var(--font-alegreya), ui-serif, Georgia, serif;
+  --font-display: "EB Garamond", var(--font-garamond), ui-serif, Georgia, serif;
+  --font-text: "EB Garamond", var(--font-garamond), ui-serif, Georgia, serif;
+  --font-sans: var(--font-ui);
 
   --text-base: 1rem;
   --text-base--line-height: 1.55;
@@ -60,57 +169,30 @@
   --text-4xl: 2.488rem;
   --text-4xl--line-height: 1.1;
 
-  /* Where the header's inline links fit (measured: see SiteNav.tsx). */
-  --breakpoint-nav: 40rem;
-
-  --radius-plate: 0.25rem;
-  /* The one shadow of the world: an offset, soft lift for floating plates. */
-  --shadow-plate: 0 1px 2px rgb(19 40 32 / 0.08), 0 8px 20px -8px rgb(19 40 32 / 0.22);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-ground: #0d1a15;
-    --color-plate: #15241e;
-    --color-ink: #e4ece5;
-    --color-ink-muted: #aab8b0;
-    --color-rule: #34443d;
-    --color-rule-strong: #67756f;
-    --color-verdet: #65c5b3;
-    --color-verdet-hover: #7ed8c6;
-    --color-verdet-ink: #0d1a15;
-    --color-selection: #20514a;
-    --shadow-plate: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 24px -8px rgb(0 0 0 / 0.55);
-    color-scheme: dark;
-  }
+  /* Where the header's inline links fit (measured: see SiteNav.tsx, NAV_QUERY). */
+  --breakpoint-nav: 42rem;
 }
 
 @layer base {
-  :root {
-    --header-h: 3.5rem;
-    color-scheme: light;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-    }
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
 
   html {
     scroll-padding-top: calc(var(--header-h) + 1rem);
-    scrollbar-color: var(--color-rule-strong) var(--color-ground);
+    scrollbar-color: var(--rule-strong) var(--background);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
 
   body {
-    background-color: var(--color-ground);
-    color: var(--color-ink);
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-ui);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
-    caret-color: var(--color-verdet);
+    caret-color: var(--primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -120,24 +202,23 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 500;
     text-wrap: balance;
-    letter-spacing: -0.005em;
   }
 
   h1 {
+    font-size: var(--text-3xl);
+    line-height: var(--text-3xl--line-height);
+  }
+
+  h2 {
     font-size: var(--text-2xl);
     line-height: var(--text-2xl--line-height);
   }
 
-  h2 {
+  h3 {
     font-size: var(--text-xl);
     line-height: var(--text-xl--line-height);
-  }
-
-  h3 {
-    font-size: var(--text-lg);
-    line-height: var(--text-lg--line-height);
   }
 
   a {
@@ -146,13 +227,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-verdet);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 
   ::selection {
-    background-color: var(--color-selection);
-    color: var(--color-ink);
+    background-color: var(--selection);
+    color: var(--foreground);
   }
 
   ::-webkit-scrollbar {
@@ -161,18 +242,38 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: var(--color-ground);
+    background: var(--background);
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--color-rule-strong);
-    border: 2px solid var(--color-ground);
+    background: var(--rule-strong);
+    border: 2px solid var(--background);
     border-radius: 5px;
+  }
+
+  /* The sheet's slide and fade (tw-animate-css) stop for readers who ask for less motion. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="sheet-content"],
+    [data-slot="sheet-overlay"] {
+      animation: none !important;
+    }
   }
 }
 
-/* Latin binomials: Alegreya italic, the field guide's convention. */
+/* Latin binomials: the serif's italic, the folio's convention. */
 @utility latin {
   font-family: var(--font-display);
   font-style: italic;
+}
+
+/*
+ * Short labels in the folio's letter-spaced small capitals (stage and key labels; never an
+ * eyebrow above a heading). The Google Fonts cut of EB Garamond has no smcp/c2sc features, so
+ * these are real capitals at a reduced size with open tracking; the DOM text keeps its case.
+ */
+@utility smallcaps {
+  text-transform: uppercase;
+  font-size: 0.78em;
+  letter-spacing: 0.12em;
+  font-weight: 500;
 }

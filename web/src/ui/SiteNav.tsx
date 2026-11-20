@@ -1,10 +1,13 @@
 "use client";
+import { MenuIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 import BrandMark from "./BrandMark";
-import Icon from "./Icon";
 
 type NavItem = {
   href: string;
@@ -20,74 +23,91 @@ const NAV: readonly NavItem[] = [
   { href: "/docs/", label: ca.nav.docs, docs: true },
 ];
 
-// The inline row needs 573 px (measured in Chromium with the fonts loaded: brand 132, links 393,
-// gap 16, gutters 32), so the links show from 640 px (40rem, --breakpoint-nav in globals.css)
-// and a menu button replaces them below. Keep both values in step.
-const NAV_QUERY = "(min-width: 40rem)";
+// Where the inline links replace the menu button. The inline row measures 593 px in Chromium
+// with the fonts loaded (brand 151, links 394, gap 16, gutters 32; task-1 report), so the
+// links show from 672 px (42rem), leaving 79 px for font fallback and text zoom. Must equal
+// --breakpoint-nav in globals.css (tests/unit/tokens.test.ts).
+export const NAV_QUERY = "(min-width: 42rem)";
 
-function NavLabel({ item }: { item: NavItem }) {
+function DocsLang({ className }: { className: string }) {
   return (
     <>
-      {item.label}
-      {item.docs && (
-        <>
-          {" "}
-          <span className="ml-1 text-[0.8125rem] text-ink-muted">{ca.nav.docsLang}</span>
-        </>
-      )}
+      {" "}
+      <span className={className}>{ca.nav.docsLang}</span>
     </>
   );
 }
 
+// Extra props (onClick, ref) come from SheetClose asChild and are passed through.
 function NavAnchor({
   item,
   current,
   className,
-  onClick,
   children,
+  ...rest
 }: {
   item: NavItem;
   current: boolean;
   className: string;
-  onClick?: () => void;
   children: React.ReactNode;
-}) {
+} & Omit<React.ComponentProps<"a">, "href" | "className" | "children">) {
   if (item.docs) {
     return (
-      <a href={item.href} hrefLang="en" className={className} onClick={onClick}>
+      <a {...rest} href={item.href} hrefLang="en" className={className}>
         {children}
       </a>
     );
   }
   return (
-    <Link href={item.href} aria-current={current ? "page" : undefined} className={className} onClick={onClick}>
+    <Link {...rest} href={item.href} aria-current={current ? "page" : undefined} className={className}>
       {children}
     </Link>
   );
 }
 
-// Inline link: the active page carries a verdigris bar on the header's hairline, like the index
-// tab of a plate; hover draws the same bar.
+function Brand() {
+  return (
+    <Link
+      href="/"
+      aria-label={ca.nav.home}
+      className="-ml-1 flex min-h-11 items-center gap-2.5 rounded-md px-1 text-foreground no-underline"
+    >
+      <BrandMark size={32} />
+      <span className="font-display text-[1.625rem] leading-none font-medium tracking-[-0.005em]">
+        {ca.site.name}
+      </span>
+    </Link>
+  );
+}
+
+// Inline link, in the folio's serif: the current page carries a leaf-green bar on the header's
+// engraved rule; hover draws the same bar.
 const inlineLink =
-  "relative flex h-full items-center px-3 text-[0.9375rem] text-ink no-underline " +
-  "after:absolute after:inset-x-3 after:bottom-[-1px] after:h-[3px] after:origin-left after:scale-x-0 after:bg-verdet " +
+  "relative flex h-full items-center px-3 font-display text-[1.0625rem] text-foreground no-underline " +
+  "after:absolute after:inset-x-3 after:bottom-[-1px] after:h-[2px] after:origin-left after:scale-x-0 after:bg-primary " +
   "after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none " +
   "hover:after:scale-x-100 aria-[current=page]:after:scale-x-100";
 
-// Menu link: a full-width row in the heading face; the current page is underlined by the bar.
+// Menu link: a full-width row in the display serif, rows divided by sepia hairlines; the current
+// page is underlined by the leaf bar.
 const panelLink =
-  "group flex min-h-16 items-center border-b border-rule font-display text-2xl text-ink no-underline";
+  "group flex min-h-16 items-baseline border-b border-border pt-5 pb-3 font-display text-3xl text-foreground no-underline";
 const panelMark =
-  "relative after:absolute after:inset-x-0 after:-bottom-1 after:h-[3px] after:bg-verdet after:scale-x-0 " +
+  "relative after:absolute after:inset-x-0 after:-bottom-1 after:h-[2px] after:bg-primary after:scale-x-0 " +
   "group-aria-[current=page]:after:scale-x-100";
+
+// The engraved rule under the header row: a strong sepia line and a hairline 3 px under it.
+const engravedRule =
+  "border-b border-rule-strong after:pointer-events-none after:absolute after:inset-x-0 after:top-full " +
+  "after:h-[4px] after:border-b after:border-border after:bg-background";
+
+const rowClass =
+  "mx-auto flex h-full max-w-[90rem] items-center gap-4 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]";
 
 export default function SiteNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
+  const linksRef = useRef<HTMLUListElement>(null);
 
   // A route change closes the menu (state adjusted during render, not in an effect).
   const [shownFor, setShownFor] = useState(pathname);
@@ -96,147 +116,117 @@ export default function SiteNav() {
     setOpen(false);
   }
 
-  const close = useCallback(() => {
-    setOpen(false);
-    buttonRef.current?.focus();
-  }, []);
-
+  // Widening past the breakpoint swaps the menu for the inline links.
   useEffect(() => {
     if (!open) return;
-    const root = document.documentElement;
-    root.style.overflow = "hidden";
-    // The page behind the menu is inert: no scroll, no focus, no clicks.
-    const header = headerRef.current;
-    const behind = Array.from(document.body.children).filter((el) => !header || !el.contains(header));
-    behind.forEach((el) => el.setAttribute("inert", ""));
-    panelRef.current?.querySelector<HTMLElement>("a")?.focus();
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const button = buttonRef.current;
-      const links = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("a") ?? []);
-      if (!button || links.length === 0) return;
-      const ring = [button, ...links];
-      const i = ring.indexOf(document.activeElement as HTMLElement);
-      const next = e.shiftKey ? (i <= 0 ? ring.length - 1 : i - 1) : i < 0 || i === ring.length - 1 ? 0 : i + 1;
-      e.preventDefault();
-      ring[next].focus();
-    };
-    // Widening past the breakpoint swaps the menu for the inline links.
     const wide = window.matchMedia?.(NAV_QUERY);
     const onWide = (e: MediaQueryListEvent) => {
       if (e.matches) setOpen(false);
     };
-    document.addEventListener("keydown", onKey);
     wide?.addEventListener("change", onWide);
-    return () => {
-      root.style.overflow = "";
-      behind.forEach((el) => el.removeAttribute("inert"));
-      document.removeEventListener("keydown", onKey);
-      wide?.removeEventListener("change", onWide);
-    };
-  }, [open, close]);
+    return () => wide?.removeEventListener("change", onWide);
+  }, [open]);
 
   return (
     <>
-      <header
-        ref={headerRef}
-        className="sticky top-0 z-50 h-[var(--header-h)] shrink-0 border-b border-rule bg-ground"
-      >
-        <div className="mx-auto flex h-full max-w-[90rem] items-center gap-4 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] nav:pr-[max(1rem,env(safe-area-inset-right))]">
-          <Link
-            href="/"
-            aria-label={ca.nav.home}
-            className="-ml-1 flex min-h-11 items-center gap-2.5 rounded-plate px-1 text-ink no-underline"
-          >
-            <BrandMark size={28} />
-            <span className="font-display text-[1.375rem] leading-none font-semibold tracking-[-0.01em]">
-              {ca.site.name}
-            </span>
-          </Link>
+      <header className={cn("sticky top-0 z-40 h-[var(--header-h)] shrink-0 bg-background", engravedRule)}>
+        <div className={cn(rowClass, "nav:pr-[max(1rem,env(safe-area-inset-right))]")}>
+          <Brand />
 
           <nav aria-label={ca.nav.label} className="ml-auto hidden h-full nav:block">
             <ul className="flex h-full items-stretch">
               {NAV.map((item) => (
                 <li key={item.href}>
                   <NavAnchor item={item} current={item.href === pathname} className={inlineLink}>
-                    <NavLabel item={item} />
+                    {item.label}
+                    {item.docs && <DocsLang className="ml-1 font-ui text-[0.8125rem] text-muted-foreground" />}
                   </NavAnchor>
                 </li>
               ))}
             </ul>
           </nav>
 
-          <button
-            ref={buttonRef}
-            type="button"
-            data-menu-button=""
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-label={open ? ca.nav.menuClose : ca.nav.menuOpen}
-            onClick={() => (open ? close() : setOpen(true))}
-            className="ml-auto flex size-12 items-center justify-center rounded-plate text-ink hover:text-verdet nav:hidden"
-          >
-            <Icon name={open ? "close" : "menu"} size={24} />
-          </button>
-        </div>
-
-        <div
-          ref={panelRef}
-          id={panelId}
-          hidden={!open}
-          className="fixed inset-x-0 top-[var(--header-h)] bottom-0 overflow-y-auto overscroll-contain bg-ground nav:hidden"
-        >
-          <div className="flex min-h-full flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <nav aria-label={ca.nav.label}>
-              <ul>
-                {NAV.map((item) => (
-                  <li key={item.href}>
-                    <NavAnchor
-                      item={item}
-                      current={item.href === pathname}
-                      className={panelLink}
-                      onClick={() => setOpen(false)}
-                    >
-                      <span className={panelMark}>{item.label}</span>
-                      {item.docs && (
-                        <>
-                          {" "}
-                          <span className="ml-2 font-ui text-sm text-ink-muted">{ca.nav.docsLang}</span>
-                        </>
-                      )}
-                    </NavAnchor>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <div className="mt-auto flex items-center gap-3 pt-10 text-sm text-ink-muted">
-              <BrandMark size={40} />
-              <p className="max-w-[28ch]">{ca.site.description}</p>
-            </div>
-          </div>
+          {/* Below the breakpoint: a shadcn Sheet (Radix Dialog) brings the focus trap, Escape,
+              scroll lock, the inert page behind and focus return to this button. */}
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                data-menu-button=""
+                aria-label={ca.nav.menuOpen}
+                className="ml-auto nav:hidden"
+              >
+                <MenuIcon />
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="top"
+              showCloseButton={false}
+              className="inset-0 h-dvh gap-0 border-0 p-0 shadow-none"
+              onOpenAutoFocus={(e) => {
+                e.preventDefault();
+                linksRef.current?.querySelector<HTMLElement>("a")?.focus();
+              }}
+            >
+              <SheetTitle className="sr-only">{ca.nav.label}</SheetTitle>
+              <SheetDescription className="sr-only">{ca.site.description}</SheetDescription>
+              {/* The sheet repeats the header row, so the close button sits where the menu
+                  button was. */}
+              <div className={cn("relative h-[var(--header-h)] shrink-0", engravedRule)}>
+                <div className={rowClass}>
+                  <Brand />
+                  <SheetClose asChild>
+                    <Button variant="ghost" size="icon" aria-label={ca.nav.menuClose} className="ml-auto">
+                      <XIcon />
+                    </Button>
+                  </SheetClose>
+                </div>
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                <nav aria-label={ca.nav.label}>
+                  <ul ref={linksRef}>
+                    {NAV.map((item) => (
+                      <li key={item.href}>
+                        {/* Choosing a link closes the sheet; Radix returns focus to the menu
+                            button, also for the current page where no navigation follows. */}
+                        <SheetClose asChild>
+                          <NavAnchor item={item} current={item.href === pathname} className={panelLink}>
+                            <span className={panelMark}>{item.label}</span>
+                            {item.docs && <DocsLang className="ml-2 font-ui text-sm text-muted-foreground" />}
+                          </NavAnchor>
+                        </SheetClose>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+                <div className="mt-auto flex items-center gap-4 border-t border-border pt-6 text-muted-foreground">
+                  <BrandMark size={48} />
+                  <p className="max-w-[30ch] font-display text-lg leading-snug">{ca.site.description}</p>
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </header>
-      {/* Without JavaScript the menu button cannot work: hide it and show the links as a row. */}
+      {/* Without JavaScript the menu button cannot work: hide it and show the links as a row that
+          wraps onto as many lines as it needs. */}
       <noscript>
         <style>{"[data-menu-button]{display:none!important}"}</style>
         <nav
           aria-label={ca.nav.label}
-          className="flex h-11 items-stretch gap-1 overflow-x-auto border-b border-rule bg-ground px-2 text-sm nav:hidden"
+          className="mt-[4px] flex flex-wrap gap-x-1 border-b border-border bg-background px-2 py-1 font-display nav:hidden"
         >
           {NAV.map((item) => (
             <a
               key={item.href}
               href={item.href}
               hrefLang={item.docs ? "en" : undefined}
-              className="flex items-center px-2 whitespace-nowrap text-ink"
+              aria-current={!item.docs && item.href === pathname ? "page" : undefined}
+              className="flex min-h-11 items-center px-2 text-foreground aria-[current=page]:underline aria-[current=page]:decoration-primary aria-[current=page]:decoration-2"
             >
-              <NavLabel item={item} />
+              {item.label}
+              {item.docs && <DocsLang className="ml-1 font-ui text-[0.8125rem] text-muted-foreground" />}
             </a>
           ))}
         </nav>

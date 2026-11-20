@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ca } from "@/strings/ca";
 import SiteNav from "@/ui/SiteNav";
 import { fontVariables } from "./fonts";
+import { THEME_COLOR } from "./theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,11 +13,11 @@ export const metadata: Metadata = {
   description: ca.site.description,
 };
 
-// The browser bar takes the ground colour of each scheme (globals.css --color-ground).
+// The browser bar takes the ground colour of each scheme (globals.css --background).
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8faf7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1a15" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
   ],
   viewportFit: "cover",
 };
