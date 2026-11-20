@@ -14,8 +14,13 @@ function Ornament({ className }: { className: string }) {
       height="14"
       className={cn("pointer-events-none absolute text-rule-strong", className)}
     >
-      <path d="M7 0.8 L8 6 L13.2 7 L8 8 L7 13.2 L6 8 L0.8 7 L6 6 Z" fill="currentColor" />
-      <circle cx="7" cy="7" r="1.4" fill="var(--background)" />
+      {/* A four-point star with an open centre: the hole is cut by the even-odd rule, so the
+          ornament works on any surface (background, card) without painting one. */}
+      <path
+        d="M7 0.8 L8 6 L13.2 7 L8 8 L7 13.2 L6 8 L0.8 7 L6 6 Z M7 5.6 A1.4 1.4 0 1 0 7 8.4 A1.4 1.4 0 1 0 7 5.6 Z"
+        fill="currentColor"
+        fillRule="evenodd"
+      />
     </svg>
   );
 }

@@ -20,7 +20,7 @@ export default function ArchPlate({
   return (
     <figure
       data-selected={selected ? "" : undefined}
-      className={cn("group flex h-full w-full flex-col items-center", className)}
+      className={cn("flex h-full w-full flex-col items-center", className)}
     >
       <div className="relative min-h-0 w-full flex-1">
         <div

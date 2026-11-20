@@ -8,11 +8,12 @@ import { Slot } from "radix-ui"
 //   hairline in the primary-foreground (cream) colour, drawn as an inset outline;
 // - outline: a sepia frame with an inner hairline, ink text, leaf on hover;
 // - ghost / link / secondary / destructive as shipped, on the folio tokens.
-// Focus: a 2 px leaf ring 2 px off the button, the site's focus mark (globals.css).
+// Focus: a 2 px leaf ring 2 px off the button, the site's focus mark (globals.css), over a
+// transparent outline (outline-hidden) that forced-colours mode paints when it drops the ring.
 // Sizes are touch-first: default 44 px, sm 36 px, icon 44 px. Every variant keeps a border (at
 // least transparent) so the button still reads as one in forced-colours mode.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-[0.9375rem] font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent text-[0.9375rem] font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {

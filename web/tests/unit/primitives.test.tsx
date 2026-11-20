@@ -64,6 +64,24 @@ describe("Button (shadcn, folio variants)", () => {
       expect(screen.getByRole("button", { name: "x" }).className).toMatch(/(^|\s)border(\s|$)/);
     }
   });
+
+  it("keeps a focus outline that forced-colours mode can paint (transparent, never none)", () => {
+    for (const variant of ["default", "outline", "ghost", "secondary", "link", "destructive"] as const) {
+      cleanup();
+      render(<Button variant={variant}>x</Button>);
+      const cls = screen.getByRole("button", { name: "x" }).className;
+      expect(cls).not.toContain("focus-visible:outline-none");
+      expect(cls).toContain("focus-visible:outline-hidden");
+    }
+  });
+});
+
+describe("cn", () => {
+  it("is one helper for project and generated code: @/lib/utils re-exports the cn package", async () => {
+    const project = await import("@/lib/utils");
+    const generated = await import("cn");
+    expect(project.cn).toBe(generated.cn);
+  });
 });
 
 describe("FolioFrame", () => {
@@ -77,6 +95,13 @@ describe("FolioFrame", () => {
     const ornaments = container.querySelectorAll("[data-ornament]");
     expect(ornaments).toHaveLength(4);
     for (const o of ornaments) expect(o.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("draws the ornaments in strokes and fills of the rule only, so they sit on any surface", () => {
+    const { container } = render(<FolioFrame>x</FolioFrame>);
+    for (const el of container.querySelectorAll("[data-ornament] *")) {
+      expect(el.getAttribute("fill") ?? "").not.toMatch(/background|card/);
+    }
   });
 
   it("can drop the ornaments", () => {
