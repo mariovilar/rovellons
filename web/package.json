@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/copy-bundle.mjs && next build",
+    "build": "npm run gen:hypotheses && node scripts/copy-bundle.mjs && next build",
     "copy-bundle": "node scripts/copy-bundle.mjs",
+    "gen:hypotheses": "../scripts/web/export_hypotheses.py --out src/generated/hypotheses.json",
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
     "lint": "eslint .",
