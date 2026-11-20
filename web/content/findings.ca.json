@@ -1,0 +1,160 @@
+{
+  "items": [
+    {
+      "id": "h1-broad-rain-lag",
+      "group": "hypothesis",
+      "hypothesis": "H1",
+      "status_at_writing": "inconclusive",
+      "title": "La pluja es nota d'una a quatre setmanes després",
+      "body": "El CTFC va dir a la premsa (2013) que els rovellons surten 15–20 dies després de ploure. En les temporades d'entrenament (fins al 2022), la pluja caiguda entre una i quatre setmanes abans fa pujar la proporció de rovellons entre els registres de bolets, i la de l'última setmana no es nota. Un retard precís de 15–20 dies ni es demostra ni es descarta.",
+      "for_you": "Després d'una bona pluja, no esperis l'efecte la mateixa setmana: mira la pluja de les quatre setmanes anteriors.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h1-data"
+    },
+    {
+      "id": "h4-warm-autumn-no-effect",
+      "group": "hypothesis",
+      "hypothesis": "H4",
+      "status_at_writing": "not-supported",
+      "title": "Una tardor més calenta no canvia la proporció",
+      "body": "Una tardor amb màximes més altes que de costum (1,3 °C per sobre del normal des de l'1 d'octubre) no canvia de manera detectable la proporció de rovellons, ni a les zones fredes ni a les càlides (temporades fins al 2022). La idea que la calor de tardor ajuda a muntanya i perjudica a baix, treta d'un model de producció en parcel·les (Morera et al. 2024), no s'aguanta en la proporció de registres. Les zones més fredes de totes han quedat fora del rang avaluat.",
+      "for_you": "Fora de les zones més fredes, una tardor més calenta del normal no és cap motiu per canviar de zona.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h4-data"
+    },
+    {
+      "id": "h6-last-year-greenness",
+      "group": "hypothesis",
+      "hypothesis": "H6",
+      "status_at_writing": "not-supported",
+      "title": "El bosc de l'any passat no prediu la temporada",
+      "body": "Hem provat si el verdor del bosc l'any anterior (NDVI de satèl·lit, d'abril a octubre) ajuda a preveure la proporció de rovellons. No hi afegeix res, ni en zones noves ni en temporades noves (temporades 2001–2022). Val per a zones d'uns 5 km² i per a la proporció de registres: no descarta que una parcel·la concreta arrossegui efectes d'un any a l'altre.",
+      "for_you": "Com estava el bosc l'any passat no et diu gaire d'aquesta temporada; fixa't en la pluja d'aquesta tardor.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h6-data"
+    },
+    {
+      "id": "h8-north-facing-early",
+      "group": "hypothesis",
+      "hypothesis": "H8",
+      "status_at_writing": "supported",
+      "title": "Les zones obagues s'avancen",
+      "body": "Les zones on predominen les obagues tenen una proporció de rovellons més alta al setembre i cap avantatge al novembre: la seva temporada arriba unes 2 setmanes abans (temporades fins al 2022). El resultat és fràgil: no millora la previsió i, sobre un altre model de base, l'interval toca el zero. No sabem si l'efecte depèn de l'altitud.",
+      "for_you": "A principi de temporada, prova primer les zones obagues; cap al novembre ja no tenen avantatge.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h8-data"
+    },
+    {
+      "id": "h11-dry-wind-week",
+      "group": "hypothesis",
+      "hypothesis": "H11",
+      "status_at_writing": "supported",
+      "title": "Una setmana de vent sec fa baixar la següent",
+      "body": "Després d'una setmana seca i ventosa, comparada amb una de calmada, la relació entre registres de rovellons i la resta de registres de bolets de la setmana següent cau prop d'un 38% (temporades fins al 2022). El resultat és al límit, i en les temporades de prova (2023–2025) els episodis de vent sec apunten en la mateixa direcció però no són concloents. Sobre la lluna, les dades no permeten dir ni que hi influeixi ni que no.",
+      "for_you": "Després d'una setmana de vent sec, rebaixa les expectatives per a la setmana següent.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h11-data"
+    },
+    {
+      "id": "h14-no-september-step",
+      "group": "hypothesis",
+      "hypothesis": "H14",
+      "status_at_writing": "not-supported",
+      "title": "Cap llindar de pluja al setembre",
+      "body": "Un model de la producció anual de rovellons (L. deliciosus) en parcel·les catalanes mostra un salt quan el setembre acumula uns 60–80 mm (Morera et al. 2024, lectura visual d'una figura). En la proporció de registres de rovellons de les temporades de prova (2023–2025) no hi ha cap salt a 70 mm, i se'n descarta un de mida pràctica. Com que un llindar comú a tots els bolets no es veuria en la proporció, això no contradiu l'article.",
+      "for_you": "Que el setembre passi o no dels 70 mm no és, per si sol, cap senyal; mira més aviat la pluja de les últimes quatre setmanes.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h14-test-seasons"
+    },
+    {
+      "id": "rain-28d-saturates",
+      "group": "finding",
+      "title": "Fins a uns 100 mm, com més pluja millor",
+      "body": "La proporció de rovellons entre els registres de bolets puja de pressa fins a uns 100 mm de pluja en 28 dies i després s'estabilitza; el màxim ajustat és a uns 133 mm (temporades fins al 2022). Que torni a baixar amb molta més pluja (per sobre d'uns 170 mm) té poc suport.",
+      "for_you": "Suma la pluja de les últimes quatre setmanes: passats uns 100 mm, més pluja ja no hi afegeix gaire.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h3a-data"
+    },
+    {
+      "id": "peak-later-low-coast",
+      "group": "finding",
+      "title": "A baix i a prop del mar, la temporada va més tard",
+      "body": "En les temporades de prova (2023–2025), el pic de la proporció de rovellons a les zones baixes i properes al mar (71 m, a 4 km de la costa) arriba unes 5,5 setmanes més tard (interval: entre 1,9 i 10,2 setmanes) que a les zones altes de l'interior (1.544 m, a 120 km): cap al 14 de novembre enfront del 7 d'octubre. Els altres bolets registrats es desplacen igual, així que no podem separar la brotada del moment en què surt la gent.",
+      "for_you": "Comença la temporada per les zones altes de l'interior i baixa cap a la costa a mesura que avança la tardor.",
+      "evidence": "[DATA]",
+      "source": "modeling/hypothesis-tests/#h5-test-seasons"
+    },
+    {
+      "id": "station-rain",
+      "group": "finding",
+      "title": "La pluja de les estacions ajuda, però poc",
+      "body": "Amb la pluja de les estacions de Meteocat (XEMA, interpolada) en comptes de la pluja de reanàlisi ERA5-Land, el model s'equivocava entre un 1,3% i un 2,1% menys en les temporades d'entrenament (fins al 2022). En les temporades de prova (2023–2025) aquesta millora no s'ha vist: la diferència no és concloent (un 0,49% pitjor, amb un interval que va d'un 3,9% millor a un 7,1% pitjor). El mapa fa servir aquest model (M2), que sí que està millor calibrat.",
+      "for_you": "Per saber quanta pluja ha caigut en una zona, fes cas de les estacions meteorològiques properes.",
+      "evidence": "[DATA]",
+      "source": "modeling/m2/#reading-inf"
+    },
+    {
+      "id": "diurnal-range",
+      "group": "finding",
+      "title": "Dies clars i nits fresques",
+      "body": "Les quinzenes amb més diferència entre les temperatures màximes i mínimes (de 5,5 a 11,8 graus), típiques del temps clar i sec, van amb una proporció de rovellons més alta. L'efecte resisteix les comprovacions, però surt del model M1 i de les temporades d'entrenament (fins al 2022).",
+      "for_you": "No descartis les setmanes de dies clars i nits fresques; solen tenir més rovellons entre els bolets registrats.",
+      "evidence": "[DATA]",
+      "source": "modeling/m1/#partial-effects-and-the-effort-sensitivity-model"
+    },
+    {
+      "id": "forecast-skill",
+      "group": "finding",
+      "title": "El model encerta més que el calendari, però poc",
+      "body": "En temporades que els models no havien vist (2023–2025, setmanes de setembre a desembre), M1 i M2 s'equivoquen prop d'un 8% menys que la mitjana de cada setmana de l'any, i també superen una regla simple de pluja i una puntuació treta de la bibliografia. Davant d'una mitjana per setmana i per grups de zones de clima semblant, la millora no és clara. Els veredictes només cobreixen setembre–desembre.",
+      "for_you": "Fes servir el mapa com una pista per triar zona i setmana, no com una garantia de trobar-ne.",
+      "evidence": "[DATA]",
+      "source": "modeling/final-evaluation/#reading-inf"
+    },
+    {
+      "id": "clear-days-why",
+      "group": "conjecture",
+      "title": "Per què els dies clars?",
+      "body": "Potser el temps sec i clar després de la pluja afavoreix els rovellons més que altres bolets. O potser qui busca rovellons surt més els dies de sol. Amb aquestes dades no podem separar les dues lectures.",
+      "for_you": "Aprofita els dies clars després d'una pluja, però sense fer-ne una regla.",
+      "evidence": "[INF]",
+      "source": "modeling/m1/#partial-effects-and-the-effort-sensitivity-model"
+    },
+    {
+      "id": "north-facing-why",
+      "group": "conjecture",
+      "title": "Per què s'avancen les obagues?",
+      "body": "Potser les obagues, més fresques, es comporten com les zones altes, on la temporada arriba abans. O potser, més humides, permeten que els rovellons surtin abans de les pluges de tardor. Les dues explicacions encaixen amb les dades, però no les hem comprovat.",
+      "for_you": "Si el setembre ha estat sec, potser les obagues són les primeres a valer la pena.",
+      "evidence": "[INF]",
+      "source": "modeling/hypothesis-tests/#h8-data"
+    },
+    {
+      "id": "dry-october-share",
+      "group": "conjecture",
+      "title": "Després d'un octubre sec, compte amb la proporció",
+      "body": "Al novembre i desembre, després d'un octubre sec, l'ajust dona una proporció de rovellons més alta que després d'un octubre d'uns 110 mm, on la corba té el mínim (fa forma de U). Potser és perquè fructifiquen pocs bolets més, i els rovellons hi pesen més encara que siguin escassos. Amb registres de presència no ho podem comprovar.",
+      "for_you": "Després d'un octubre sec, una previsió alta pot voler dir que hi ha pocs bolets en general, no pas que hi hagi molts rovellons.",
+      "evidence": "[INF]",
+      "source": "modeling/hypothesis-tests/#h3b-data"
+    },
+    {
+      "id": "siliceous-rock-confounded",
+      "group": "conjecture",
+      "title": "Roca silícia o altitud?",
+      "body": "A les zones on domina la roca silícia hi ha menys dies amb rovellons per cada 100 dies amb registres de bolets (5,1, enfront de 7,8 on domina la roca calcària). Potser és perquè aquestes zones són més baixes i més a prop del mar: a igual altitud i distància a la costa, la diferència desapareix. És una lectura feta després de la prova, i no diu res dels sòls àcids.",
+      "for_you": "No descartis una zona només perquè sigui de roca silícia; potser hi compten més l'altitud i la distància al mar.",
+      "evidence": "[INF]",
+      "source": "modeling/hypothesis-tests/#h9-data"
+    },
+    {
+      "id": "dry-summer-recovery",
+      "group": "conjecture",
+      "title": "Un estiu sec no ho decideix tot",
+      "body": "No hem vist que els estius amb més dies de sòl calent (més de 20 °C) i més sec que de costum vagin seguits d'una proporció de rovellons més baixa a la tardor, tot i que la prova no és concloent. Potser és perquè el miceli es recupera amb les primeres pluges de tardor, com es va observar a Poblet en una espècie del grup (L. vinosus, un sol any).",
+      "for_you": "Un estiu sec no és motiu per donar la tardor per perduda; espera a veure com plou a la tardor.",
+      "evidence": "[INF]",
+      "source": "modeling/hypothesis-tests/#h12-data"
+    }
+  ]
+}
