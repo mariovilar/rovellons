@@ -152,6 +152,7 @@ export const ca = {
     conjectureIntro: "Lectures nostres que encaixen amb les dades però que no hem posat a prova.",
     forYou: "Què vol dir per a tu:",
     source: "Font",
+    sourceLabel: (title: string) => `Font: ${title}`,
     status: {
       supported: "Confirmada",
       "not-supported": "No confirmada",

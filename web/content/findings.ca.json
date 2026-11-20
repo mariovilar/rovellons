@@ -61,7 +61,7 @@
       "hypothesis": "H14",
       "status_at_writing": "not-supported",
       "title": "Cap llindar de pluja al setembre",
-      "body": "Un model de la producció anual de rovellons (L. deliciosus) en parcel·les catalanes mostra un salt quan el setembre acumula uns 60–80 mm (Morera et al. 2024, lectura visual d'una figura). En la proporció de registres de rovellons de les temporades de prova (2023–2025) no hi ha cap salt a 70 mm, i se'n descarta un de mida pràctica. Com que un llindar comú a tots els bolets no es veuria en la proporció, això no contradiu l'article.",
+      "body": "Un model de la producció anual de rovellons (L. deliciosus) en parcel·les catalanes mostra un salt quan el setembre acumula uns 60–80 mm (Morera et al. 2024, lectura visual d'una figura). En la proporció de registres de rovellons de les temporades de prova (2023–2025) no hi ha cap salt a 70 mm, i se'n descarta un de prou gran per tenir importància pràctica. Com que un llindar comú a tots els bolets no es veuria en la proporció, això no contradiu l'article.",
       "for_you": "Passar dels 70 mm al setembre no fa pujar la proporció de rovellons entre els bolets registrats, encara que pugui ser bo per als bolets en general.",
       "evidence": "[DATA]",
       "source": "modeling/hypothesis-tests/#h14-test-seasons"
@@ -94,7 +94,7 @@
       "hypothesis": "H10",
       "status_at_writing": "supported",
       "title": "La pluja de les estacions: millor en l'entrenament, sense confirmar en la prova",
-      "body": "A estacions que la interpolació no havia vist, la pluja de les estacions de Meteocat (XEMA, interpolada) s'equivoca la meitat que la de la reanàlisi ERA5-Land (3,9 enfront de 7,6 mm per setmana). Amb aquesta pluja, el model s'equivocava entre un 1,3% i un 2,1% menys en les temporades d'entrenament (fins al 2022), una xifra optimista perquè el canvi es va triar amb aquestes mateixes temporades. En les temporades de prova (2023–2025) la millora no s'ha vist: la diferència no és concloent (un 0,49% pitjor, amb un interval que va d'un 3,9% millor a un 7,1% pitjor).",
+      "body": "A estacions que la interpolació no havia vist, la pluja de les estacions de Meteocat (XEMA, interpolada) té la meitat d'error que la de la reanàlisi ERA5-Land (3,9 enfront de 7,6 mm per setmana). Amb aquesta pluja, el model s'equivocava entre un 1,3% i un 2,1% menys en les temporades d'entrenament (fins al 2022), una xifra optimista perquè el canvi es va triar amb aquestes mateixes temporades. En les temporades de prova (2023–2025) la millora no s'ha vist: la diferència no és concloent (un 0,49% pitjor, amb un interval que va d'un 3,9% millor a un 7,1% pitjor).",
       "for_you": "Per saber quanta pluja ha caigut en una zona, fes cas de les estacions meteorològiques properes.",
       "evidence": "[DATA]",
       "source": "modeling/m2/#reading-inf"
@@ -103,7 +103,7 @@
       "id": "diurnal-range",
       "group": "finding",
       "title": "Molta diferència entre el dia i la nit",
-      "body": "Les quinzenes amb més diferència entre les temperatures màximes i mínimes (de 5,5 a 11,8 graus) van associades a una proporció de rovellons més alta. L'efecte resisteix les comprovacions, tot i que amb un altre mètode d'ajust (mgcv) fa més o menys la meitat, i surt del model M1 i de les temporades d'entrenament (fins al 2022).",
+      "body": "Les quinzenes amb més diferència entre la màxima i la mínima van associades a una proporció de rovellons més alta (en el rang de les dades, d'uns 5,5 a 11,8 graus de diferència). L'efecte resisteix el control de l'esforç de registre i apareix amb els dos mètodes d'ajust, tot i que amb mgcv és més o menys la meitat. Surt del model M1 i de les temporades d'entrenament (fins al 2022).",
       "for_you": "No descartis les quinzenes amb molta diferència entre el dia i la nit; solen tenir més rovellons entre els bolets registrats.",
       "evidence": "[DATA]",
       "source": "modeling/m1/#partial-effects-and-the-effort-sensitivity-model"

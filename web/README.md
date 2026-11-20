@@ -36,5 +36,5 @@ Static Next.js site (`output: 'export'`, Catalan only) that shows the weekly M2 
 |---|---|
 | Serve `data/seasons/*.json.gz` as bytes, **without** `Content-Encoding: gzip` | The browser decompresses them itself (`DecompressionStream`). If a host adds the header anyway, the browser decompresses first; `src/data/bundle.ts` then sees no gzip magic bytes and reads plain JSON, but it wastes the host's compression and should not be relied on. |
 | Compress `*.json`, `*.js`, `*.css` and `*.html` at the host (gzip or Brotli) | `manifest.json` and `cells.json` are plain JSON files. |
-| `/docs/` | Directory-URL static site (`/docs/<page>/index.html`); needs no rewrite. Set `SITE_URL` when building to give MkDocs its `site_url`. |
+| `/docs/` | Directory-URL static site (`/docs/<page>/index.html`); needs no rewrite. Set `SITE_URL` when building to give MkDocs its `site_url`. The host must preserve trailing slashes under `/docs/` (MkDocs asset links are relative, so `/docs/x/` becoming `/docs/x` breaks them). |
 | Clean URLs, or `trailingSlash` | The export writes `/sobre` as `sobre.html` (and the 404 page as `404.html`). The host must map `/sobre` to `sobre.html`, or `next.config.ts` needs `trailingSlash: true` (not set yet; a decision for the hosting plan). |

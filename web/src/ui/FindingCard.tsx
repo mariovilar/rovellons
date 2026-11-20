@@ -32,7 +32,11 @@ export default function FindingCard({
         <strong>{ca.findings.forYou}</strong> {item.for_you}
       </p>
       <p className="text-sm">
-        <a href={`/docs/${item.source}`} className="underline underline-offset-4">
+        <a
+          href={`/docs/${item.source}`}
+          aria-label={ca.findings.sourceLabel(item.title)}
+          className="underline underline-offset-4"
+        >
           {ca.findings.source}
         </a>
       </p>

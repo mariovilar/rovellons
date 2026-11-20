@@ -57,7 +57,7 @@ describe("/troballes", () => {
     render(<FindingsView items={[item({ evidence: "[PR-SUPP]" })]} statuses={{}} />);
     expect(screen.getByText("Article revisat")).toBeTruthy();
     expect(screen.getByText(ca.findings.forYou).closest("p")?.textContent).toContain("Fes això.");
-    expect(screen.getByRole("link", { name: ca.findings.source }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: ca.findings.sourceLabel("Títol") }).getAttribute("href")).toBe(
       "/docs/modeling/m2/#reading-inf",
     );
   });

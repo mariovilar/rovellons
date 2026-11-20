@@ -15,3 +15,7 @@ fi
 env -u VIRTUAL_ENV NO_MKDOCS_2_WARNING=1 \
   uv run --no-project --with-requirements docs/requirements.txt \
   mkdocs build --strict -d web/out/docs
+
+for f in web/out/docs/index.html web/out/docs/model-card/index.html; do
+  [ -f "$f" ] || { echo "error: $f missing (directory URLs)" >&2; exit 1; }
+done

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "predev": "npm run gen:hypotheses",
     "build": "npm run gen:hypotheses && node scripts/copy-bundle.mjs && next build",
     "build:docs": "bash scripts/build-docs.sh",
     "build:site": "npm run build && npm run build:docs && ../scripts/web/check_findings.py --site out/docs --hypotheses src/generated/hypotheses.json",
-"copy-bundle": "node scripts/copy-bundle.mjs",
+    "copy-bundle": "node scripts/copy-bundle.mjs",
     "gen:hypotheses": "../scripts/web/export_hypotheses.py --out src/generated/hypotheses.json",
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
