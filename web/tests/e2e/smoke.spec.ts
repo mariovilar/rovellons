@@ -2,7 +2,7 @@
 // (web/fixtures/bundle: 6 cells, latest week 2026-08-17). Run: npm run build && npm run e2e.
 import { expect, type Page, test } from "@playwright/test";
 import { cellToLatLng } from "h3-js";
-import { CENTER, ZOOM } from "../../src/map/view";
+import { initialView, mapPadding } from "../../src/map/view";
 import { ca } from "../../src/strings/ca";
 
 const FIXTURE_CELLS = "6";
@@ -59,7 +59,10 @@ async function open(page: Page, path = "/"): Promise<void> {
 async function cellPoint(page: Page, h3: string): Promise<{ x: number; y: number }> {
   const box = await page.getByRole("region", { name: ca.map.label }).boundingBox();
   if (!box) throw new Error("map has no box");
-  const scale = 512 * 2 ** ZOOM;
+  // The first view fits Catalonia clear of the week panel (the same functions MapView uses).
+  const panel = await page.locator("[data-map-panel]").boundingBox();
+  const view = initialView(box.width, box.height, mapPadding(box.width, box.height, panel));
+  const scale = 512 * 2 ** view.zoom;
   const merc = (lng: number, lat: number) => {
     const r = (lat * Math.PI) / 180;
     return [
@@ -68,7 +71,7 @@ async function cellPoint(page: Page, h3: string): Promise<{ x: number; y: number
     ];
   };
   const [lat, lng] = cellToLatLng(h3);
-  const [cx, cy] = merc(CENTER.lng, CENTER.lat);
+  const [cx, cy] = merc(view.lng, view.lat);
   const [px, py] = merc(lng, lat);
   return { x: box.x + box.width / 2 + (px - cx), y: box.y + box.height / 2 + (py - cy) };
 }

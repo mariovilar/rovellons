@@ -1,5 +1,10 @@
 // All user-facing copy (Catalan). Components import from here; no literal copy elsewhere.
+
+// The approved sentence of /sobre ("Què és"), also the map key's share note (AR P1-4).
+const NOT_PROBABILITY = "No és la probabilitat de trobar-ne.";
+
 export const ca = {
+  notProbability: NOT_PROBABILITY,
   site: {
     name: "Rovellons",
     description: "Previsió setmanal de la brotada de rovellons a Catalunya.",
@@ -66,6 +71,14 @@ export const ca = {
   legend: {
     title: "Nivell de previsió",
     outside: "Fora de l'àrea d'aplicabilitat del model",
+    // New in the 2026-11-20 redesign (labels for the key's new elements; owner to approve).
+    unit: "Rovellons esperats de cada 100 registres de bolets.",
+    range: (lo: string, hi: string) => `${lo}–${hi}%`,
+    above: (lo: string) => `${lo}% o més`,
+    noForest: "Sense hexàgon: fora del bosc estudiat, sense previsió",
+    more: "Com es calcula",
+    toggleShort: "Rangs",
+    toggle: "Rangs i notes de la llegenda",
   },
   share: (x: string, lo: string, hi: string) =>
     `De cada 100 registres de bolets en aquesta zona i setmana, se n'esperen ${x} de rovellons (interval del 95%: ${lo}–${hi}).`,
@@ -182,8 +195,7 @@ export const ca = {
     title: "Sobre",
     heading: "Sobre aquesta previsió",
     whatHeading: "Què és",
-    what:
-      "Un indicador setmanal, per zones d'uns 5 km², de la proporció esperada de registres de rovellons entre els registres de bolets. No és la probabilitat de trobar-ne. Surt del model M2.",
+    what: `Un indicador setmanal, per zones d'uns 5 km², de la proporció esperada de registres de rovellons entre els registres de bolets. ${NOT_PROBABILITY} Surt del model M2.`,
     modelCard: "Fitxa del model",
     limitsHeading: "Límits",
     limits: [

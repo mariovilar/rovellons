@@ -1,0 +1,77 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { formatE4 } from "@/explain/templates";
+import { PALETTE } from "@/map/palette";
+import { ca } from "@/strings/ca";
+import Legend from "@/ui/Legend";
+
+// The fixture's (and the live bundle's) band boundaries, in units of 0.01%.
+const THRESHOLDS = [144, 293, 513, 870];
+
+afterEach(() => cleanup());
+
+describe("Legend (AR P1-4, opp. 1: a key that states the scale)", () => {
+  it("shows the five bands as plates on one row, each with its fixed range in %", () => {
+    render(<Legend thresholdsE4={THRESHOLDS} />);
+    const plates = within(screen.getByRole("list", { name: ca.legend.title })).getAllByRole("listitem");
+    expect(plates).toHaveLength(5);
+    const ranges = [
+      ca.legend.range("0", formatE4(144)),
+      ca.legend.range(formatE4(144), formatE4(293)),
+      ca.legend.range(formatE4(293), formatE4(513)),
+      ca.legend.range(formatE4(513), formatE4(870)),
+      ca.legend.above(formatE4(870)),
+    ];
+    expect(ranges).toEqual(["0–1,4%", "1,4–2,9%", "2,9–5,1%", "5,1–8,7%", "8,7% o més"]);
+    plates.forEach((plate, band) => {
+      expect(within(plate).getByText(ca.bands[band])).toBeTruthy();
+      expect(within(plate).getByText(ranges[band])).toBeTruthy();
+      // The plate shows a cell of the band in its map colour.
+      const swatch = plate.querySelector("[data-swatch] path");
+      expect(swatch?.getAttribute("fill")).toBe(PALETTE.light[band]);
+    });
+  });
+
+  it("names the outside-AOA cells and the gaps with no cell", () => {
+    render(<Legend thresholdsE4={THRESHOLDS} />);
+    expect(screen.getByText(ca.legend.outside)).toBeTruthy();
+    expect(screen.getByText(ca.legend.noForest)).toBeTruthy();
+  });
+
+  it("says what the colour is and is not, with a link to /sobre", () => {
+    render(<Legend thresholdsE4={THRESHOLDS} />);
+    expect(screen.getByText(ca.legend.unit)).toBeTruthy();
+    expect(screen.getByText(ca.notProbability)).toBeTruthy();
+    const link = screen.getByRole("link", { name: ca.legend.more });
+    expect(link.getAttribute("href")).toBe("/sobre");
+  });
+
+  it("toggles its details on phones when the page gives it a toggle", () => {
+    let expanded = false;
+    const { rerender } = render(
+      <Legend thresholdsE4={THRESHOLDS} expanded={expanded} onExpandedChange={(v) => (expanded = v)} />,
+    );
+    const button = screen.getByRole("button", { name: ca.legend.toggle });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const details = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    expect(details).toBeTruthy();
+    fireEvent.click(button);
+    expect(expanded).toBe(true);
+    rerender(<Legend thresholdsE4={THRESHOLDS} expanded={expanded} onExpandedChange={(v) => (expanded = v)} />);
+    expect(screen.getByRole("button", { name: ca.legend.toggle }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("has no toggle without onExpandedChange (the full key)", () => {
+    render(<Legend thresholdsE4={THRESHOLDS} />);
+    expect(screen.queryByRole("button", { name: ca.legend.toggle })).toBeNull();
+  });
+});
+
+describe("the share note's sentence", () => {
+  it("is the approved sentence of /sobre, extracted without changing its words", () => {
+    expect(ca.notProbability).toBe("No és la probabilitat de trobar-ne.");
+    expect(ca.about.what).toBe(
+      "Un indicador setmanal, per zones d'uns 5 km², de la proporció esperada de registres de rovellons entre els registres de bolets. No és la probabilitat de trobar-ne. Surt del model M2.",
+    );
+  });
+});

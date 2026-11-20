@@ -4,8 +4,24 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { Cells, Manifest, Season } from "@/contract/types";
 import { bandOf } from "@/data/decode";
-import { cellEdge, cellFill, hexLayerData, labelData } from "@/map/layers";
-import { BASEMAP_SURFACE, hexToRgb, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
+import {
+  cellFill,
+  hexLayerData,
+  labelData,
+  mapLayers,
+  OUTSIDE_OUTLINE,
+  outsideOutline,
+  type Rgba,
+} from "@/map/layers";
+import {
+  BASEMAP_SURFACE,
+  hexToRgb,
+  MAP_HALO,
+  MAP_INK,
+  MAP_LEAF,
+  OUTSIDE_EDGE,
+  PALETTE,
+} from "@/map/palette";
 
 const root = path.resolve(__dirname, "../../fixtures/bundle");
 const readJson = <T>(file: string) => JSON.parse(readFileSync(path.join(root, file), "utf8")) as T;
@@ -98,10 +114,129 @@ describe("cell colours", () => {
     for (let band = 1; band < 5; band++) expect(lums[band]).toBeLessThan(lums[band - 1]);
   });
 
-  it("edges outside cells in an opaque grey of at least 3:1, and band cells not at all", () => {
-    const edge = cellEdge({ outside: true });
-    expect(edge).toEqual([...hexToRgb(OUTSIDE_EDGE), 255]);
-    expect(contrast(edge.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
-    expect(cellEdge({ outside: false })[3]).toBe(0);
+  it("draws no edge on any single cell (AR P2-11: no chicken wire)", () => {
+    const cellsLayer = mapLayers({ data: [], outline: [], labels: [], selected: null, ranked: [], scheme: "light", onCellClick: () => {} })[0];
+    expect(cellsLayer.id).toBe("cells");
+    expect((cellsLayer.props as unknown as { stroked: boolean }).stroked).toBe(false);
+  });
+
+  it("outlines the outside region in an opaque grey of at least 3:1", () => {
+    expect(OUTSIDE_OUTLINE).toEqual([...hexToRgb(OUTSIDE_EDGE), 255]);
+    expect(contrast(OUTSIDE_OUTLINE.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("mirrors the folio tokens of globals.css for ink, leaf green and the cream halo", () => {
+    const css = readFileSync(path.resolve(__dirname, "../../src/app/globals.css"), "utf8");
+    const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
+    const token = (name: string) => root.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`))?.[1];
+    expect(MAP_INK).toBe(token("foreground"));
+    expect(MAP_LEAF).toBe(token("primary"));
+    expect(MAP_HALO).toBe(token("card"));
+  });
+});
+
+describe("outsideOutline", () => {
+  it("merges the outside cells into one outline (the fixture has one outside cell)", () => {
+    const data = hexLayerData(cells, readSeason(2026), 2, thresholds);
+    const polys = outsideOutline(data);
+    expect(polys).toHaveLength(1);
+    const [ring] = polys[0];
+    // A closed hexagon in GeoJSON order: 6 corners and the first repeated.
+    expect(ring).toHaveLength(7);
+    expect(ring[0]).toEqual(ring[6]);
+    const [lng, lat] = ring[0];
+    expect(lng).toBeGreaterThan(0);
+    expect(lat).toBeGreaterThan(40);
+  });
+
+  it("is empty when no cell is outside", () => {
+    const data = hexLayerData(cells, readSeason(2026), 2, thresholds).map((d) => ({ ...d, outside: false }));
+    expect(outsideOutline(data)).toEqual([]);
+  });
+});
+
+describe("mapLayers", () => {
+  const data = hexLayerData(cells, readSeason(2026), 2, thresholds);
+  const build = (over: Partial<Parameters<typeof mapLayers>[0]> = {}) =>
+    mapLayers({
+      data,
+      outline: outsideOutline(data),
+      labels: [],
+      selected: null,
+      ranked: [],
+      scheme: "light",
+      onCellClick: () => {},
+      ...over,
+    });
+  // deck.gl keeps a layer's props on .props; accessors are plain functions or constants.
+  type Props = Record<string, unknown> & { data: unknown };
+  const byId = (layers: ReturnType<typeof mapLayers>, id: string) => {
+    const l = layers.find((x) => x.id === id);
+    if (!l) throw new Error(`no layer ${id}`);
+    return l.props as unknown as Props;
+  };
+  const width = (p: Props) => p.getLineWidth as number;
+  const color = (p: Props, d: unknown) =>
+    typeof p.getLineColor === "function" ? (p.getLineColor as (x: unknown) => Rgba)(d) : p.getLineColor;
+
+  it("fills band cells with PALETTE.light[band] and outside cells with the outside grey", () => {
+    const cellsLayer = byId(build(), "cells");
+    const fill = cellsLayer.getFillColor as (d: (typeof data)[number]) => Rgba;
+    for (const d of data) {
+      expect(fill(d)).toEqual(
+        d.outside ? [...hexToRgb(PALETTE.outside), 128] : [...hexToRgb(PALETTE.light[d.band]), 255],
+      );
+    }
+    expect(cellsLayer.pickable).toBe(true);
+  });
+
+  it("outlines the outside region once, 1 px, in the outside edge grey", () => {
+    const outline = byId(build(), "outside-outline");
+    expect(outline.data).toEqual(outsideOutline(data));
+    expect(outline.filled).toBe(false);
+    expect(color(outline, undefined)).toEqual(OUTSIDE_OUTLINE);
+    expect(width(outline)).toBe(1);
+  });
+
+  it("rings the selected cell in leaf green, wider than every other edge, over a cream halo", () => {
+    const layers = build({ selected: 3, ranked: [3, 1] });
+    const ring = byId(layers, "selected");
+    const halo = byId(layers, "selected-halo");
+    expect((ring.data as { idx: number }[]).map((d) => d.idx)).toEqual([3]);
+    expect(color(ring, undefined)).toEqual([...hexToRgb(MAP_LEAF), 255]);
+    expect(color(halo, undefined)).toEqual([...hexToRgb(MAP_HALO), 255]);
+    expect(width(halo)).toBeGreaterThan(width(ring));
+    for (const id of ["outside-outline", "ranked"]) {
+      expect(width(ring)).toBeGreaterThan(width(byId(layers, id)));
+    }
+    // The selected cell is not ringed a second time as a ranked one.
+    expect((byId(layers, "ranked").data as { idx: number }[]).map((d) => d.idx)).toEqual([1]);
+  });
+
+  it("draws no selection ring when nothing is selected", () => {
+    expect(byId(build(), "selected").data).toEqual([]);
+  });
+
+  it("numbers the ranked cells 1..n at their centres, in rank order (AR opp. 6)", () => {
+    const ranks = byId(build({ ranked: [4, 2, 5] }), "ranks");
+    const items = ranks.data as { idx: number; text: string; position: [number, number] }[];
+    expect(items.map((r) => [r.idx, r.text])).toEqual([
+      [4, "1"],
+      [2, "2"],
+      [5, "3"],
+    ]);
+    for (const r of items) {
+      expect(r.position[0]).toBeGreaterThan(0);
+      expect(r.position[1]).toBeGreaterThan(40);
+    }
+    // Ranks read on any band: graphite ink with a cream outline, at least 14 px.
+    expect(ranks.getColor).toEqual([...hexToRgb(MAP_INK), 255]);
+    expect(ranks.outlineColor).toEqual([...hexToRgb(MAP_HALO), 255]);
+    expect(ranks.getSize as number).toBeGreaterThanOrEqual(14);
+  });
+
+  it("draws the finds labels in graphite ink, never #111", () => {
+    const labels = byId(build({ labels: [{ idx: 5, position: [1, 41], text: "1/6" }] }), "labels");
+    expect(labels.getColor).toEqual([...hexToRgb(MAP_INK), 255]);
   });
 });

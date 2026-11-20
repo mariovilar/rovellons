@@ -16,18 +16,20 @@ vi.mock("@/data/bundle", () => ({
 
 type MapProps = {
   week: string;
-  highlight: number[];
+  ranked?: number[];
+  selected?: number | null;
   focus?: number | null;
   onCellClick: (idx: number) => void;
   onMapClick?: (p: { lat: number; lng: number }) => void;
 };
 // The page test needs a stand-in map: it shows what the page passes and can simulate a tap.
 vi.mock("@/map/MapLoader", () => ({
-  default: ({ week, highlight, focus, onMapClick }: MapProps) => (
+  default: ({ week, ranked = [], selected = null, focus, onMapClick }: MapProps) => (
     <div
       data-testid="map"
       data-week={week}
-      data-highlight={highlight.join(",")}
+      data-ranked={ranked.join(",")}
+      data-selected={selected ?? ""}
       data-focus={focus ?? ""}
     >
       <button type="button" onClick={() => onMapClick?.({ lat: 41.31, lng: 0.99 })}>
@@ -214,7 +216,7 @@ describe("Nearby on the page", () => {
     const list = await cardsList();
     // The page receives the results in an effect, one render after the list.
     await vi.waitFor(() =>
-      expect(screen.getByTestId("map").dataset.highlight?.split(",").sort()).toEqual([
+      expect(screen.getByTestId("map").dataset.ranked?.split(",").sort()).toEqual([
         "3",
         "4",
         "5",
@@ -222,6 +224,7 @@ describe("Nearby on the page", () => {
     );
     fireEvent.click(within(within(list).getAllByRole("listitem")[0]).getByRole("button"));
     expect(screen.getByTestId("map").dataset.focus).toBe("5");
+    expect(screen.getByTestId("map").dataset.selected).toBe("5");
     expect(await screen.findByRole("complementary", { name: ca.panel.title })).toBeTruthy();
   });
 

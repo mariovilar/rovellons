@@ -1,24 +1,54 @@
-// Pure data preparation for the map layers (no deck.gl, no DOM).
-import { cellToLatLng } from "h3-js";
+// The map's data and its deck.gl layers. The data functions are pure; mapLayers only builds
+// layer descriptions (deck.gl draws them later, in MapView), so all of it runs without WebGL.
+import type { Layer } from "@deck.gl/core";
+import { H3HexagonLayer } from "@deck.gl/geo-layers";
+import { PolygonLayer, TextLayer } from "@deck.gl/layers";
+import { cellsToMultiPolygon, cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
-import { hexToRgb, OUTSIDE_EDGE, PALETTE, type Scheme } from "./palette";
+import {
+  hexToRgb,
+  MAP_HALO,
+  MAP_INK,
+  MAP_LEAF,
+  OUTSIDE_EDGE,
+  PALETTE,
+  type Scheme,
+} from "./palette";
 
 export type Rgba = [number, number, number, number];
 
-// Outside-AOA cells are filled at 50%; their edge and every band cell are opaque.
+// Outside-AOA cells are filled at 50%; band cells are opaque. No cell has an edge of its own:
+// the outside region gets one outline (outsideOutline), so it no longer draws a wire mesh over
+// the Pyrenees and the Barcelona belt (AR P2-11).
 const OUTSIDE_FILL_ALPHA = 128;
-const NO_EDGE: Rgba = [0, 0, 0, 0];
+const opaque = (hex: string): Rgba => [...hexToRgb(hex), 255];
+
+export const OUTSIDE_OUTLINE: Rgba = opaque(OUTSIDE_EDGE);
+const INK = opaque(MAP_INK);
+const LEAF = opaque(MAP_LEAF);
+const HALO = opaque(MAP_HALO);
+
+// Line widths in px. The selected cell's leaf ring is the widest edge on the map (the chosen
+// object burns brightest); "a prop meu" cells get a thinner ink ring; both sit on a cream halo
+// that keeps them readable on the darkest band.
+const OUTLINE_PX = 1;
+const RANKED_PX = 2;
+const RANKED_HALO_PX = 5;
+const SELECTED_PX = 3.5;
+const SELECTED_HALO_PX = 7.5;
+
+// Numbers on the map in Atkinson Hyperlegible Next, the map's operational face (globals.css
+// --font-ui); deck.gl draws them into its own glyph atlas from the page's loaded font.
+const MAP_FONT = '"Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif';
+// At least 14 px on phones (AR P2-13).
+const LABEL_PX = 14;
+const RANK_PX = 16;
 
 /** Fill colour of a cell: its band's colour, or the outside grey at 50%. */
 export function cellFill(d: Pick<HexDatum, "band" | "outside">, scheme: Scheme): Rgba {
   if (d.outside) return [...hexToRgb(PALETTE.outside), OUTSIDE_FILL_ALPHA];
   return [...hexToRgb(PALETTE[scheme][d.band]), 255];
-}
-
-/** Edge colour of a cell: the outside edge grey, or fully transparent (no edge) for a band cell. */
-export function cellEdge(d: Pick<HexDatum, "outside">): Rgba {
-  return d.outside ? [...hexToRgb(OUTSIDE_EDGE), 255] : NO_EDGE;
 }
 
 export interface HexDatum {
@@ -35,6 +65,9 @@ export interface LabelDatum {
   position: [number, number];
   text: string;
 }
+
+/** A polygon as GeoJSON rings of [lng, lat]: the outer ring first, then any holes. */
+export type Rings = [number, number][][];
 
 /** One datum per cell of cells.json for one week of a season. Empty when weekIdx is not in the season. */
 export function hexLayerData(
@@ -73,4 +106,134 @@ export function labelData(data: HexDatum[], week: string, latestWeek: string): L
     out.push({ idx: d.idx, position: [lng, lat], text: `${d.pres}/${d.bg}` });
   }
   return out;
+}
+
+/** The outside-AOA cells merged into polygons (their shared edges dissolved), GeoJSON order. */
+export function outsideOutline(data: HexDatum[]): Rings[] {
+  const h3 = data.filter((d) => d.outside).map((d) => d.h3);
+  if (h3.length === 0) return [];
+  return cellsToMultiPolygon(h3, true) as Rings[];
+}
+
+export interface MapLayersInput {
+  data: HexDatum[];
+  /** outsideOutline(data), memoised by the caller. */
+  outline: Rings[];
+  /** "pres/bg" labels (labelData), empty below the local zoom. */
+  labels: LabelDatum[];
+  /** The cell whose panel is open. */
+  selected: number | null;
+  /** "A prop meu" results, in rank order: drawn ringed and numbered 1..n. */
+  ranked: number[];
+  scheme: Scheme;
+  /** The basemap layer the cells go under (its place names stay on top). */
+  beforeId?: string;
+  onCellClick: (idx: number) => void;
+}
+
+interface RankDatum extends LabelDatum {
+  h3: string;
+}
+
+/** The deck.gl layers of the map, bottom to top. */
+export function mapLayers({
+  data,
+  outline,
+  labels,
+  selected,
+  ranked,
+  scheme,
+  beforeId,
+  onCellClick,
+}: MapLayersInput): Layer[] {
+  // MapboxOverlay reads beforeId from each layer's props; deck.gl's layer types omit it.
+  const under: { beforeId?: string } = { beforeId };
+  const byIdx = new Map(data.map((d) => [d.idx, d]));
+  const selectedData = selected === null ? [] : [byIdx.get(selected)].filter((d) => d !== undefined);
+  const ranks: RankDatum[] = [];
+  ranked.forEach((idx, i) => {
+    const d = byIdx.get(idx);
+    if (!d) return;
+    const [lat, lng] = cellToLatLng(d.h3);
+    ranks.push({ idx, h3: d.h3, position: [lng, lat], text: String(i + 1) });
+  });
+  // The selected cell gets the leaf ring only, not the ranked ring under it.
+  const rankedRings = ranks.filter((r) => r.idx !== selected);
+
+  const ring = (id: string, rows: { h3: string }[], color: Rgba, width: number) =>
+    new H3HexagonLayer<{ h3: string }>({
+      id,
+      ...under,
+      data: rows,
+      extruded: false,
+      filled: false,
+      stroked: true,
+      highPrecision: true,
+      getHexagon: (d) => d.h3,
+      getLineColor: color,
+      getLineWidth: width,
+      lineWidthUnits: "pixels",
+    });
+
+  return [
+    new H3HexagonLayer<HexDatum>({
+      id: "cells",
+      ...under,
+      data,
+      pickable: true,
+      extruded: false,
+      stroked: false,
+      // Exact polygons: the instanced approximation left hairline seams between cells.
+      highPrecision: true,
+      getHexagon: (d) => d.h3,
+      getFillColor: (d) => cellFill(d, scheme),
+      updateTriggers: { getFillColor: [scheme] },
+      onClick: (info) => {
+        if (info.object) onCellClick(info.object.idx);
+      },
+    }),
+    new PolygonLayer<Rings>({
+      id: "outside-outline",
+      ...under,
+      data: outline,
+      filled: false,
+      stroked: true,
+      getPolygon: (d) => d,
+      getLineColor: OUTSIDE_OUTLINE,
+      getLineWidth: OUTLINE_PX,
+      lineWidthUnits: "pixels",
+      lineJointRounded: true,
+    }),
+    ring("ranked-halo", rankedRings, HALO, RANKED_HALO_PX),
+    ring("ranked", rankedRings, INK, RANKED_PX),
+    ring("selected-halo", selectedData, HALO, SELECTED_HALO_PX),
+    ring("selected", selectedData, LEAF, SELECTED_PX),
+    new TextLayer<LabelDatum>({
+      id: "labels",
+      data: labels,
+      getPosition: (d) => d.position,
+      getText: (d) => d.text,
+      getSize: LABEL_PX,
+      getColor: INK,
+      fontFamily: MAP_FONT,
+      fontSettings: { sdf: true },
+      outlineWidth: 3,
+      outlineColor: HALO,
+      characterSet: "0123456789/",
+    }),
+    new TextLayer<RankDatum>({
+      id: "ranks",
+      data: ranks,
+      getPosition: (d) => d.position,
+      getText: (d) => d.text,
+      getSize: RANK_PX,
+      getColor: INK,
+      fontFamily: MAP_FONT,
+      fontWeight: 700,
+      fontSettings: { sdf: true },
+      outlineWidth: 4,
+      outlineColor: HALO,
+      characterSet: "0123456789",
+    }),
+  ];
 }

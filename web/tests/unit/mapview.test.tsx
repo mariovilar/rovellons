@@ -56,6 +56,23 @@ describe("page", () => {
     expect(screen.getByText(ca.legend.outside)).toBeTruthy();
   });
 
+  it("makes the week the page's heading and shows the key's fixed ranges (AR P2-10, P1-4)", async () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<Home />);
+    await screen.findByTestId("map");
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1.textContent).toBe(ca.week.weekOf("17/08/2026"));
+    expect(screen.getByText("0–1,4%")).toBeTruthy();
+    expect(screen.getByText(ca.notProbability)).toBeTruthy();
+  });
+
+  it("shows a skeleton of the panel while the manifest loads (AR P3-2)", () => {
+    vi.mocked(loadManifest).mockReturnValue(new Promise(() => {}));
+    const { container } = render(<Home />);
+    expect(screen.getByRole("status").textContent).toBe(ca.map.loading);
+    expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+  });
+
   it("shows the week's label from its season file", async () => {
     vi.mocked(loadManifest).mockResolvedValue(manifest);
     render(<Home />);

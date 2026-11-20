@@ -63,6 +63,8 @@
   --band-3: #842f0e;
   --band-4: #691f10;
   --basemap: #f8f4f0;
+  /* Ink on the map, which stays light in both schemes (attribution; src/map/palette.ts MAP_INK). */
+  --map-ink: #2b2a27;
   --header-h: 3.5rem;
   /* The etched mark's zone lines: the band colours on cream, lighter tints of the same hues at
      night (rust on walnut would vanish) [INF: computed, 3.9-9.9:1 on the dark background]. */
@@ -136,6 +138,7 @@
   --color-band-3: var(--band-3);
   --color-band-4: var(--band-4);
   --color-basemap: var(--basemap);
+  --color-map-ink: var(--map-ink);
 
   /* The folio is mostly square: hairlines with barely softened corners. */
   --radius-xs: 1px;

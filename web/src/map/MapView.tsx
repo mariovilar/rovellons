@@ -1,7 +1,5 @@
 "use client";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { H3HexagonLayer } from "@deck.gl/geo-layers";
-import { TextLayer } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { cellToLatLng } from "h3-js";
 import {
@@ -14,11 +12,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Cells, Manifest, Season } from "@/contract/types";
 import { loadCells, loadManifest, loadSeason } from "@/data/bundle";
 import { seasonOf, weekIndex } from "@/data/decode";
+import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
-import { cellEdge, cellFill, type HexDatum, hexLayerData, labelData } from "./layers";
+import { type HexDatum, hexLayerData, labelData, mapLayers, outsideOutline } from "./layers";
 import { BASEMAP_SURFACE } from "./palette";
-import { CENTER, constrainView, MAX_ZOOM, MIN_ZOOM, ZOOM } from "./view";
 import { useScheme } from "./useScheme";
+import {
+  constrainView,
+  initialView,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  mapPadding,
+  type Padding,
+} from "./view";
 
 const ICGC_STYLE = "https://geoserveis.icgc.cat/contextmaps/icgc_mapa_base_gris.json";
 const FALLBACK_STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -32,18 +38,29 @@ const BLANK_STYLE: StyleSpecification = {
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
 // Panels over the map (Tailwind md = 48rem): the cell panel covers the right 24rem from md and
-// the bottom 65% below it; "a prop meu" covers the left 20rem (+ margins) from md.
+// the bottom 65% of the map below it; from md the left column ("a prop meu" over the week
+// panel, src/app/page.tsx) covers 26rem plus its 1rem margins.
 const MD_QUERY = "(min-width: 48rem)";
 const PANEL_RIGHT_PX = 384;
-const NEARBY_LEFT_PX = 336;
+const LEFT_COLUMN_PX = 448;
 const SHEET_SHARE = 0.65;
 
 type Basemap = "icgc" | "openfreemap";
 
+const NO_CELLS: number[] = [];
+
 export interface MapViewProps {
   week: string;
   onCellClick: (idx: number) => void;
-  highlight: number[];
+  /** The cell whose panel is open: ringed in leaf green. */
+  selected?: number | null;
+  /** "A prop meu" results in rank order: ringed and numbered 1..n on the map (AR opp. 6). */
+  ranked?: number[];
+  /**
+   * Padding for the first view, from the map's size: Catalonia opens whole and clear of the
+   * panels (view.ts mapPadding). Read once, when the map starts.
+   */
+  padding?: (width: number, height: number) => Padding;
   /** Cell index to centre on; the map moves each time it changes to a cell. */
   focus?: number | null;
   /**
@@ -72,7 +89,9 @@ function labelsStart(layers: LayerSpecification[]): string | undefined {
 export default function MapView({
   week,
   onCellClick,
-  highlight,
+  selected = null,
+  ranked = NO_CELLS,
+  padding,
   focus = null,
   onMapClick,
 }: MapViewProps) {
@@ -81,6 +100,10 @@ export default function MapView({
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const clickRef = useRef(onCellClick);
   const mapClickRef = useRef(onMapClick);
+  // Only the first value matters: it sets the first view.
+  const paddingRef = useRef(padding);
+  // Set once the reader (or a "a prop meu" card) has moved the map: no more refits.
+  const movedRef = useRef(false);
   const scheme = useScheme();
   const [basemap, setBasemap] = useState<Basemap | null>(null);
   const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
@@ -101,12 +124,15 @@ export default function MapView({
   useEffect(() => {
     if (!container.current) return;
     let map: MapLibreMap;
+    // The whole of Catalonia, clear of the panels, on any screen (AR P1-1).
+    const { clientWidth: w, clientHeight: h } = container.current;
+    const view = initialView(w, h, paddingRef.current?.(w, h) ?? mapPadding(w, h, null));
     try {
       map = new MapLibreMap({
         container: container.current,
         style: BLANK_STYLE,
-        center: [CENTER.lng, CENTER.lat],
-        zoom: ZOOM,
+        center: [view.lng, view.lat],
+        zoom: view.zoom,
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
         // Keep the centre near Catalonia (view.ts) instead of maxBounds.
@@ -123,6 +149,19 @@ export default function MapView({
       setMapFailed(true);
       return;
     }
+    // Until the reader moves the map, a resize (the week panel settling as its label loads, a
+    // phone turned) fits Catalonia again; after that, MapLibre keeps the reader's view.
+    movedRef.current = false;
+    map.on("movestart", (e) => {
+      if ((e as { originalEvent?: Event }).originalEvent) movedRef.current = true;
+    });
+    map.on("resize", () => {
+      if (movedRef.current) return;
+      const el = map.getContainer();
+      const { clientWidth: cw, clientHeight: ch } = el;
+      const v = initialView(cw, ch, paddingRef.current?.(cw, ch) ?? mapPadding(cw, ch, null));
+      map.jumpTo({ center: [v.lng, v.lat], zoom: v.zoom });
+    });
     // Cells sit above roads and boundaries but under the place names.
     map.on("style.load", () => setBeforeId(labelsStart(map.getStyle().layers)));
     const syncZoom = () => {
@@ -175,8 +214,9 @@ export default function MapView({
         // not stay on the map after the move.
         const wide = window.matchMedia(MD_QUERY).matches;
         const offset: [number, number] = wide
-          ? [(NEARBY_LEFT_PX - PANEL_RIGHT_PX) / 2, 0]
+          ? [(LEFT_COLUMN_PX - PANEL_RIGHT_PX) / 2, 0]
           : [0, (-map.getContainer().clientHeight * SHEET_SHARE) / 2];
+        movedRef.current = true;
         map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), LOCAL_ZOOM), offset });
       },
       // The data effect already shows a load error.
@@ -220,81 +260,33 @@ export default function MapView({
       local && result.data ? labelData(data, result.week, result.data.manifest.latest_week) : [],
     [local, result, data],
   );
-  const highlighted = useMemo(() => {
-    const set = new Set(highlight);
-    return data.filter((d) => set.has(d.idx));
-  }, [data, highlight]);
+  const outline = useMemo(() => outsideOutline(data), [data]);
 
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
-    // MapboxOverlay reads beforeId from each layer's props; deck.gl's layer types omit it.
-    const under: { beforeId?: string } = { beforeId };
     overlay.setProps({
-      layers: [
-        new H3HexagonLayer<HexDatum>({
-          id: "cells",
-          ...under,
-          data,
-          pickable: true,
-          extruded: false,
-          // Only outside-AOA cells have an edge; band cells get a transparent one (cellEdge).
-          stroked: true,
-          // Exact polygons: the instanced approximation left hairline seams between cells.
-          highPrecision: true,
-          getHexagon: (d) => d.h3,
-          getFillColor: (d) => cellFill(d, scheme),
-          getLineColor: (d) => cellEdge(d),
-          getLineWidth: 1,
-          lineWidthUnits: "pixels",
-          updateTriggers: { getFillColor: [scheme] },
-          onClick: (info) => {
-            // While a point is being chosen, the map click listener takes every tap.
-            if (info.object && !mapClickRef.current) clickRef.current(info.object.idx);
-          },
-        }),
-        // Highlight: a light halo under a dark outline, readable on any band colour.
-        new H3HexagonLayer<HexDatum>({
-          id: "highlight-halo",
-          ...under,
-          data: highlighted,
-          extruded: false,
-          filled: false,
-          stroked: true,
-          getHexagon: (d) => d.h3,
-          getLineColor: [255, 255, 255, 255],
-          getLineWidth: 5,
-          lineWidthUnits: "pixels",
-        }),
-        new H3HexagonLayer<HexDatum>({
-          id: "highlight",
-          ...under,
-          data: highlighted,
-          extruded: false,
-          filled: false,
-          stroked: true,
-          getHexagon: (d) => d.h3,
-          getLineColor: [17, 17, 17, 255],
-          getLineWidth: 2,
-          lineWidthUnits: "pixels",
-        }),
-        new TextLayer({
-          id: "labels",
-          data: labels,
-          getPosition: (d) => d.position,
-          getText: (d) => d.text,
-          getSize: 13,
-          getColor: [17, 17, 17, 255],
-          fontSettings: { sdf: true },
-          outlineWidth: 3,
-          outlineColor: [255, 255, 255, 255],
-          characterSet: "0123456789/",
-        }),
-      ],
+      layers: mapLayers({
+        data,
+        outline,
+        labels,
+        selected,
+        ranked,
+        scheme,
+        beforeId,
+        // While a point is being chosen, the map click listener takes every tap.
+        onCellClick: (idx) => {
+          if (!mapClickRef.current) clickRef.current(idx);
+        },
+      }),
     });
-  }, [data, highlighted, labels, scheme, beforeId]);
+  }, [data, outline, labels, selected, ranked, scheme, beforeId]);
 
   const attribution = basemap ? ca.map.attribution[basemap] : [];
+  // Messages over the map: a cream slip in the folio's hairline frame, under the "a prop meu"
+  // buttons on phones, at the top centre from lg.
+  const slip =
+    "absolute left-1/2 top-28 z-30 w-max max-w-[90%] -translate-x-1/2 rounded-sm border border-rule-strong bg-card px-3 py-1.5 text-sm text-foreground lg:top-3";
 
   return (
     <div
@@ -307,31 +299,23 @@ export default function MapView({
       {/* MapLibre's stylesheet makes this element position: relative, so it is sized in flow. */}
       <div ref={container} className="h-full w-full" />
       {mapFailed && (
-        <div
-          role="alert"
-          className="absolute left-1/2 top-24 z-30 lg:top-3 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"
-        >
+        <div role="alert" className={cn(slip, "text-destructive")}>
           {ca.errors.webgl}
         </div>
       )}
       {!mapFailed && status === "loading" && (
-        <div
-          role="status"
-          className="absolute left-1/2 top-24 z-30 lg:top-3 -translate-x-1/2 rounded bg-white/95 px-3 py-1 text-sm text-neutral-900 shadow"
-        >
+        <div role="status" className={slip}>
           {ca.map.loading}
         </div>
       )}
       {!mapFailed && status === "error" && (
-        <div
-          role="alert"
-          className="absolute left-1/2 top-24 z-30 lg:top-3 w-max max-w-[90%] -translate-x-1/2 rounded bg-white px-3 py-2 text-sm text-red-800 shadow"
-        >
+        <div role="alert" className={cn(slip, "text-destructive")}>
           {ca.errors.season}
         </div>
       )}
+      {/* On the map, which stays light in both schemes: map ink on the basemap's colour. */}
       {attribution.length > 0 && (
-        <p className="absolute bottom-0 right-0 z-10 max-w-full bg-white/85 px-1 text-[11px] text-neutral-800">
+        <p className="absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink">
           {attribution.map((a, i) => (
             <span key={a.href}>
               {i > 0 && " · "}

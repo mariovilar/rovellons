@@ -32,9 +32,22 @@ export const PALETTE: { light: Ramp; dark: Ramp; outside: string } = {
   outside: "#abb2b7",
 };
 
-// 1 px edge of outside-AOA cells: quieter than the former #6f6f6f (4.59:1), still 3.25:1 against
-// #f8f4f0 [INF: computed, same method]. Band cells have no edge (their fill clears 3:1).
+// 1 px outline around the merged outside-AOA region (one line, not an edge on every cell: AR
+// P2-11): 3.25:1 against #f8f4f0 [INF: computed, same method]. Band cells have no edge (their
+// fill clears 3:1).
 export const OUTSIDE_EDGE = "#81898e";
+
+// The folio's ink, leaf green and cream on the map, which stays light in both schemes, so these
+// are the light values of globals.css (--foreground, --primary, --card; tests/unit/layers.test.ts
+// checks they match). deck.gl takes colours as numbers, not CSS variables.
+// Graphite ink for numbers on the map (finds labels, ranks): 13.1:1 on #f8f4f0.
+export const MAP_INK = "#2b2a27";
+// Leaf green, the colour of what can be pressed: the selected cell's ring. 6.9:1 on #f8f4f0,
+// only 1.5:1 on the darkest band, so it is drawn over a cream halo (11.0:1 on band 4)
+// [INF: computed, WCAG 2].
+export const MAP_LEAF = "#2e5e3d";
+// Plate cream: the halo under rings and the outline of numbers.
+export const MAP_HALO = "#fbf8f1";
 
 /**
  * Background colour of the ICGC grey basemap: its style's background layer [DATA: read from

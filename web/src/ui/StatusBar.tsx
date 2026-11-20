@@ -1,13 +1,17 @@
 import type { Manifest } from "@/contract/types";
 import { formatDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 
-export default function StatusBar({ manifest }: { manifest: Manifest }) {
+// Secondary to the week heading (AR P2-10): when the forecast was made and how far the weather
+// data reach, in small muted type at the foot of the week panel. On phones the data line can
+// fold away with the key's details (`compact`).
+export default function StatusBar({ manifest, compact = false }: { manifest: Manifest; compact?: boolean }) {
   const { generated_at, data_through } = manifest;
   return (
-    <p className="flex flex-wrap gap-x-3 text-xs text-neutral-600 dark:text-neutral-300">
+    <p className="flex flex-wrap gap-x-3 text-[0.8125rem] leading-snug text-muted-foreground lining-nums tabular-nums">
       <span>{ca.status.updated(formatDate(generated_at))}</span>
-      <span>
+      <span className={cn(compact && "max-md:hidden")}>
         {ca.status.dataThrough(formatDate(data_through.xema), formatDate(data_through.era5land))}
       </span>
     </p>

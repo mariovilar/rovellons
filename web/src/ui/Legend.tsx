@@ -1,49 +1,153 @@
 "use client";
-import { cellEdge, cellFill, type Rgba } from "@/map/layers";
-import { BASEMAP_SURFACE } from "@/map/palette";
+import { ChevronDownIcon } from "lucide-react";
+import Link from "next/link";
+import { useId } from "react";
+import { Button } from "@/components/ui/button";
+import { formatE4 } from "@/explain/templates";
+import { cn } from "@/lib/utils";
+import { OUTSIDE_EDGE, PALETTE } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
+import ArchPlate from "./ArchPlate";
 
-const css = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a / 255})`;
+// The map key as the folio's plates (AR P1-4, opp. 1): five arched plates on one baseline, one
+// per band, each a window of the basemap's colour holding a cell drawn in its band colour, the
+// band named under it and its fixed range in % (the manifest's band_thresholds_e4, the same for
+// every week). Then the two kinds of cell that carry no band, and what the colour means.
 
-// Each swatch is drawn as a cell is on the map: the same fill and edge (only outside-AOA cells
-// have one), on a chip of the basemap's colour (the basemap stays light in dark mode).
-function Swatch({ fill, edge }: { fill: Rgba; edge: Rgba }) {
+// A pointy-top hexagon in a 100 x 100 box, the shape of a map cell.
+const HEX = "M50 3 L90.7 26.5 V73.5 L50 97 L9.3 73.5 V26.5 Z";
+
+function Hex({ fill, fillOpacity, stroke, dashed = false, className }: {
+  fill: string;
+  fillOpacity?: number;
+  stroke?: string;
+  dashed?: boolean;
+  className?: string;
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-block rounded-sm p-0.5 ring-1 ring-black/15 dark:ring-white/25"
-      style={{ backgroundColor: BASEMAP_SURFACE }}
-    >
-      <span
-        className="block h-3 w-5 border"
-        style={{ backgroundColor: css(fill), borderColor: css(edge) }}
+    <svg data-swatch="" viewBox="0 0 100 100" aria-hidden="true" focusable="false" className={className}>
+      <path
+        d={HEX}
+        fill={fill}
+        fillOpacity={fillOpacity}
+        stroke={stroke ?? "none"}
+        strokeWidth={stroke ? 1.25 : undefined}
+        strokeDasharray={dashed ? "2.5 2.5" : undefined}
+        vectorEffect="non-scaling-stroke"
       />
+    </svg>
+  );
+}
+
+// A small entry swatch: the cell drawn on a chip of the basemap's colour (the map stays light in
+// both schemes).
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center bg-basemap ring-1 ring-border">
+      {children}
     </span>
   );
 }
 
-export default function Legend() {
+/** Each band's fixed range in %, from the manifest's 4 boundaries (units of 0.01%). */
+export function bandRanges(thresholdsE4: readonly number[]): string[] {
+  return ca.bands.map((_, band) => {
+    if (band === 0) return ca.legend.range("0", formatE4(thresholdsE4[0]));
+    if (band === thresholdsE4.length) return ca.legend.above(formatE4(thresholdsE4[band - 1]));
+    return ca.legend.range(formatE4(thresholdsE4[band - 1]), formatE4(thresholdsE4[band]));
+  });
+}
+
+export interface LegendProps {
+  /** manifest.band_thresholds_e4: the 4 band boundaries. */
+  thresholdsE4: readonly number[];
+  /** Phones: whether the ranges and notes show (from md they always do). */
+  expanded?: boolean;
+  /** Given, the key draws a toggle for its details on phones. */
+  onExpandedChange?: (expanded: boolean) => void;
+}
+
+export default function Legend({ thresholdsE4, expanded = true, onExpandedChange }: LegendProps) {
   const scheme = useScheme();
-  const outside = { band: 0, outside: true };
+  const titleId = useId();
+  const detailsId = useId();
+  const toggleable = onExpandedChange !== undefined;
+  // Below md with a toggle: the details hide until asked for. From md the key is always whole.
+  const detail = toggleable && !expanded ? "max-md:hidden" : undefined;
+  const ranges = bandRanges(thresholdsE4);
+
   return (
-    <div className="text-xs">
-      <p className="font-medium">{ca.legend.title}</p>
-      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-        {ca.bands.map((name, band) => {
-          const d = { band, outside: false };
-          return (
-            <li key={name} className="flex items-center gap-1">
-              <Swatch fill={cellFill(d, scheme)} edge={cellEdge(d)} />
-              {name}
-            </li>
-          );
-        })}
-        <li className="flex items-center gap-1">
-          <Swatch fill={cellFill(outside, scheme)} edge={cellEdge(outside)} />
+    <div className="flex flex-col gap-2.5">
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <p id={titleId} className="smallcaps font-display whitespace-nowrap text-foreground">
+          {ca.legend.title}
+        </p>
+        {toggleable && (
+          <Button
+            variant="link"
+            size="sm"
+            className="-mr-2 h-9 px-2 text-sm md:hidden"
+            aria-label={ca.legend.toggle}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => onExpandedChange(!expanded)}
+          >
+            {ca.legend.toggleShort}
+            <ChevronDownIcon
+              data-icon="inline-end"
+              className={cn("transition-transform motion-reduce:transition-none", expanded && "rotate-180")}
+            />
+          </Button>
+        )}
+      </div>
+
+      <ol aria-labelledby={titleId} className="grid grid-cols-5 items-start gap-1.5 md:gap-2">
+        {ca.bands.map((name, band) => (
+          <li key={name} className="min-w-0">
+            <ArchPlate
+              className="h-auto"
+              windowClassName="bg-basemap"
+              bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%]"
+              label={name}
+              labelClassName="max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal"
+              sublabel={ranges[band]}
+              sublabelClassName={cn(
+                "whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm",
+                detail,
+              )}
+            >
+              <Hex fill={PALETTE[scheme][band]} className="aspect-square w-full" />
+            </ArchPlate>
+          </li>
+        ))}
+      </ol>
+
+      <ul id={detailsId} className={cn("flex flex-col gap-1 text-sm leading-snug text-foreground", detail)}>
+        <li className="flex items-center gap-2.5">
+          <Chip>
+            <Hex fill={PALETTE.outside} stroke={OUTSIDE_EDGE} fillOpacity={0.5} className="size-5" />
+          </Chip>
           {ca.legend.outside}
         </li>
+        <li className="flex items-center gap-2.5">
+          <Chip>
+            <Hex fill="none" stroke="var(--rule-strong)" dashed className="size-5" />
+          </Chip>
+          {ca.legend.noForest}
+        </li>
       </ul>
+
+      {/* What the colour is (shown with the details on phones) and what it is not (always). */}
+      <p className="text-sm leading-snug">
+        <span className="font-display text-[1.0625rem] italic">
+          <span className={detail}>{ca.legend.unit} </span>
+          {ca.notProbability}
+        </span>{" "}
+        <Link href="/sobre" className="whitespace-nowrap text-primary underline">
+          {ca.legend.more}
+        </Link>
+      </p>
     </div>
   );
 }

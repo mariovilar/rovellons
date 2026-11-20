@@ -14,7 +14,7 @@ vi.mock("maplibre-gl", () => ({
 }));
 vi.mock("@deck.gl/mapbox", () => ({ MapboxOverlay: class {} }));
 vi.mock("@deck.gl/geo-layers", () => ({ H3HexagonLayer: class {} }));
-vi.mock("@deck.gl/layers", () => ({ TextLayer: class {} }));
+vi.mock("@deck.gl/layers", () => ({ TextLayer: class {}, PolygonLayer: class {} }));
 vi.mock("@/data/bundle", () => ({
   loadManifest: () => new Promise(() => {}),
   loadCells: () => new Promise(() => {}),
@@ -34,7 +34,7 @@ describe("MapView without WebGL", () => {
       "fetch",
       vi.fn(() => new Promise(() => {})),
     );
-    render(<MapView week="2026-08-17" onCellClick={() => {}} highlight={[]} />);
+    render(<MapView week="2026-08-17" onCellClick={() => {}} />);
     expect(await screen.findByText(ca.errors.webgl)).toBeTruthy();
     expect(screen.getByRole("region", { name: ca.map.label })).toBeTruthy();
   });

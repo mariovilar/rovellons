@@ -1,5 +1,7 @@
 "use client";
+import { CircleDashedIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { Week } from "@/contract/types";
 import { seasonOf } from "@/data/decode";
 import { seasonJump } from "@/data/weekParam";
@@ -20,14 +22,11 @@ export interface WeekSliderProps {
   onChange: (week: string) => void;
   /** The week's entry in its season file; undefined until that file has loaded. */
   labelOf: (week: string) => Week | undefined;
+  /** Shown between the week's heading and the controls (the map page puts the key there). */
+  children?: React.ReactNode;
 }
 
-const BUTTON =
-  "h-9 shrink-0 rounded border border-neutral-400 px-2 text-sm whitespace-nowrap " +
-  "hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 " +
-  "dark:border-neutral-500 dark:hover:bg-neutral-800";
-
-export default function WeekSlider({ weeks, seasons, value, onChange, labelOf }: WeekSliderProps) {
+export default function WeekSlider({ weeks, seasons, value, onChange, labelOf, children }: WeekSliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChangeRef = useRef(onChange);
@@ -66,21 +65,67 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf }:
     if (draft !== null) commit(weeks[draft]);
   }
 
+  // In-sample training weeks look different from the others (AR P2-9): ink instead of muted
+  // text, led by a dashed circle, the folio's mark for "not an out-of-sample result".
+  const training = entry?.label === "training";
+
   return (
-    <section aria-label={ca.week.controls} className="text-sm">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          className={BUTTON}
+    <section aria-label={ca.week.controls} className="flex min-h-0 flex-col gap-3">
+      {/* The week is the map page's heading (AR P2-10); the season jump sits beside it. */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h1 className="font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums md:text-[1.5rem]">
+          {shownText}
+        </h1>
+        <label className="flex shrink-0 items-center">
+          <span className="sr-only">{ca.week.season}</span>
+          <select
+            className="h-9 rounded-sm border border-input bg-card px-1.5 text-sm text-foreground lining-nums tabular-nums"
+            value={seasonOf(shownWeek)}
+            onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
+          >
+            {seasons.map((s) => (
+              <option key={s} value={s}>
+                {ca.week.seasonSpan(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {/* Between the pinned heading and the pinned controls: scrolls when a short phone's sheet
+          (capped by the page) cannot hold it all. */}
+      <div className="-mx-1 -mt-2 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-0.5">
+        <p data-week-label={entry?.label ?? "loading"} className="text-sm leading-snug text-muted-foreground">
+          {/* A plain text label, not a chip (AR P2-9). */}
+          <span className={training ? "text-foreground" : undefined}>
+            {training && (
+              <CircleDashedIcon
+                aria-hidden="true"
+                className="mr-1.5 inline-block size-4 -translate-y-px align-middle text-rule-strong"
+              />
+            )}
+            <span className="font-display text-[1.0625rem] italic">
+              {entry ? ca.weekLabels[entry.label] : ca.week.labelLoading}
+            </span>
+          </span>
+          {entry && !entry.evaluated_window && <span className="ml-2">{ca.week.outsideWindow}</span>}
+        </p>
+        {children}
+      </div>
+      {/* The controls last, nearest the thumb on phones. */}
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-11 px-2.5 md:h-9"
           aria-label={ca.week.prevLabel}
           disabled={shown <= 0}
           onClick={() => commit(weeks[shown - 1])}
         >
           {ca.week.prev}
-        </button>
+        </Button>
         <input
           type="range"
-          className="h-9 min-w-0 flex-1 accent-blue-700 dark:accent-blue-400"
+          className="h-11 min-w-0 flex-1 accent-primary md:h-9"
           aria-label={ca.week.slider}
           aria-valuetext={shownText}
           min={0}
@@ -92,42 +137,16 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf }:
           onKeyUp={release}
           onBlur={release}
         />
-        <button
-          type="button"
-          className={BUTTON}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-11 px-2.5 md:h-9"
           aria-label={ca.week.nextLabel}
           disabled={shown >= last}
           onClick={() => commit(weeks[shown + 1])}
         >
           {ca.week.next}
-        </button>
-      </div>
-      {/* Phone: date and season on one line, label badge below. From sm: one line, season last. */}
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium tabular-nums">{shownText}</span>
-        <span aria-hidden="true" className="order-3 h-0 basis-full sm:hidden" />
-        <span className="order-4 rounded border border-neutral-400 px-1.5 text-xs dark:border-neutral-500">
-          {entry ? ca.weekLabels[entry.label] : ca.week.labelLoading}
-        </span>
-        {entry && !entry.evaluated_window && (
-          <span className="order-4 text-xs text-neutral-700 dark:text-neutral-300">
-            {ca.week.outsideWindow}
-          </span>
-        )}
-        <label className="order-2 ml-auto flex items-center gap-1 text-xs sm:order-5">
-          <span className="sr-only sm:not-sr-only">{ca.week.season}</span>
-          <select
-            className="h-8 rounded border border-neutral-400 bg-white px-1 text-sm text-neutral-900 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100"
-            value={seasonOf(shownWeek)}
-            onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
-          >
-            {seasons.map((s) => (
-              <option key={s} value={s}>
-                {ca.week.seasonSpan(s)}
-              </option>
-            ))}
-          </select>
-        </label>
+        </Button>
       </div>
     </section>
   );
