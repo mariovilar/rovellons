@@ -11,14 +11,14 @@ Audience and job: a forager on a phone deciding where to look this week; readers
 
 ## Direction contract
 
-THESIS: The site is a field-guide plate of Lactarius deliciosus that works as a map: the mushroom's own zoned cap is the forecast scale. It refuses the weather-app blue map with stock controls, and the cosy cream-and-serif mushroom page.
+THESIS: A botanical folio that follows the rovelló through its season: the forecast is read on plates of one fixed scale, set in engraving and sepia rules. It refuses the weather-app map with stock controls, and soft "cosy mushroom" decoration.
 
-OWN-WORLD: Plate white (light) or pine-needle black-green (dark) ground, pine-ink text; rovelló saffron→rust carries only the forecast; verdigris carries only what can be pressed. Atkinson Hyperlegible Next for interface and numbers, Alegreya for headings, its italic only for Latin names. Hairline plate frames, a key box, no cards-as-structure, no eyebrows.
+OWN-WORLD: Plate cream ground, sepia hairline rules, graphite ink; the organism's colours are the only saturation — saffron→rust for the forecast, leaf green only for what can be pressed. EB Garamond engraved serif with italic Latin names and letter-spaced small-caps labels; Atkinson Hyperlegible Next for map controls and numbers. Double-hairline frames with corner ornaments, arched plate frames, a leaf-green button with an inset frame.
 
-STORY: The visitor sees this week's map at once, reads the band from the zoned-cap key, taps a cell or "A prop meu" for the reason, and trusts the forecast exactly as far as the limits and findings say.
+STORY: The visitor sees this week's map at once, reads the band on the arched key, scrubs the season along the dotted stage line, taps a cell or "A prop meu" for the reason, and trusts the forecast exactly as far as the folio's notes and findings say.
 
-FIRST VIEWPORT: One-row header (zoned-cap mark, "Rovellons", nav). The map fills the rest; the key, week and controls float as a plate panel at the bottom-left on desktop and as a bottom sheet with the week slider under the thumb on phones; "A prop meu" is the one verdigris button.
+FIRST VIEWPORT: One-row header (etched zoned-cap mark, "Rovellons" in the serif, nav). The full-bleed map fills the rest; a framed folio panel holds the week heading, the five arched band plates with their ranges, and the dotted season line — bottom-left on desktop, a bottom sheet under the thumb on phones. "A prop meu" is the one leaf-green button.
 
-FORM: field-guide plate, position 4 of the grounded list (hiking map, fire bulletin, almanac, field-guide plate, tree rings, market tags, herbarium label); seed 84c56d51. Raises: transit (chosen burns brightest), consumer app (action colour only on pressables, thumb reach), folio (one fixed scale), star atlas (selected object ringed).
+FORM: botanical folio, the owner's choice on the decision page (a declined challenger adopted; catalog id editorial-sequence-montage-botanical-folio-season); seed 84c56d51. Kept raises: the selected cell ringed and brightest; one action colour on pressables; one fixed scale everywhere.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
