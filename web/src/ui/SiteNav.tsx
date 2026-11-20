@@ -8,13 +8,11 @@ type NavItem = {
   label: string;
   // Not a Next route (plan 3 publishes it): rendered as a plain link.
   native?: boolean;
-  // Listed in the data but not rendered until its page exists.
-  hidden?: boolean;
 };
 
 const NAV: readonly NavItem[] = [
   { href: "/", label: ca.nav.map },
-  { href: "/troballes", label: ca.nav.finds, hidden: true },
+  { href: "/troballes", label: ca.nav.finds },
   { href: "/sobre", label: ca.nav.about },
   { href: "/docs/", label: ca.nav.docs, native: true },
 ];
@@ -26,7 +24,7 @@ export default function SiteNav() {
   return (
     <nav aria-label={ca.nav.label} className="shrink-0 border-b border-current/20 px-4">
       <ul className="flex flex-wrap gap-x-4 py-2 text-sm">
-        {NAV.filter((item) => !item.hidden).map((item) => {
+        {NAV.map((item) => {
           if (item.native) {
             return (
               <li key={item.href}>

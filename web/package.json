@@ -11,7 +11,9 @@
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
     "lint": "eslint .",
+    "pretypecheck": "npm run gen:hypotheses",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run gen:hypotheses",
     "test": "vitest run",
     "e2e": "playwright test"
   },
