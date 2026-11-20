@@ -5,13 +5,14 @@ import { ca } from "@/strings/ca";
 
 // Secondary to the week heading (AR P2-10): when the forecast was made and how far the weather
 // data reach, in small muted type at the foot of the week panel. On phones the data line can
-// fold away with the key's details (`compact`).
+// fold away with the key's notes (`compact`); on short screens (landscape phones) it always
+// does, to leave the key room.
 export default function StatusBar({ manifest, compact = false }: { manifest: Manifest; compact?: boolean }) {
   const { generated_at, data_through } = manifest;
   return (
     <p className="flex flex-wrap gap-x-3 text-[0.8125rem] leading-snug text-muted-foreground lining-nums tabular-nums">
       <span>{ca.status.updated(formatDate(generated_at))}</span>
-      <span className={cn(compact && "max-md:hidden")}>
+      <span className={cn("short:hidden", compact && "max-md:hidden")}>
         {ca.status.dataThrough(formatDate(data_through.xema), formatDate(data_through.era5land))}
       </span>
     </p>

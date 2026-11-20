@@ -89,28 +89,42 @@ export function initialView(width: number, height: number, padding: Padding | nu
 // Tailwind md (48rem): below it the week panel is a sheet under the map, from it a plate
 // floating over the map's bottom-left corner (src/app/page.tsx).
 export const MD_PX = 768;
+export const MD_QUERY = "(min-width: 48rem)";
 // Space between the map's edge and Catalonia.
 const GAP = 16;
 // The "a prop meu" buttons over the map's top-left corner: two 44 px buttons, the privacy line
-// and their frame, measured at about 90 px in Chromium at 390 px [INF: measured, Task 2].
+// and their frame, about 90 px tall and 260 px wide in Chromium [INF: measured, Task 2].
 export const NEARBY_TOP_PX = 96;
+export const NEARBY_LEFT_PX = 280;
 // The floating panel's margin from the map's edges (page.tsx: md:m-4).
 const PANEL_MARGIN = 16;
-// Phones: the basemap attribution wraps to two 11 px lines along the map's bottom edge.
+// Docked: the basemap attribution wraps to two 11 px lines along the map's bottom edge.
 const ATTRIBUTION_PX = 36;
 
+const best = (width: number, height: number, a: Padding, b: Padding) =>
+  initialView(width, height, a).zoom >= initialView(width, height, b).zoom ? a : b;
+
 /**
- * Padding that keeps Catalonia clear of the panels over the map. Phones: the week sheet is
- * below the map, so only the "a prop meu" buttons on top and the attribution below. From md:
- * the floating panel either
- * takes a left column or a band along the bottom, whichever leaves the larger map.
+ * Padding that keeps Catalonia clear of the panels over the map.
+ * - `panel` null (phones: the week sheet is docked below the map): the "a prop meu" buttons are
+ *   padded above, or beside on a wide, low map (a landscape phone), whichever leaves the larger
+ *   map; the attribution below.
+ * - `panel` given (from md, floating over the map): the panel takes a left column or a band
+ *   along the bottom, whichever leaves the larger map.
  */
 export function mapPadding(
   width: number,
   height: number,
   panel: { width: number; height: number } | null,
 ): Padding {
-  if (width < MD_PX || !panel) return { top: NEARBY_TOP_PX, right: GAP, bottom: ATTRIBUTION_PX, left: GAP };
+  if (!panel) {
+    return best(
+      width,
+      height,
+      { top: NEARBY_TOP_PX, right: GAP, bottom: ATTRIBUTION_PX, left: GAP },
+      { top: GAP, right: GAP, bottom: ATTRIBUTION_PX, left: NEARBY_LEFT_PX },
+    );
+  }
   const left: Padding = { top: GAP, right: GAP, bottom: GAP, left: panel.width + 2 * PANEL_MARGIN };
   const bottom: Padding = {
     top: NEARBY_TOP_PX,
@@ -118,5 +132,5 @@ export function mapPadding(
     bottom: panel.height + 2 * PANEL_MARGIN,
     left: GAP,
   };
-  return initialView(width, height, left).zoom >= initialView(width, height, bottom).zoom ? left : bottom;
+  return best(width, height, left, bottom);
 }

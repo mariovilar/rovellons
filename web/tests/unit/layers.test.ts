@@ -8,12 +8,15 @@ import {
   cellFill,
   hexLayerData,
   labelData,
+  LOW_BAND_OUTLINE,
+  lowBandOutline,
   mapLayers,
   OUTSIDE_OUTLINE,
   outsideOutline,
   type Rgba,
 } from "@/map/layers";
 import {
+  BAND0_EDGE,
   BASEMAP_SURFACE,
   hexToRgb,
   MAP_HALO,
@@ -100,13 +103,15 @@ describe("cell colours", () => {
     }
   });
 
-  it("fills every band at least 3:1 against the basemap, in both schemes", () => {
+  it("fills bands 1-4 at least 3:1 against the basemap; band 0 is met by its region outline", () => {
     for (const scheme of ["light", "dark"] as const) {
-      for (let band = 0; band < 5; band++) {
+      for (let band = 1; band < 5; band++) {
         const fill = cellFill({ band, outside: false }, scheme);
         expect(contrast(fill.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
       }
     }
+    expect(LOW_BAND_OUTLINE).toEqual([...hexToRgb(BAND0_EDGE), 255]);
+    expect(contrast(LOW_BAND_OUTLINE.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
   });
 
   it("orders the bands light to dark", () => {
@@ -115,7 +120,7 @@ describe("cell colours", () => {
   });
 
   it("draws no edge on any single cell (AR P2-11: no chicken wire)", () => {
-    const cellsLayer = mapLayers({ data: [], outline: [], labels: [], selected: null, ranked: [], scheme: "light", onCellClick: () => {} })[0];
+    const cellsLayer = mapLayers({ data: [], outline: [], lowOutline: [], labels: [], selected: null, ranked: [], scheme: "light", onCellClick: () => {} })[0];
     expect(cellsLayer.id).toBe("cells");
     expect((cellsLayer.props as unknown as { stroked: boolean }).stroked).toBe(false);
   });
@@ -155,12 +160,29 @@ describe("outsideOutline", () => {
   });
 });
 
+describe("lowBandOutline", () => {
+  it("merges the band-0 cells inside the area of applicability, never outside ones", () => {
+    const data = hexLayerData(cells, readSeason(2026), 2, thresholds);
+    const low = data.filter((d) => d.band === 0 && !d.outside);
+    const polys = lowBandOutline(data);
+    if (low.length === 0) expect(polys).toEqual([]);
+    else expect(polys.length).toBeGreaterThan(0);
+    // Every band-0 cell, outside or not, counts only when inside: flagging all of them outside
+    // leaves no band-0 region.
+    expect(lowBandOutline(data.map((d) => ({ ...d, outside: true })))).toEqual([]);
+    // With every cell in band 0 and inside, the outline covers all six fixture cells.
+    const all = lowBandOutline(data.map((d) => ({ ...d, band: 0, outside: false })));
+    expect(all.length).toBeGreaterThan(0);
+  });
+});
+
 describe("mapLayers", () => {
   const data = hexLayerData(cells, readSeason(2026), 2, thresholds);
   const build = (over: Partial<Parameters<typeof mapLayers>[0]> = {}) =>
     mapLayers({
       data,
       outline: outsideOutline(data),
+      lowOutline: lowBandOutline(data),
       labels: [],
       selected: null,
       ranked: [],
@@ -188,6 +210,14 @@ describe("mapLayers", () => {
       );
     }
     expect(cellsLayer.pickable).toBe(true);
+  });
+
+  it("outlines the band-0 region once, 1 px, in the band-0 edge colour", () => {
+    const outline = byId(build(), "band0-outline");
+    expect(outline.data).toEqual(lowBandOutline(data));
+    expect(outline.filled).toBe(false);
+    expect(color(outline, undefined)).toEqual(LOW_BAND_OUTLINE);
+    expect(width(outline)).toBe(1);
   });
 
   it("outlines the outside region once, 1 px, in the outside edge grey", () => {

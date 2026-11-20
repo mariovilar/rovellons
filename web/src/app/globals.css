@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Short viewports (landscape phones): the map page compacts its key and panel. */
+@custom-variant short (@media (max-height: 30rem));
+
 /*
  * The botanical folio ("foli botànic"), as shadcn/ui semantic tokens. Light: plate cream
  * background, sepia hairline borders, graphite foreground. Dark: the folio at night, a
@@ -57,7 +60,9 @@
   --rule-strong: #8d7e69;
   --sage: #7fa37a;
   --selection: #c8dfc3;
-  --band-0: #ac8150;
+  --band-0: #e1c5a4;
+  /* Band 0 is pale (below 3:1); its region is outlined in this edge (src/map/palette.ts). */
+  --band-0-edge: #a47641;
   --band-1: #a5642b;
   --band-2: #994712;
   --band-3: #842f0e;
@@ -68,7 +73,7 @@
   --header-h: 3.5rem;
   /* The etched mark's zone lines: the band colours on cream, lighter tints of the same hues at
      night (rust on walnut would vanish) [INF: computed, 3.9-9.9:1 on the dark background]. */
-  --mark-zone-0: var(--band-0);
+  --mark-zone-0: var(--band-0-edge);
   --mark-zone-1: var(--band-1);
   --mark-zone-2: var(--band-2);
   --mark-zone-3: var(--band-3);
@@ -133,6 +138,7 @@
   --color-rule-strong: var(--rule-strong);
   --color-sage: var(--sage);
   --color-band-0: var(--band-0);
+  --color-band-0-edge: var(--band-0-edge);
   --color-band-1: var(--band-1);
   --color-band-2: var(--band-2);
   --color-band-3: var(--band-3);

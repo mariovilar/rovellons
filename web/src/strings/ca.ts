@@ -72,13 +72,13 @@ export const ca = {
     title: "Nivell de previsió",
     outside: "Fora de l'àrea d'aplicabilitat del model",
     // New in the 2026-11-20 redesign (labels for the key's new elements; owner to approve).
-    unit: "Rovellons esperats de cada 100 registres de bolets.",
+    unit: "Registres de rovellons esperats de cada 100 registres de bolets.",
     range: (lo: string, hi: string) => `${lo}–${hi}%`,
     above: (lo: string) => `${lo}% o més`,
     noForest: "Sense hexàgon: fora del bosc estudiat, sense previsió",
     more: "Com es calcula",
-    toggleShort: "Rangs",
-    toggle: "Rangs i notes de la llegenda",
+    toggleShort: "Notes",
+    toggle: "Notes de la llegenda",
   },
   share: (x: string, lo: string, hi: string) =>
     `De cada 100 registres de bolets en aquesta zona i setmana, se n'esperen ${x} de rovellons (interval del 95%: ${lo}–${hi}).`,

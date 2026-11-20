@@ -7,6 +7,7 @@ import { cellsToMultiPolygon, cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
 import {
+  BAND0_EDGE,
   hexToRgb,
   MAP_HALO,
   MAP_INK,
@@ -20,11 +21,13 @@ export type Rgba = [number, number, number, number];
 
 // Outside-AOA cells are filled at 50%; band cells are opaque. No cell has an edge of its own:
 // the outside region gets one outline (outsideOutline), so it no longer draws a wire mesh over
-// the Pyrenees and the Barcelona belt (AR P2-11).
+// the Pyrenees and the Barcelona belt (AR P2-11). The band-0 region gets one too
+// (lowBandOutline): its pale fill is below 3:1 on the basemap, its boundary is not (palette.ts).
 const OUTSIDE_FILL_ALPHA = 128;
 const opaque = (hex: string): Rgba => [...hexToRgb(hex), 255];
 
 export const OUTSIDE_OUTLINE: Rgba = opaque(OUTSIDE_EDGE);
+export const LOW_BAND_OUTLINE: Rgba = opaque(BAND0_EDGE);
 const INK = opaque(MAP_INK);
 const LEAF = opaque(MAP_LEAF);
 const HALO = opaque(MAP_HALO);
@@ -108,17 +111,33 @@ export function labelData(data: HexDatum[], week: string, latestWeek: string): L
   return out;
 }
 
-/** The outside-AOA cells merged into polygons (their shared edges dissolved), GeoJSON order. */
-export function outsideOutline(data: HexDatum[]): Rings[] {
-  const h3 = data.filter((d) => d.outside).map((d) => d.h3);
+/** Cells merged into polygons (their shared edges dissolved), GeoJSON order. */
+function regionOutline(data: HexDatum[], keep: (d: HexDatum) => boolean): Rings[] {
+  const h3 = data.filter(keep).map((d) => d.h3);
   if (h3.length === 0) return [];
   return cellsToMultiPolygon(h3, true) as Rings[];
+}
+
+/** The outside-AOA cells as one region. */
+export function outsideOutline(data: HexDatum[]): Rings[] {
+  return regionOutline(data, (d) => d.outside);
+}
+
+/**
+ * The band-0 cells inside the area of applicability as one region. On the live bundle (3,387
+ * cells) this takes a median 7-16 ms per week and at most 61 ms (a week with 3,385 band-0
+ * cells) in Node [INF: measured, Task 2 fix round]; callers memoise it per week.
+ */
+export function lowBandOutline(data: HexDatum[]): Rings[] {
+  return regionOutline(data, (d) => d.band === 0 && !d.outside);
 }
 
 export interface MapLayersInput {
   data: HexDatum[];
   /** outsideOutline(data), memoised by the caller. */
   outline: Rings[];
+  /** lowBandOutline(data), memoised by the caller. */
+  lowOutline: Rings[];
   /** "pres/bg" labels (labelData), empty below the local zoom. */
   labels: LabelDatum[];
   /** The cell whose panel is open. */
@@ -139,6 +158,7 @@ interface RankDatum extends LabelDatum {
 export function mapLayers({
   data,
   outline,
+  lowOutline,
   labels,
   selected,
   ranked,
@@ -159,6 +179,20 @@ export function mapLayers({
   });
   // The selected cell gets the leaf ring only, not the ranked ring under it.
   const rankedRings = ranks.filter((r) => r.idx !== selected);
+
+  const region = (id: string, rows: Rings[], color: Rgba) =>
+    new PolygonLayer<Rings>({
+      id,
+      ...under,
+      data: rows,
+      filled: false,
+      stroked: true,
+      getPolygon: (d) => d,
+      getLineColor: color,
+      getLineWidth: OUTLINE_PX,
+      lineWidthUnits: "pixels",
+      lineJointRounded: true,
+    });
 
   const ring = (id: string, rows: { h3: string }[], color: Rgba, width: number) =>
     new H3HexagonLayer<{ h3: string }>({
@@ -192,18 +226,8 @@ export function mapLayers({
         if (info.object) onCellClick(info.object.idx);
       },
     }),
-    new PolygonLayer<Rings>({
-      id: "outside-outline",
-      ...under,
-      data: outline,
-      filled: false,
-      stroked: true,
-      getPolygon: (d) => d,
-      getLineColor: OUTSIDE_OUTLINE,
-      getLineWidth: OUTLINE_PX,
-      lineWidthUnits: "pixels",
-      lineJointRounded: true,
-    }),
+    region("band0-outline", lowOutline, LOW_BAND_OUTLINE),
+    region("outside-outline", outline, OUTSIDE_OUTLINE),
     ring("ranked-halo", rankedRings, HALO, RANKED_HALO_PX),
     ring("ranked", rankedRings, INK, RANKED_PX),
     ring("selected-halo", selectedData, HALO, SELECTED_HALO_PX),

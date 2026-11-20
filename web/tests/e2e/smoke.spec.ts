@@ -1,8 +1,8 @@
 // End-to-end smoke test of the static export (out/) built from the fixture bundle
 // (web/fixtures/bundle: 6 cells, latest week 2026-08-17). Run: npm run build && npm run e2e.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { cellToLatLng } from "h3-js";
-import { initialView, mapPadding } from "../../src/map/view";
+import { initialView, MD_QUERY, mapPadding } from "../../src/map/view";
 import { ca } from "../../src/strings/ca";
 
 const FIXTURE_CELLS = "6";
@@ -59,8 +59,10 @@ async function open(page: Page, path = "/"): Promise<void> {
 async function cellPoint(page: Page, h3: string): Promise<{ x: number; y: number }> {
   const box = await page.getByRole("region", { name: ca.map.label }).boundingBox();
   if (!box) throw new Error("map has no box");
-  // The first view fits Catalonia clear of the week panel (the same functions MapView uses).
-  const panel = await page.locator("[data-map-panel]").boundingBox();
+  // The first view fits Catalonia clear of the week panel (the same functions MapView uses);
+  // only a floating panel (from md) covers the map.
+  const floating = await page.evaluate((q) => window.matchMedia(q).matches, MD_QUERY);
+  const panel = floating ? await page.locator("[data-map-panel]").boundingBox() : null;
   const view = initialView(box.width, box.height, mapPadding(box.width, box.height, panel));
   const scale = 512 * 2 ** view.zoom;
   const merc = (lng: number, lat: number) => {
@@ -150,3 +152,82 @@ for (const vp of VIEWPORTS) {
     });
   });
 }
+
+/** The locator's centre is inside the viewport and is not covered by another element. */
+async function expectReachable(page: Page, name: string, locator: Locator): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box, `${name} has a box`).not.toBeNull();
+  if (!box) return;
+  const vp = page.viewportSize();
+  if (!vp) throw new Error("no viewport");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  expect(x, `${name} x`).toBeGreaterThanOrEqual(0);
+  expect(x, `${name} x`).toBeLessThanOrEqual(vp.width);
+  expect(y, `${name} y`).toBeGreaterThanOrEqual(0);
+  expect(y, `${name} y`).toBeLessThanOrEqual(vp.height);
+  const hit = await locator.evaluate((el, [px, py]) => {
+    const top = document.elementFromPoint(px, py);
+    return !!top && (el === top || el.contains(top));
+  }, [x, y] as const);
+  expect(hit, `${name} is not covered at its centre`).toBe(true);
+}
+
+// Short and landscape viewports (Task 2 review): the floating panel is bounded by the map, so
+// its controls, "a prop meu" and the basemap attribution stay on screen and uncovered.
+for (const vp of [
+  { width: 844, height: 390 },
+  { width: 1280, height: 620 },
+]) {
+  test.describe(`short ${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: vp });
+
+    test("keeps the week controls, 'a prop meu' and the attribution reachable", async ({ page }) => {
+      const problems = watch(page);
+      await open(page);
+      // One week back, so both week buttons are enabled (a disabled button takes no pointer
+      // events, so elementFromPoint looks through it).
+      await page.getByRole("button", { name: ca.week.prevLabel }).click();
+      await expect(page).toHaveURL(new RegExp(`[?&]w=${PREVIOUS_WEEK}`));
+      await expectReachable(page, "slider", page.getByRole("slider", { name: ca.week.slider }));
+      await expectReachable(page, "previous week", page.getByRole("button", { name: ca.week.prevLabel }));
+      await expectReachable(page, "next week", page.getByRole("button", { name: ca.week.nextLabel }));
+      await expectReachable(
+        page,
+        "a prop meu",
+        page.getByRole("button", { name: ca.nearby.button, exact: true }),
+      );
+      await expectReachable(
+        page,
+        "attribution",
+        page.getByRole("link", { name: ca.map.attribution.icgc[0].text }),
+      );
+      expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
+test.describe("phone 390x844, cell open", () => {
+  test.use({ viewport: { width: 390, height: 844 }, geolocation: PRADES, permissions: ["geolocation"] });
+
+  test("the cell sheet covers 65% of the page below the header, not of the map", async ({ page }) => {
+    const problems = watch(page);
+    await open(page);
+    // A fixture cell is 2-3 px wide at this zoom, so the cell is opened from a "a prop meu"
+    // card (the same panel) rather than by a tap on it.
+    await page.getByRole("button", { name: ca.nearby.button, exact: true }).click();
+    const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
+    await cards.first().getByRole("button").click();
+    const panel = page.getByRole("complementary", { name: ca.panel.title });
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    const header = await page.locator("header").first().boundingBox();
+    if (!box || !header) throw new Error("no boxes");
+    const below = 844 - (header.y + header.height);
+    expect(box.height / below).toBeGreaterThan(0.6);
+    expect(box.height / below).toBeLessThan(0.7);
+    expect(Math.abs(box.y + box.height - 844)).toBeLessThan(2);
+    expect(problems).toEqual([]);
+  });
+});

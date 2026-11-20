@@ -5,7 +5,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { formatE4 } from "@/explain/templates";
 import { cn } from "@/lib/utils";
-import { OUTSIDE_EDGE, PALETTE } from "@/map/palette";
+import { BAND0_EDGE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 import ArchPlate from "./ArchPlate";
@@ -33,7 +33,7 @@ function Hex({ fill, fillOpacity, stroke, dashed = false, className }: {
         fillOpacity={fillOpacity}
         stroke={stroke ?? "none"}
         strokeWidth={stroke ? 1.25 : undefined}
-        strokeDasharray={dashed ? "2.5 2.5" : undefined}
+        strokeDasharray={dashed ? "5 3" : undefined}
         vectorEffect="non-scaling-stroke"
       />
     </svg>
@@ -62,7 +62,7 @@ export function bandRanges(thresholdsE4: readonly number[]): string[] {
 export interface LegendProps {
   /** manifest.band_thresholds_e4: the 4 band boundaries. */
   thresholdsE4: readonly number[];
-  /** Phones: whether the ranges and notes show (from md they always do). */
+  /** Phones: whether the notes (extra entries, unit) show; from md they always do. */
   expanded?: boolean;
   /** Given, the key draws a toggle for its details on phones. */
   onExpandedChange?: (expanded: boolean) => void;
@@ -73,7 +73,8 @@ export default function Legend({ thresholdsE4, expanded = true, onExpandedChange
   const titleId = useId();
   const detailsId = useId();
   const toggleable = onExpandedChange !== undefined;
-  // Below md with a toggle: the details hide until asked for. From md the key is always whole.
+  // Below md with a toggle: the notes hide until asked for; the plates and their ranges always
+  // show. From md the key is always whole.
   const detail = toggleable && !expanded ? "max-md:hidden" : undefined;
   const ranges = bandRanges(thresholdsE4);
 
@@ -108,16 +109,20 @@ export default function Legend({ thresholdsE4, expanded = true, onExpandedChange
             <ArchPlate
               className="h-auto"
               windowClassName="bg-basemap"
-              bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%]"
+              bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%]"
               label={name}
-              labelClassName="max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal"
+              // Two lines kept for every name, so the ranges under "molt baix" and "molt alt" (which
+              // wrap) line up with the others.
+              labelClassName="min-h-[2lh] max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal min-[380px]:max-md:min-h-0"
               sublabel={ranges[band]}
-              sublabelClassName={cn(
-                "whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm",
-                detail,
-              )}
+              sublabelClassName="whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm"
             >
-              <Hex fill={PALETTE[scheme][band]} className="aspect-square w-full" />
+              {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
+              <Hex
+                fill={PALETTE[scheme][band]}
+                stroke={band === 0 ? BAND0_EDGE : undefined}
+                className="aspect-square w-full"
+              />
             </ArchPlate>
           </li>
         ))}

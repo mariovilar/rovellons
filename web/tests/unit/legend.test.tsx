@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { formatE4 } from "@/explain/templates";
-import { PALETTE } from "@/map/palette";
+import { BAND0_EDGE, PALETTE } from "@/map/palette";
 import { ca } from "@/strings/ca";
 import Legend from "@/ui/Legend";
 
@@ -29,7 +29,23 @@ describe("Legend (AR P1-4, opp. 1: a key that states the scale)", () => {
       // The plate shows a cell of the band in its map colour.
       const swatch = plate.querySelector("[data-swatch] path");
       expect(swatch?.getAttribute("fill")).toBe(PALETTE.light[band]);
+      // Band 0 is drawn as on the map: the light fill edged by its region's outline colour.
+      expect(swatch?.getAttribute("stroke")).toBe(band === 0 ? BAND0_EDGE : "none");
     });
+  });
+
+  it("keeps the ranges on the plates when the phone details are folded (only notes fold)", () => {
+    render(<Legend thresholdsE4={THRESHOLDS} expanded={false} onExpandedChange={() => {}} />);
+    expect(screen.getByText("0–1,4%").className).not.toContain("max-md:hidden");
+    const button = screen.getByRole("button", { name: ca.legend.toggle });
+    const details = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    expect(details?.className).toContain("max-md:hidden");
+    expect(details?.textContent).toContain(ca.legend.outside);
+    expect(screen.getByText(ca.legend.unit).className).toContain("max-md:hidden");
+  });
+
+  it("names the unit as records, not mushrooms", () => {
+    expect(ca.legend.unit).toBe("Registres de rovellons esperats de cada 100 registres de bolets.");
   });
 
   it("names the outside-AOA cells and the gaps with no cell", () => {

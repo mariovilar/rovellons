@@ -1,28 +1,36 @@
 // Map colours. Band 0 ("molt baix") to band 4 ("molt alt"): one saffron-to-rust ramp, the
 // colour of the cap of Lactarius deliciosus ("rovelló" means "little rust"), light to dark. The
-// hexes were set in OKLCH at L 0.635, 0.565, 0.495, 0.425 and 0.355, hue turning from saffron
-// (h 69) to rust (h 33), with chroma rising from band 0 (0.085) to band 2 (0.125) so the low
-// bands read quiet, then rounded to sRGB.
+// hexes of bands 1-4 were set in OKLCH at L 0.565, 0.495, 0.425 and 0.355, hue turning from
+// saffron towards rust (h 59 to 33), then rounded to sRGB. Band 0 is a pale, quiet saffron
+// (L 0.84, C 0.055, h 72): the most common band in a quiet week, so it recedes towards the
+// basemap instead of laying a heavy brown field over Catalonia (Task 2 review; controller's
+// ruling on the 3:1 constraint, 2026-11-20).
 //
-// Computed on the rounded hexes [INF: computed, plan 2026-11-20 site redesign Task 1 rework,
-// WCAG 2 relative luminance and OKLab/OKLCH; re-checked by tests/unit/palette.test.ts]:
+// Computed on the rounded hexes [INF: computed, plan 2026-11-20 site redesign Task 1 rework and
+// Task 2 fix round, WCAG 2 relative luminance and OKLab/OKLCH; re-checked by
+// tests/unit/palette.test.ts]:
 //
 // | band | hex     | OKLCH L | delta L | C     | h    | contrast vs #f8f4f0 |
 // |------|---------|---------|---------|-------|------|---------------------|
-// | 0    | #ac8150 | 0.634   |         | 0.084 | 68.9 | 3.19:1              |
-// | 1    | #a5642b | 0.565   | 0.069   | 0.110 | 58.7 | 4.30:1              |
+// | 0    | #e1c5a4 | 0.839   |         | 0.054 | 71.6 | 1.51:1 (edge 3.66)  |
+// | 1    | #a5642b | 0.565   | 0.274   | 0.110 | 58.7 | 4.30:1              |
 // | 2    | #994712 | 0.495   | 0.070   | 0.126 | 47.9 | 5.88:1              |
 // | 3    | #842f0e | 0.425   | 0.071   | 0.124 | 39.2 | 8.02:1              |
 // | 4    | #691f10 | 0.355   | 0.070   | 0.109 | 33.3 | 10.64:1             |
 //
-// Every band fill clears 3:1 against the basemap's base colour #f8f4f0 (WCAG 1.4.11), and the
-// dataviz validator (--ordinal --surface #f8f4f0) passes: monotone lightness, adjacent delta L
-// >= 0.06, light end 3.19:1, one hue family (spread 36 degrees). The basemap is the same light
-// grey ICGC style in both colour schemes, so the cells sit on the same surface in light and
-// dark mode and the dark palette is the light one.
+// Bands 1-4 clear 3:1 against the basemap's base colour #f8f4f0 with their fills (WCAG 1.4.11).
+// Band 0's fill does not; for it 1.4.11 is met by the boundary of its region: the merged band-0
+// cells are outlined once in BAND0_EDGE (3.66:1), as the outside-AOA region is (layers.ts).
+// Lightness stays monotone with adjacent delta L >= 0.06, in one hue family (h 33 to 72). The
+// basemap is the same light grey ICGC style in both colour schemes, so the cells sit on the
+// same surface in light and dark mode and the dark palette is the light one.
 export type Ramp = [string, string, string, string, string];
 
-const RAMP: Ramp = ["#ac8150", "#a5642b", "#994712", "#842f0e", "#691f10"];
+const RAMP: Ramp = ["#e1c5a4", "#a5642b", "#994712", "#842f0e", "#691f10"];
+
+// 1 px outline around the merged band-0 region: a mid saffron (OKLCH L 0.60, C 0.091, h 68.5),
+// 3.66:1 against #f8f4f0 [INF: computed, same method].
+export const BAND0_EDGE = "#a47641";
 
 export const PALETTE: { light: Ramp; dark: Ramp; outside: string } = {
   light: RAMP,

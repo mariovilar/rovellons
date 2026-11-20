@@ -7,7 +7,7 @@ import { seasonOf, weekIndex, weekList } from "@/data/decode";
 import { parseWeekParam, withWeekParam } from "@/data/weekParam";
 import { cn } from "@/lib/utils";
 import MapLoader from "@/map/MapLoader";
-import { mapPadding } from "@/map/view";
+import { MD_QUERY, mapPadding } from "@/map/view";
 import type { LatLng } from "@/nearby/rank";
 import { ca } from "@/strings/ca";
 import CellPanel from "@/ui/CellPanel";
@@ -77,13 +77,15 @@ export default function Home() {
   const onNearbyClose = useCallback(() => setTapPoint(null), []);
   const [nearbyCells, setNearbyCells] = useState<number[]>(NO_HIGHLIGHT);
 
-  // Phones: whether the key shows its ranges and notes (from md it always does).
+  // Phones: whether the key shows its notes (from md it always does).
   const [keyOpen, setKeyOpen] = useState(false);
   // The week panel, measured when the map starts so Catalonia opens clear of it (view.ts).
   const panelRef = useRef<HTMLElement>(null);
+  // Only a floating panel (from md) covers the map; the phone sheet sits below it.
   const padding = useCallback((width: number, height: number) => {
     const r = panelRef.current?.getBoundingClientRect();
-    return mapPadding(width, height, r ? { width: r.width, height: r.height } : null);
+    const floating = r && typeof window.matchMedia === "function" && window.matchMedia(MD_QUERY).matches;
+    return mapPadding(width, height, floating ? { width: r.width, height: r.height } : null);
   }, []);
 
   const week = state.kind === "ready" ? state.week : null;
@@ -142,31 +144,34 @@ export default function Home() {
   // controls last, in thumb reach. One grid: on phones the column wrapper is `display: contents`,
   // so "a prop meu" overlays the map cell and the panel takes the second row.
   return (
-    <main className="grid h-[calc(100dvh-var(--header-h))] grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-rows-[minmax(0,1fr)]">
+    <main
+      data-cell={selectedCell === null ? undefined : "open"}
+      className="group/map grid h-[calc(100dvh-var(--header-h))] grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-rows-[minmax(0,1fr)]"
+    >
       <div className="relative col-start-1 row-start-1 min-h-0 bg-basemap">
         {state.kind === "ready" && (
-          <>
-            <MapLoader
-              week={state.week}
-              onCellClick={onCellClick}
-              selected={selectedCell}
-              ranked={nearbyCells}
-              focus={focus}
-              onMapClick={waitingForTap ? onMapClick : undefined}
-              padding={padding}
-            />
-            {selectedCell !== null && (
-              <CellPanel idx={selectedCell} week={state.week} onClose={closePanel} />
-            )}
-          </>
+          <MapLoader
+            week={state.week}
+            onCellClick={onCellClick}
+            selected={selectedCell}
+            ranked={nearbyCells}
+            focus={focus}
+            onMapClick={waitingForTap ? onMapClick : undefined}
+            padding={padding}
+          />
         )}
       </div>
+      {/* From md the column is bounded by the map's height: "a prop meu" keeps its buttons on
+          top, the panel sits at the bottom, and whatever does not fit scrolls inside them (the
+          key between the panel's pinned heading and controls, the results inside "a prop meu"). */}
       <div className="contents md:pointer-events-none md:relative md:z-20 md:col-start-1 md:row-start-1 md:m-4 md:flex md:min-h-0 md:w-[26rem] md:flex-col md:gap-3 md:justify-self-start">
         {state.kind === "ready" && (
-          // Phones: hidden (not unmounted) while the cell panel's sheet is open.
+          // Phones: hidden (not unmounted) while the cell panel's sheet is open. From md the
+          // "a prop meu" box is in flow (static) so the column can share its height.
           <div
             className={cn(
-              "pointer-events-none relative z-20 col-start-1 row-start-1 min-h-0 md:z-auto md:flex-1",
+              "pointer-events-none relative z-20 col-start-1 row-start-1 min-h-0",
+              "md:z-auto md:flex md:flex-initial md:flex-col md:[&>div]:static md:[&>div]:min-h-0",
               selectedCell !== null && "max-md:hidden",
             )}
           >
@@ -184,16 +189,18 @@ export default function Home() {
           ref={panelRef}
           data-map-panel=""
           className={cn(
-            "pointer-events-auto relative z-20 col-start-1 row-start-2 md:mt-auto md:shrink-0",
+            "pointer-events-auto relative z-20 col-start-1 row-start-2 flex min-h-0 flex-col md:mt-auto",
             // Phones: a sheet under the map, topped by the header's engraved double rule, at most
-            // 55% of the screen so the map keeps the rest (the key scrolls inside it if needed).
-            "max-md:flex max-md:max-h-[55dvh] max-md:flex-col max-md:border-t max-md:border-rule-strong max-md:bg-card",
+            // 55% of the screen (45% on a landscape phone) so the map keeps the rest; the key
+            // scrolls inside it if needed.
+            "max-md:max-h-[55dvh] max-md:border-t max-md:border-rule-strong max-md:bg-card short:max-md:max-h-[45dvh]",
             "max-md:shadow-[inset_0_3px_0_var(--card),inset_0_4px_0_var(--border)]",
           )}
         >
-          {/* The folio's engraved frame from md; on phones its boxes step aside (contents). */}
-          <FolioFrame className="bg-card max-md:contents max-md:[&>div]:contents max-md:[&>svg]:hidden">
-            <div className="flex min-h-0 flex-col gap-3 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-5 md:pt-4 md:pb-4">
+          {/* The folio's engraved frame from md, passing the column's height limit down; on
+              phones its boxes step aside (contents). */}
+          <FolioFrame className="flex min-h-0 flex-col bg-card max-md:contents max-md:[&>div]:contents max-md:[&>svg]:hidden md:[&>div]:flex md:[&>div]:min-h-0 md:[&>div]:flex-col">
+            <div className="flex min-h-0 flex-col gap-3 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:gap-2 short:pt-3 md:px-5 md:pt-4 md:pb-4">
               {state.kind === "ready" ? (
                 <>
                   <WeekSlider
@@ -218,6 +225,14 @@ export default function Home() {
           </FolioFrame>
         </section>
       </div>
+      {/* The cell panel: on phones a sheet over 65% of the whole page below the header (the week
+          sheet included), so it never shrinks to the map's leftover height; from md the right
+          column over the map. The wrapper lets every tap outside the panel reach the map. */}
+      {state.kind === "ready" && selectedCell !== null && (
+        <div className="pointer-events-none relative z-30 col-start-1 row-span-2 row-start-1 min-h-0 md:row-span-1 [&>aside]:pointer-events-auto">
+          <CellPanel idx={selectedCell} week={state.week} onClose={closePanel} />
+        </div>
+      )}
     </main>
   );
 }
@@ -227,6 +242,8 @@ export default function Home() {
 function PanelSkeleton() {
   return (
     <>
+      {/* The week heading takes the h1 once the data is in; until then the site's name. */}
+      <h1 className="sr-only">{ca.site.name}</h1>
       <p role="status" className="sr-only">
         {ca.map.loading}
       </p>

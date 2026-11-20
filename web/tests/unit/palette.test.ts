@@ -1,7 +1,7 @@
 // The forecast ramp, checked by computation: WCAG 2 contrast against the basemap surface, and
 // OKLCH lightness and hue (OKLab, Ottosson 2020) so the bands read light to dark without hue.
 import { describe, expect, it } from "vitest";
-import { BASEMAP_SURFACE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
+import { BAND0_EDGE, BASEMAP_SURFACE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
 import { contrast, luminance, oklch } from "./color";
 
 describe("helpers", () => {
@@ -24,8 +24,17 @@ describe("forecast ramp", () => {
     expect(ramp).toHaveLength(5);
   });
 
-  it("fills every band at least 3:1 against the basemap surface", () => {
-    for (const hex of ramp) expect(contrast(hex, BASEMAP_SURFACE)).toBeGreaterThanOrEqual(3);
+  it("fills bands 1-4 at least 3:1 against the basemap surface", () => {
+    for (const hex of ramp.slice(1)) expect(contrast(hex, BASEMAP_SURFACE)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps band 0 light and quiet (below 3:1), its region outlined at least 3:1 (WCAG 1.4.11)", () => {
+    expect(contrast(ramp[0], BASEMAP_SURFACE)).toBeLessThan(3);
+    expect(contrast(BAND0_EDGE, BASEMAP_SURFACE)).toBeGreaterThanOrEqual(3);
+    // The outline is of the forecast's own hue family, not a grey.
+    const h = oklch(BAND0_EDGE)[2];
+    expect(h).toBeGreaterThanOrEqual(30);
+    expect(h).toBeLessThanOrEqual(75);
   });
 
   it("darkens strictly from band 0 to band 4, each step at least 0.06 in OKLCH lightness", () => {

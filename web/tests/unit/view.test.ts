@@ -87,10 +87,16 @@ describe("initialView (AR P1-1: the whole of Catalonia in the first view)", () =
 });
 
 describe("mapPadding", () => {
-  it("phones: the week sheet is below the map, so only the 'a prop meu' card is padded", () => {
-    const p = mapPadding(390, 520, { width: 390, height: 300 });
+  it("docked (no floating panel): the 'a prop meu' card is padded above a tall map", () => {
+    const p = mapPadding(390, 520, null);
     expect(p.top).toBeGreaterThan(p.bottom);
     expect(p.left).toBe(p.right);
+  });
+
+  it("docked on a landscape phone: the card is padded on the left when that leaves more map", () => {
+    const p = mapPadding(667, 190, null);
+    expect(p.left).toBeGreaterThan(p.right);
+    expect(p.top).toBeLessThan(p.left);
   });
 
   it("wide desktop: the floating panel takes a left column", () => {
@@ -114,6 +120,10 @@ describe("mapPadding", () => {
       [768, 968, { width: 416, height: 470 }],
       [1280, 744, { width: 416, height: 470 }],
       [1440, 844, { width: 416, height: 470 }],
+      // Landscape phone at md (844 x 390): the panel bounded by its column.
+      [844, 334, { width: 416, height: 302 }],
+      // Landscape phone below md (667 x 375): the docked sheet leaves a wide, low map.
+      [667, 190, null],
     ] as const) {
       const padding = mapPadding(w, h, panel);
       const view = initialView(w, h, padding);

@@ -69,10 +69,12 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf, c
   // text, led by a dashed circle, the folio's mark for "not an out-of-sample result".
   const training = entry?.label === "training";
 
+  // On a landscape phone (short, below md) the docked sheet is too low for one column: heading
+  // and controls on the left, label and key scrolling on the right.
   return (
-    <section aria-label={ca.week.controls} className="flex min-h-0 flex-col gap-3">
+    <section aria-label={ca.week.controls} className="flex min-h-0 flex-col gap-3 short:max-md:grid short:max-md:grid-cols-2 short:max-md:grid-rows-[auto_minmax(0,1fr)_auto] short:max-md:gap-x-4 short:max-md:gap-y-2">
       {/* The week is the map page's heading (AR P2-10); the season jump sits beside it. */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 short:max-md:col-start-1 short:max-md:row-start-1">
         <h1 className="font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums md:text-[1.5rem]">
           {shownText}
         </h1>
@@ -93,7 +95,7 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf, c
       </div>
       {/* Between the pinned heading and the pinned controls: scrolls when a short phone's sheet
           (capped by the page) cannot hold it all. */}
-      <div className="-mx-1 -mt-2 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-0.5">
+      <div className="-mx-1 -mt-2 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-0.5 short:max-md:col-start-2 short:max-md:row-span-3 short:max-md:row-start-1 short:max-md:mt-0">
         <p data-week-label={entry?.label ?? "loading"} className="text-sm leading-snug text-muted-foreground">
           {/* A plain text label, not a chip (AR P2-9). */}
           <span className={training ? "text-foreground" : undefined}>
@@ -112,7 +114,7 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf, c
         {children}
       </div>
       {/* The controls last, nearest the thumb on phones. */}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 short:max-md:col-start-1 short:max-md:row-start-3">
         <Button
           variant="outline"
           size="sm"

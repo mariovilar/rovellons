@@ -71,6 +71,8 @@ describe("page", () => {
     const { container } = render(<Home />);
     expect(screen.getByRole("status").textContent).toBe(ca.map.loading);
     expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+    // The page keeps an h1 while it loads.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(ca.site.name);
   });
 
   it("shows the week's label from its season file", async () => {

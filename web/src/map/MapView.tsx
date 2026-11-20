@@ -14,7 +14,14 @@ import { loadCells, loadManifest, loadSeason } from "@/data/bundle";
 import { seasonOf, weekIndex } from "@/data/decode";
 import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
-import { type HexDatum, hexLayerData, labelData, mapLayers, outsideOutline } from "./layers";
+import {
+  type HexDatum,
+  hexLayerData,
+  labelData,
+  lowBandOutline,
+  mapLayers,
+  outsideOutline,
+} from "./layers";
 import { BASEMAP_SURFACE } from "./palette";
 import { useScheme } from "./useScheme";
 import {
@@ -22,6 +29,7 @@ import {
   initialView,
   MAX_ZOOM,
   MIN_ZOOM,
+  MD_QUERY,
   mapPadding,
   type Padding,
 } from "./view";
@@ -37,13 +45,23 @@ const BLANK_STYLE: StyleSpecification = {
 };
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
-// Panels over the map (Tailwind md = 48rem): the cell panel covers the right 24rem from md and
-// the bottom 65% of the map below it; from md the left column ("a prop meu" over the week
-// panel, src/app/page.tsx) covers 26rem plus its 1rem margins.
-const MD_QUERY = "(min-width: 48rem)";
+// Panels over the map (Tailwind md = 48rem): the cell panel covers the right 24rem from md and,
+// below md, the bottom 65% of the page under the header (src/app/page.tsx); from md the left
+// column ("a prop meu" over the week panel) covers 26rem plus its 1rem margins.
 const PANEL_RIGHT_PX = 384;
 const LEFT_COLUMN_PX = 448;
 const SHEET_SHARE = 0.65;
+// How far inside the uncovered strip a tapped cell must sit to count as visible.
+const CELL_MARGIN_PX = 24;
+
+/**
+ * Phones: the map's own y (from its top) where the cell sheet starts. The map's top is the
+ * page's top under the header and the sheet covers 65% of everything below it.
+ */
+function uncoveredBottom(map: MapLibreMap): number {
+  const top = map.getContainer().getBoundingClientRect().top;
+  return (window.innerHeight - top) * (1 - SHEET_SHARE);
+}
 
 type Basemap = "icgc" | "openfreemap";
 
@@ -215,7 +233,7 @@ export default function MapView({
         const wide = window.matchMedia(MD_QUERY).matches;
         const offset: [number, number] = wide
           ? [(LEFT_COLUMN_PX - PANEL_RIGHT_PX) / 2, 0]
-          : [0, (-map.getContainer().clientHeight * SHEET_SHARE) / 2];
+          : [0, uncoveredBottom(map) / 2 - map.getContainer().clientHeight / 2];
         movedRef.current = true;
         map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), LOCAL_ZOOM), offset });
       },
@@ -226,6 +244,23 @@ export default function MapView({
       cancelled = true;
     };
   }, [focus]);
+
+  // Phones: a tapped cell under the cell sheet slides up into the strip the sheet leaves, so the
+  // reader still sees which cell the panel describes. A "a prop meu" card (focus) has its own move.
+  const dataRef = useRef<HexDatum[]>([]);
+  useEffect(() => {
+    if (selected === null || selected === focus) return;
+    const map = mapRef.current;
+    if (!map || window.matchMedia(MD_QUERY).matches) return;
+    const h3 = dataRef.current.find((d) => d.idx === selected)?.h3;
+    if (!h3) return;
+    const [lat, lng] = cellToLatLng(h3);
+    const p = map.project([lng, lat]);
+    const bottom = uncoveredBottom(map);
+    if (p.y >= CELL_MARGIN_PX && p.y <= bottom - CELL_MARGIN_PX) return;
+    movedRef.current = true;
+    map.panBy([0, p.y - bottom / 2]);
+  }, [selected, focus]);
 
   // Data for the requested week.
   useEffect(() => {
@@ -254,13 +289,18 @@ export default function MapView({
     const { manifest, cells, season, weekIdx } = result.data;
     return hexLayerData(cells, season, weekIdx, manifest.band_thresholds_e4);
   }, [result]);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const labels = useMemo(
     () =>
       local && result.data ? labelData(data, result.week, result.data.manifest.latest_week) : [],
     [local, result, data],
   );
+  // Both region outlines change only with the week (data), not with selection or zoom.
   const outline = useMemo(() => outsideOutline(data), [data]);
+  const lowOutline = useMemo(() => lowBandOutline(data), [data]);
 
   useEffect(() => {
     const overlay = overlayRef.current;
@@ -269,6 +309,7 @@ export default function MapView({
       layers: mapLayers({
         data,
         outline,
+        lowOutline,
         labels,
         selected,
         ranked,
@@ -280,7 +321,7 @@ export default function MapView({
         },
       }),
     });
-  }, [data, outline, labels, selected, ranked, scheme, beforeId]);
+  }, [data, outline, lowOutline, labels, selected, ranked, scheme, beforeId]);
 
   const attribution = basemap ? ca.map.attribution[basemap] : [];
   // Messages over the map: a cream slip in the folio's hairline frame, under the "a prop meu"
@@ -315,7 +356,8 @@ export default function MapView({
       )}
       {/* On the map, which stays light in both schemes: map ink on the basemap's colour. */}
       {attribution.length > 0 && (
-        <p className="absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink">
+        // From md it stays right of the left column, and left of the cell panel when that is open.
+        <p className="absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink md:max-w-[calc(100%-29rem)] md:group-data-[cell=open]/map:right-96 md:group-data-[cell=open]/map:max-w-[max(12rem,calc(100%-53rem))]">
           {attribution.map((a, i) => (
             <span key={a.href}>
               {i > 0 && " · "}
