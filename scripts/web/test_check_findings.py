@@ -188,14 +188,14 @@ def test_check_fails_on_missing_file(tmp_path, capsys):
 
 
 def test_source_forms_resolve(tmp_path, capsys):
-    for i, source in enumerate(("", "#home", "404.html#nf", "modeling/m2", "modeling/m2/index.html#xema-rain-data")):
+    for i, source in enumerate(("", "#home", "404.html#nf", "modeling/m2/", "modeling/m2/index.html#xema-rain-data")):
         items = items_with(1, source=source)
         code, err = run(make_fixture(tmp_path / str(i), items), capsys)
         assert code == 0, (source, err)
 
 
 def test_source_rejects_leading_slash_and_escape(tmp_path, capsys):
-    for i, source in enumerate(("/modeling/m2/", "../modeling/m2/", "https://example.org/")):
+    for i, source in enumerate(("/modeling/m2/", "../modeling/m2/", "https://example.org/", "modeling/m2#xema-rain-data")):
         items = items_with(1, source=source)
         code, err = run(make_fixture(tmp_path / str(i), items), capsys)
         assert code == 1, source
@@ -227,12 +227,40 @@ def test_straight_double_quotes_count_as_quotation(tmp_path, capsys):
     assert "title" in err
 
 
-def test_hypothesis_fields_on_non_hypothesis_item(tmp_path, capsys):
-    items = items_with(1, hypothesis="H10", status_at_writing="supported")
+def test_directory_path_needs_trailing_slash(tmp_path, capsys):
+    items = items_with(1, source="modeling/m2")
     code, err = run(make_fixture(tmp_path, items), capsys)
     assert code == 1
     assert "station-rain" in err
-    assert "hypothesis" in err
+    assert "'/'" in err
+
+
+def test_finding_may_carry_current_hypothesis_status(tmp_path, capsys):
+    items = items_with(1, hypothesis="H5", status_at_writing="supported")
+    code, err = run(make_fixture(tmp_path, items), capsys)
+    assert code == 0, err
+
+
+def test_check_fails_on_stale_status_of_finding(tmp_path, capsys):
+    items = items_with(1, hypothesis="H5", status_at_writing="inconclusive")
+    code, err = run(make_fixture(tmp_path, items), capsys)
+    assert code == 1
+    assert "station-rain: stale status: H5 inconclusive → supported" in err
+
+
+def test_check_fails_on_stale_status_of_conjecture(tmp_path, capsys):
+    items = items_with(2, hypothesis="H14", status_at_writing="supported")
+    code, err = run(make_fixture(tmp_path, items), capsys)
+    assert code == 1
+    assert "dry-sunny-after-rain: stale status: H14 supported → not-supported" in err
+
+
+def test_finding_needs_both_hypothesis_fields(tmp_path, capsys):
+    items = items_with(1, hypothesis="H5")
+    code, err = run(make_fixture(tmp_path, items), capsys)
+    assert code == 1
+    assert "station-rain" in err
+    assert "status_at_writing" in err
 
 
 def test_hypothesis_item_needs_its_fields(tmp_path, capsys):

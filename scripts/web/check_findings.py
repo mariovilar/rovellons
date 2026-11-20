@@ -10,12 +10,13 @@ Rules (each failure names the item id):
    `group` is one of hypothesis, finding, conjecture.
 2. `evidence` is one of the labels in docs/research/evidence-levels.md (the backticked
    `[...]` labels of its tables); a conjecture is `[INF]`.
-3. A hypothesis item has `hypothesis` and `status_at_writing`, and the status equals the
-   register export's; otherwise "stale status: <id> <old> → <new>". Other items carry
-   neither field.
+3. A hypothesis item has `hypothesis` and `status_at_writing`; a finding or conjecture may
+   carry both (or neither). Wherever present, the status equals the register export's;
+   otherwise "stale status: <id> <old> → <new>".
 4. `source` resolves in the built MkDocs site (directory URLs): `modeling/m2/#anchor` is
-   `<site>/modeling/m2/index.html`, a path ending in `.html` is that file, an empty path is
-   the site root. An anchor must be an element id in that HTML.
+   `<site>/modeling/m2/index.html` (the trailing slash is required), a path ending in
+   `.html` is that file, an empty path is the site root. An anchor must be an element id in
+   that HTML.
 5. No text field holds a quotation («…», “…”, ‘…’ or "…") longer than 15 words.
 
 Exit 0 when every rule holds, 1 otherwise (all failures are printed to stderr).
@@ -83,8 +84,11 @@ def check_source(site, source):
         return f"source {source!r} must not leave the docs site"
     if path.endswith(".html"):
         target = site.joinpath(*parts)
-    else:
+    elif not path or path.endswith("/"):
         target = site.joinpath(*parts, "index.html")
+    else:
+        # A directory URL without its slash only works where the host redirects; require it.
+        return f"source {source!r}: a page path must end with '/' (directory URL) or '.html'"
     if not target.is_file():
         return f"source {source!r}: {target} not found in the built site"
     if anchor and anchor not in html_ids(target):
@@ -131,10 +135,18 @@ def check_item(item, index, labels, statuses, site, seen_ids):
     if group == "conjecture" and evidence != "[INF]":
         err(f"a conjecture must be [INF], not {evidence!r}")
 
-    if group == "hypothesis":
+    # Hypothesis items must name their register entry; findings and conjectures that rest on a
+    # register verdict may (both fields or neither), so the page cannot contradict the register.
+    # Limitation: the export keeps only a row's leading status, so for a mixed cell (H3:
+    # "supported for H3a …; inconclusive for H3b …") a change in the second part goes unseen.
+    present = [f for f in HYPOTHESIS_FIELDS if f in item]
+    if group == "hypothesis" or present:
         missing = [f for f in HYPOTHESIS_FIELDS if not isinstance(item.get(f), str) or not item.get(f)]
         for field in missing:
-            err(f"hypothesis item needs field {field!r}")
+            if group == "hypothesis":
+                err(f"hypothesis item needs field {field!r}")
+            else:
+                err(f"field {field!r} is required with {present[0]!r} (give both or neither)")
         if not missing:
             hyp, old = item["hypothesis"], item["status_at_writing"]
             new = statuses.get(hyp)
@@ -142,10 +154,6 @@ def check_item(item, index, labels, statuses, site, seen_ids):
                 err(f"hypothesis {hyp} is not in the register export")
             elif new != old:
                 err(f"stale status: {hyp} {old} → {new} (rewrite the item for the new status)")
-    else:
-        for field in HYPOTHESIS_FIELDS:
-            if field in item:
-                err(f"field {field!r} is only allowed on hypothesis items")
 
     source = item.get("source")
     if isinstance(source, str):
