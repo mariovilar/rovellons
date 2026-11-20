@@ -153,34 +153,46 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-/** The locator's centre is inside the viewport and is not covered by another element. */
+/**
+ * The locator's centre is inside the viewport and is not covered by another element. The centre
+ * of its first line box is used, so a link wrapped onto two lines is tested on its own text.
+ */
 async function expectReachable(page: Page, name: string, locator: Locator): Promise<void> {
-  const box = await locator.boundingBox();
-  expect(box, `${name} has a box`).not.toBeNull();
-  if (!box) return;
   const vp = page.viewportSize();
   if (!vp) throw new Error("no viewport");
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  expect(x, `${name} x`).toBeGreaterThanOrEqual(0);
-  expect(x, `${name} x`).toBeLessThanOrEqual(vp.width);
-  expect(y, `${name} y`).toBeGreaterThanOrEqual(0);
-  expect(y, `${name} y`).toBeLessThanOrEqual(vp.height);
-  const hit = await locator.evaluate((el, [px, py]) => {
-    const top = document.elementFromPoint(px, py);
-    return !!top && (el === top || el.contains(top));
-  }, [x, y] as const);
-  expect(hit, `${name} is not covered at its centre`).toBe(true);
+  const at = await locator.evaluate((el) => {
+    const r = el.getClientRects()[0] ?? el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    return { x, y, hit: !!top && (el === top || el.contains(top)) };
+  });
+  expect(at.x, `${name} x`).toBeGreaterThanOrEqual(0);
+  expect(at.x, `${name} x`).toBeLessThanOrEqual(vp.width);
+  expect(at.y, `${name} y`).toBeGreaterThanOrEqual(0);
+  expect(at.y, `${name} y`).toBeLessThanOrEqual(vp.height);
+  expect(at.hit, `${name} is not covered at its centre`).toBe(true);
 }
 
-// Short and landscape viewports (Task 2 review): the floating panel is bounded by the map, so
-// its controls, "a prop meu" and the basemap attribution stay on screen and uncovered.
+/** Everything a reader needs on a short screen, each on screen and uncovered. */
+async function expectShortScreenReachable(page: Page): Promise<void> {
+  await expectReachable(page, "privacy line", page.getByText(ca.nearby.privacy));
+  await expectReachable(page, "week label", page.locator("[data-week-label]"));
+  await expectReachable(page, "slider", page.getByRole("slider", { name: ca.week.slider }));
+  await expectReachable(page, "previous week", page.getByRole("button", { name: ca.week.prevLabel }));
+  await expectReachable(page, "next week", page.getByRole("button", { name: ca.week.nextLabel }));
+  await expectReachable(page, "a prop meu", page.getByRole("button", { name: ca.nearby.button, exact: true }));
+  await expectReachable(page, "attribution", page.getByRole("link", { name: ca.map.attribution.icgc[0].text }));
+}
+
+// Short and landscape viewports (Task 2 review): the week panel's pinned rows, "a prop meu" (with
+// its results) and the basemap attribution stay on screen and uncovered, at rest and with results.
 for (const vp of [
   { width: 844, height: 390 },
   { width: 1280, height: 620 },
 ]) {
   test.describe(`short ${vp.width}x${vp.height}`, () => {
-    test.use({ viewport: vp });
+    test.use({ viewport: vp, geolocation: PRADES, permissions: ["geolocation"] });
 
     test("keeps the week controls, 'a prop meu' and the attribution reachable", async ({ page }) => {
       const problems = watch(page);
@@ -189,19 +201,19 @@ for (const vp of [
       // events, so elementFromPoint looks through it).
       await page.getByRole("button", { name: ca.week.prevLabel }).click();
       await expect(page).toHaveURL(new RegExp(`[?&]w=${PREVIOUS_WEEK}`));
-      await expectReachable(page, "slider", page.getByRole("slider", { name: ca.week.slider }));
-      await expectReachable(page, "previous week", page.getByRole("button", { name: ca.week.prevLabel }));
-      await expectReachable(page, "next week", page.getByRole("button", { name: ca.week.nextLabel }));
-      await expectReachable(
-        page,
-        "a prop meu",
-        page.getByRole("button", { name: ca.nearby.button, exact: true }),
-      );
-      await expectReachable(
-        page,
-        "attribution",
-        page.getByRole("link", { name: ca.map.attribution.icgc[0].text }),
-      );
+      await expectShortScreenReachable(page);
+
+      // With "a prop meu" open and its results listed, the same, plus the first result card.
+      await page.getByRole("button", { name: ca.nearby.button, exact: true }).click();
+      const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
+      await expect(cards.first()).toBeVisible();
+      await expectShortScreenReachable(page);
+      // The results are a scroll area: the first card is brought into view inside it (no other
+      // box on the page scrolls), then it must be uncovered.
+      const first = cards.first().getByRole("button");
+      await first.scrollIntoViewIfNeeded();
+      await expectReachable(page, "first result card", first);
+      await expectShortScreenReachable(page);
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
       expect(problems).toEqual([]);
     });

@@ -29,6 +29,7 @@ import {
   initialView,
   MAX_ZOOM,
   MIN_ZOOM,
+  FLOAT_QUERY,
   MD_QUERY,
   mapPadding,
   type Padding,
@@ -45,6 +46,10 @@ const BLANK_STYLE: StyleSpecification = {
 };
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
+// From this zoom on, "a prop meu" ranks show as numbers: a cell is about 23 px across (2.6 km
+// at 41.7 N), wide enough for a 16 px digit. Below it neighbouring ranks pile into one
+// unreadable cluster, so only their rings show [INF: computed, Web Mercator, 512 px tiles].
+const RANK_ZOOM = 9;
 // Panels over the map (Tailwind md = 48rem): the cell panel covers the right 24rem from md and,
 // below md, the bottom 65% of the page under the header (src/app/page.tsx); from md the left
 // column ("a prop meu" over the week panel) covers 26rem plus its 1rem margins.
@@ -126,6 +131,7 @@ export default function MapView({
   const [basemap, setBasemap] = useState<Basemap | null>(null);
   const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
   const [local, setLocal] = useState(false);
+  const [showRanks, setShowRanks] = useState(false);
   const [result, setResult] = useState<Result>({ week: "", data: null });
   // True when MapLibre could not start (no WebGL): a message replaces the map.
   const [mapFailed, setMapFailed] = useState(false);
@@ -184,6 +190,7 @@ export default function MapView({
     map.on("style.load", () => setBeforeId(labelsStart(map.getStyle().layers)));
     const syncZoom = () => {
       setLocal(map.getZoom() >= LOCAL_ZOOM);
+      setShowRanks(map.getZoom() >= RANK_ZOOM);
     };
     map.on("zoom", syncZoom);
     // deck.gl's layer onClick and this listener run in the same synchronous dispatch of
@@ -230,10 +237,13 @@ export default function MapView({
         const [lat, lng] = cellToLatLng(h3);
         // The cell goes to the middle of the uncovered area. An offset, unlike padding, does
         // not stay on the map after the move.
-        const wide = window.matchMedia(MD_QUERY).matches;
-        const offset: [number, number] = wide
+        // Float: between the left column and the cell panel. Side from md: the map column has
+        // only the cell panel on its right. Below md: above the cell sheet.
+        const offset: [number, number] = window.matchMedia(FLOAT_QUERY).matches
           ? [(LEFT_COLUMN_PX - PANEL_RIGHT_PX) / 2, 0]
-          : [0, uncoveredBottom(map) / 2 - map.getContainer().clientHeight / 2];
+          : window.matchMedia(MD_QUERY).matches
+            ? [-PANEL_RIGHT_PX / 2, 0]
+            : [0, uncoveredBottom(map) / 2 - map.getContainer().clientHeight / 2];
         movedRef.current = true;
         map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), LOCAL_ZOOM), offset });
       },
@@ -313,6 +323,7 @@ export default function MapView({
         labels,
         selected,
         ranked,
+        showRanks,
         scheme,
         beforeId,
         // While a point is being chosen, the map click listener takes every tap.
@@ -321,7 +332,7 @@ export default function MapView({
         },
       }),
     });
-  }, [data, outline, lowOutline, labels, selected, ranked, scheme, beforeId]);
+  }, [data, outline, lowOutline, labels, selected, ranked, showRanks, scheme, beforeId]);
 
   const attribution = basemap ? ca.map.attribution[basemap] : [];
   // Messages over the map: a cream slip in the folio's hairline frame, under the "a prop meu"
@@ -356,8 +367,8 @@ export default function MapView({
       )}
       {/* On the map, which stays light in both schemes: map ink on the basemap's colour. */}
       {attribution.length > 0 && (
-        // From md it stays right of the left column, and left of the cell panel when that is open.
-        <p className="absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink md:max-w-[calc(100%-29rem)] md:group-data-[cell=open]/map:right-96 md:group-data-[cell=open]/map:max-w-[max(12rem,calc(100%-53rem))]">
+        // Floating, it stays right of the left column; from md, left of the cell panel when open.
+        <p className="absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink float:max-w-[calc(100%-29rem)] md:group-data-[cell=open]/map:right-96 md:group-data-[cell=open]/map:max-w-[max(12rem,calc(100%-53rem))]">
           {attribution.map((a, i) => (
             <span key={a.href}>
               {i > 0 && " · "}

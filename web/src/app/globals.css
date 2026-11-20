@@ -3,6 +3,16 @@
 
 /* Short viewports (landscape phones): the map page compacts its key and panel. */
 @custom-variant short (@media (max-height: 30rem));
+/*
+ * The map page's three layouts, mutually exclusive (src/app/page.tsx; src/map/view.ts
+ * FLOAT_QUERY must match `float`):
+ * - float: from md and taller than 30rem, the week panel floats over the map's bottom-left;
+ * - side: short screens at least 36rem wide (landscape phones), the panel docks as a left column;
+ * - sheet: everything else (phones upright), the panel docks as a sheet under the map.
+ */
+@custom-variant float (@media (min-width: 48rem) and (min-height: 30.01rem));
+@custom-variant side (@media (min-width: 36rem) and (max-height: 30rem));
+@custom-variant sheet (@media (max-width: 47.99rem) and (min-height: 30.01rem), (max-width: 35.99rem));
 
 /*
  * The botanical folio ("foli botànic"), as shadcn/ui semantic tokens. Light: plate cream
@@ -264,6 +274,20 @@
       animation: none !important;
     }
   }
+}
+
+/*
+ * A scroll cue for a scroll area on the card surface: when more content waits below, a soft
+ * sepia fade and a hairline at the area's bottom edge; scrolled to the end (or nothing to scroll)
+ * a card-coloured cover attached to the content hides them. Lea Verou's scrolling-shadows
+ * technique: `local` layers move with the content, `scroll` layers stay at the edge.
+ */
+@utility scroll-cue {
+  background:
+    linear-gradient(var(--card), var(--card)) bottom / 100% 1.5rem no-repeat local,
+    linear-gradient(var(--rule-strong), var(--rule-strong)) bottom / 100% 1px no-repeat scroll,
+    linear-gradient(to top, color-mix(in oklab, var(--rule-strong) 30%, transparent), transparent)
+      bottom / 100% 1.25rem no-repeat scroll;
 }
 
 /* Latin binomials: the serif's italic, the folio's convention. */

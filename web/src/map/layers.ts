@@ -144,6 +144,8 @@ export interface MapLayersInput {
   selected: number | null;
   /** "A prop meu" results, in rank order: drawn ringed and numbered 1..n. */
   ranked: number[];
+  /** Whether the rank numbers are drawn: only zoomed in enough that neighbours do not pile up. */
+  showRanks?: boolean;
   scheme: Scheme;
   /** The basemap layer the cells go under (its place names stay on top). */
   beforeId?: string;
@@ -162,6 +164,7 @@ export function mapLayers({
   labels,
   selected,
   ranked,
+  showRanks = true,
   scheme,
   beforeId,
   onCellClick,
@@ -247,7 +250,7 @@ export function mapLayers({
     }),
     new TextLayer<RankDatum>({
       id: "ranks",
-      data: ranks,
+      data: showRanks ? ranks : [],
       getPosition: (d) => d.position,
       getText: (d) => d.text,
       getSize: RANK_PX,

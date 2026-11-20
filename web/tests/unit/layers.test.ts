@@ -265,6 +265,12 @@ describe("mapLayers", () => {
     expect(ranks.getSize as number).toBeGreaterThanOrEqual(14);
   });
 
+  it("hides the rank numbers when zoomed out (they would pile up), keeping the ranked rings", () => {
+    const layers = build({ ranked: [4, 2, 5], showRanks: false });
+    expect(byId(layers, "ranks").data).toEqual([]);
+    expect((byId(layers, "ranked").data as { idx: number }[]).map((d) => d.idx)).toEqual([4, 2, 5]);
+  });
+
   it("draws the finds labels in graphite ink, never #111", () => {
     const labels = byId(build({ labels: [{ idx: 5, position: [1, 41], text: "1/6" }] }), "labels");
     expect(labels.getColor).toEqual([...hexToRgb(MAP_INK), 255]);

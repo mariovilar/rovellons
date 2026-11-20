@@ -69,34 +69,32 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf, c
   // text, led by a dashed circle, the folio's mark for "not an out-of-sample result".
   const training = entry?.label === "training";
 
-  // On a landscape phone (short, below md) the docked sheet is too low for one column: heading
-  // and controls on the left, label and key scrolling on the right.
+  // Pinned: the heading with the season jump, the week's label (always visible) and the
+  // controls. Only the key between them scrolls when the page caps the panel's height.
   return (
-    <section aria-label={ca.week.controls} className="flex min-h-0 flex-col gap-3 short:max-md:grid short:max-md:grid-cols-2 short:max-md:grid-rows-[auto_minmax(0,1fr)_auto] short:max-md:gap-x-4 short:max-md:gap-y-2">
-      {/* The week is the map page's heading (AR P2-10); the season jump sits beside it. */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 short:max-md:col-start-1 short:max-md:row-start-1">
-        <h1 className="font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums md:text-[1.5rem]">
-          {shownText}
-        </h1>
-        <label className="flex shrink-0 items-center">
-          <span className="sr-only">{ca.week.season}</span>
-          <select
-            className="h-9 rounded-sm border border-input bg-card px-1.5 text-sm text-foreground lining-nums tabular-nums"
-            value={seasonOf(shownWeek)}
-            onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
-          >
-            {seasons.map((s) => (
-              <option key={s} value={s}>
-                {ca.week.seasonSpan(s)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {/* Between the pinned heading and the pinned controls: scrolls when a short phone's sheet
-          (capped by the page) cannot hold it all. */}
-      <div className="-mx-1 -mt-2 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 py-0.5 short:max-md:col-start-2 short:max-md:row-span-3 short:max-md:row-start-1 short:max-md:mt-0">
-        <p data-week-label={entry?.label ?? "loading"} className="text-sm leading-snug text-muted-foreground">
+    <section aria-label={ca.week.controls} className="flex min-h-0 flex-col gap-3 short:gap-2">
+      <div className="shrink-0">
+        {/* The week is the map page's heading (AR P2-10); the season jump sits beside it. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h1 className="font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums md:text-[1.5rem]">
+            {shownText}
+          </h1>
+          <label className="flex shrink-0 items-center">
+            <span className="sr-only">{ca.week.season}</span>
+            <select
+              className="h-9 rounded-sm border border-input bg-card px-1.5 text-sm text-foreground lining-nums tabular-nums"
+              value={seasonOf(shownWeek)}
+              onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
+            >
+              {seasons.map((s) => (
+                <option key={s} value={s}>
+                  {ca.week.seasonSpan(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p data-week-label={entry?.label ?? "loading"} className="mt-1 text-sm leading-snug text-muted-foreground">
           {/* A plain text label, not a chip (AR P2-9). */}
           <span className={training ? "text-foreground" : undefined}>
             {training && (
@@ -111,10 +109,19 @@ export default function WeekSlider({ weeks, seasons, value, onChange, labelOf, c
           </span>
           {entry && !entry.evaluated_window && <span className="ml-2">{ca.week.outsideWindow}</span>}
         </p>
-        {children}
       </div>
+      {/* The key: scrolls between the pinned rows when the panel is capped, with a cue at its
+          bottom edge while more of it waits below. */}
+      {children && (
+        <div
+          data-key-scroll=""
+          className="scroll-cue -mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-1"
+        >
+          {children}
+        </div>
+      )}
       {/* The controls last, nearest the thumb on phones. */}
-      <div className="flex shrink-0 items-center gap-2 short:max-md:col-start-1 short:max-md:row-start-3">
+      <div className="flex shrink-0 items-center gap-2">
         <Button
           variant="outline"
           size="sm"
