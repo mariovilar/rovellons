@@ -24,7 +24,7 @@ access: "unknown"
 - Based on an award-winning MSc thesis.
 
 ## Key results
-- "Most groups and species" show a significant positive relationship with Aug–Oct precipitation.
+- Most groups and species show a significant positive relationship with Aug–Oct precipitation.
 - Most influential temperature variables: mean Tmax in August and Tmin in November.
 - *L.* group *deliciosus* (used as the example species): historical trend slightly negative, not significant region-wide; significant declines where temperature rose most while precipitation stayed constant.
 - Future: no significant change Catalonia-wide; *L. deliciosus* showed "a general increase under some scenarios", largest under RCP8.5.

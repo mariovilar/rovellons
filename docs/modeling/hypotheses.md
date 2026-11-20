@@ -23,6 +23,8 @@ Status values: `open` (not tested), `in-progress`, `supported`, `not-supported`,
 
 ## History
 
+Test results quoted in this log are `[DATA]`, from the linked [hypothesis tests](hypothesis-tests.md) and [final evaluation](final-evaluation.md); status choices marked as the owner's are the owner's decisions.
+
 - 2026-10-19 — Register created from report v4.1. H9 reformulated after the taxonomic monograph [@nuytinck2005mycotaxon] contradicted the earlier "*L. deliciosus* = acid soils" framing.
 - 2026-11-05 — H1 and H14 set to in-progress: tests pre-registered in [hypothesis tests](hypothesis-tests.md).
 - 2026-11-05 — Test results on M1, training seasons: H1 supported by the pre-registered rule, but only as a broad lag; H14 inconclusive, overriding a degenerate "supported" from the pre-registered rule (owner to confirm). Details in [hypothesis tests](hypothesis-tests.md).

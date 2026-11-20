@@ -21,7 +21,7 @@ access: "subscription"
 
 ## Design
 - 45 plots in two sets: 24 Pyrenean *P. sylvestris* plantations (1995–1997; the bonet2004foreco plots) and 21 natural Solsonès stands (11 *P. nigra*, 6 *P. sylvestris*, 4 *P. halepensis*; 1997–2001 and 2007).
-- Weekly sampling Sept–Dec; spring fruiting excluded for "very low production".
+- Weekly sampling Sept–Dec; spring fruiting excluded because its production was very low (p. 348).
 - Mushroom plots 100 m²; ln(y) mixed model with random plot and year effects; plot and year factors then regressed by OLS on covariates.
 - **No *Lactarius*-specific model**; species list only in supplementary Table 2 (not seen).
 

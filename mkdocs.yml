@@ -6,6 +6,7 @@ site_url: !ENV [MKDOCS_SITE_URL, ""]
 use_directory_urls: true
 exclude_docs: |
   superpowers/
+  /requirements.txt
 theme:
   name: material
   features:

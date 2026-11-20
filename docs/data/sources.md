@@ -10,8 +10,8 @@ The only Catalan ground truth in kg/ha at weekly resolution.
 
 - **Design** [@morera2024phd] `[THESIS]`: 10 × 10 m plots, weekly sampling during the main season (July–December; June/August–December depending on chapter), 337–1,992 m a.s.l., allocated randomly and proportionally to the area of each pine forest type, including *P. uncinata*. Plot weather from daily Meteocat + AEMET interpolated to 1 km with `meteoland`.
 - **Plot counts differ by subset**: 98 (1997–2019, Morera et al. 2021), 131 (Morera 2022), 130 (1997–2022, [@morera2024ecoinf]), 100 pine plots (thesis Ch. IV), 132 pine + holm oak plots 1995–2023 (CORA readme). Regional split (thesis Ch. II, Table S1): subalpine 18, montane 47, supra-Mediterranean 27, meso-Mediterranean 39.
-- **Weekly data exist**: the authors aggregated to months "to reduce the number of predictors" (thesis p. 82); the thesis lists weekly-scale analysis as future work (p. 217).
-- **Availability**: every data statement says "available on request from the corresponding authors… not publicly available due to legal and privacy constraints as they are owned by different institutions and affect private forest ownerships" [@morera2024phd], [@morera2024ecoinf] `[PR-FT]`. Status of our request: see [access requests](access-requests.md).
+- **Weekly data exist**: the authors aggregated weekly data to months to keep the number of predictors down (thesis p. 82); the thesis lists weekly-scale analysis as future work (p. 217) [@morera2024phd] `[THESIS]`.
+- **Availability**: every data statement says the data are available on request from the corresponding authors but "not publicly available due to legal and privacy constraints", because they belong to several institutions and involve private forest land [@morera2024phd], [@morera2024ecoinf] `[PR-FT]`. Status of our request: see [access requests](access-requests.md).
 - `[INF]` Until access is granted, published figures are **validation targets, not training data** (see [validation](../modeling/validation.md)).
 
 ### Other yield datasets

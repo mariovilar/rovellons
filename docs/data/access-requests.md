@@ -9,7 +9,7 @@ Log of requests for non-public data. Each entry records whom we asked, what we a
 | Status | **Draft — not yet sent** (as of 2026-10-19) |
 | Addressees | Sergio de-Miguel (UdL / Joint Research Unit CTFC–AGROTECNIO–CERCA; co-corresponding author, thesis supervisor) and Albert Morera (UdL; corresponding author of all thesis chapters). CC: Juan Martínez de Aragón (CTFC, Solsona). José Antonio Bonet (UdL) also installed the plots and collected the data. Contact addresses are the ones published in the papers and in the CORA readme. |
 | Basis for the request | Every data statement says the data are "available on request from the corresponding authors" [@morera2024phd], [@morera2024ecoinf] `[PR-FT]`. The thesis lists weekly-scale analysis as future research (p. 217) and states that weekly data were aggregated to months (p. 82). |
-| Stated constraints | "Not publicly available due to legal and privacy constraints as they are owned by different institutions and affect private forest ownerships" (thesis Ch. II–IV). |
+| Stated constraints | "Not publicly available due to legal and privacy constraints": the data belong to several institutions and involve private forest land (thesis Ch. II–IV) `[THESIS]`. |
 
 ### What we ask for
 

@@ -5,7 +5,7 @@
 
 ## Context
 
-The CTFC–UdL plot data are "not publicly available due to legal and privacy constraints as they are owned by different institutions and affect private forest ownerships" [@morera2024phd]. A data request is being prepared (see `docs/data/access-requests.md`). Other sources carry non-commercial licences (FungaCAT, Observation.org, E-OBS).
+The CTFC–UdL plot data are "not publicly available due to legal and privacy constraints": they belong to several institutions and involve private forest land [@morera2024phd] `[THESIS]`. A data request is being prepared (see `docs/data/access-requests.md`). Other sources carry non-commercial licences (FungaCAT, Observation.org, E-OBS).
 
 ## Decision
 

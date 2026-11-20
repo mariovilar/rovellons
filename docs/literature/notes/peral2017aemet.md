@@ -40,7 +40,7 @@ access: "open (AEMET repository; reuse with attribution to AEMET per its data pa
     - The same page reports v2 as built from 3,236 rain gauges `[INST]`.
 - **Version 2 differs from the note** (README in the v2 archives, read 2026-11-06) `[INST]`:
     - v2 "has been generated using all available observations" of AEMET's database, not the selected group of v1. Whether that includes automatic stations is not stated.
-    - The rotated 0.05° grid is described as "High-resolution (0.05 deg)".
+    - The rotated 0.05° grid is described as high-resolution.
     - The day is an accumulation from 07 to 07, dated by its first day; the netCDF time is 06 UTC.
 - **Limits for our use `[INF]`:**
     - In v1, automatic stations are excluded and the network thins after the mid-1990s, which is exactly our period. v2 uses all AEMET observations, so these limits may not apply to the files we use.

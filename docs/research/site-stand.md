@@ -85,7 +85,7 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 
 ## 3. Clear-cuts and fire
 
-- In regeneration cuts (0–10 years) *L. deliciosus* produces little ([@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md)).
+- In regeneration cuts (0–10 years) *L. deliciosus* produces little ([@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md), Table 3) `[PR-FT, LAC]`.
 - After fire in *P. pinaster*, mycorrhizal edibles were **0.5 kg/ha burned vs 61.6 kg/ha unburned** in years 1–4 after fire ([@gassibe2014jforres](../literature/notes/gassibe2014jforres.md)) `[PR-FT, AGR]`. No *Lactarius* series. The model's "recovery in year 3" coincides with a very wet year (each post-fire year is a single climate year), so it **cannot be read as recovery**.
 
 ## 4. Topography

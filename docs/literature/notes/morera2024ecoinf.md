@@ -52,4 +52,4 @@ access: "open (CC BY-NC-ND)"
 - Abstract/conclusions ("loss of a high percentage") are stronger than Table 1.
 
 ## Data availability
-"Not publicly available due to legal and privacy constraints" (multi-institution ownership, private forest land); available on request from the corresponding authors.
+Not public, for legal and privacy reasons (multi-institution ownership, private forest land); available on request from the corresponding authors.

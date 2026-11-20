@@ -28,7 +28,7 @@ access: "open (CC BY 4.0; included articles keep original terms)"
 ## Key results
 - **Plots per bioclimatic region** (Ch II Table S1, p. 105): subalpine 18, montane 47, supra-Mediterranean 27, meso-Mediterranean 39 (= 131).
 - **Validation lesson** (Ch I Table 2, p. 51): random forest, 15 predictors, total productivity MSE — k-fold 12,148, spatial CV 18,356, environmental CV 19,875 → RMSE ≈110 / ≈135 / ≈141 kg/ha/yr [INF: √MSE]. More predictors enlarge the low/medium climate-similarity area by 58% / 50% (§3.3, p. 52) → more extrapolation.
-- Weekly data exist: Ch II aggregated to months "to reduce … the number of potential model predictors compared to working on a daily or weekly scale" (p. 82).
+- Weekly data exist: Ch II aggregated to months to keep the number of potential predictors smaller than a daily or weekly scale would need (p. 82).
 - Future research (p. 217): analyse patterns "at different temporal scales (e.g., monthly or weekly)", because weekly productivity drives pickers' movements and market prices.
 - Ch III discussion (p. 137): *L. deliciosus* fruits over a wide bioclimatic range; losses expected at lower altitudes "presumably approaching its ecological limit".
 - General discussion (p. 212): warming, not precipitation, drives long-term productivity change.
@@ -44,4 +44,4 @@ access: "open (CC BY 4.0; included articles keep original terms)"
 - Ch III text-vs-Table-1 RCP4.5 inconsistency carried over from the paper.
 
 ## Data availability
-Each chapter: available on request from the corresponding authors; not public "as they are owned by different institutions and affect private forest ownerships". Corresponding: A. Morera (albert.morera@udl.cat / morera.marra@gmail.com); co-corresponding Ch III–IV: S. de-Miguel.
+Each chapter: available on request from the corresponding authors; not public "as they are owned by different institutions and affect private forest ownerships". Corresponding: A. Morera (contact addresses in the thesis); co-corresponding Ch III–IV: S. de-Miguel.
