@@ -51,7 +51,7 @@ Read-through required by design §5.9 before the MkDocs site built from `docs/` 
 | `docs/research/index.md` | 3 | Link to the folder `literature/notes/`, which has no page on the site (MkDocs INFO) | Links to the literature index |
 | `mkdocs.yml` | 9 | `docs/requirements.txt` published at `/docs/requirements.txt` (deferred from Task 4) | `/requirements.txt` added to `exclude_docs` (no changelog entry: not docs content) |
 
-All docs fixes are logged in `docs/research/changelog.md`, section "20 November — public docs site". No heading was renamed, so no anchor used by `web/content/findings.ca.json` changed. No finding, number, sign or hypothesis status changed, and no ADR status changed.
+All docs fixes are logged in `docs/research/changelog.md`, section "20 November — public docs site". No heading was renamed, so no anchor used by `web/content/findings.ca.json` changed. No finding, sign or hypothesis status changed, and no ADR status changed; the model card gained one sourced figure (78% of forest private, DAAM 2013, from site and stand §5).
 
 ## Owner decisions
 
