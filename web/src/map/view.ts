@@ -91,7 +91,7 @@ export function initialView(width: number, height: number, padding: Padding | nu
 export const MD_PX = 768;
 export const MD_QUERY = "(min-width: 48rem)";
 // The page's floating layout (globals.css `float`): only then does the week panel cover the map.
-export const FLOAT_QUERY = "(min-width: 48rem) and (min-height: 30.01rem)";
+export const FLOAT_QUERY = "(min-width: 48rem) and (min-height: 34.01rem)";
 // Space between the map's edge and Catalonia.
 const GAP = 16;
 // The "a prop meu" buttons over the map's top-left corner: two 44 px buttons, the privacy line

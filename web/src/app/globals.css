@@ -6,13 +6,14 @@
 /*
  * The map page's three layouts, mutually exclusive (src/app/page.tsx; src/map/view.ts
  * FLOAT_QUERY must match `float`):
- * - float: from md and taller than 30rem, the week panel floats over the map's bottom-left;
- * - side: short screens at least 36rem wide (landscape phones), the panel docks as a left column;
+ * - float: from md and taller than 34rem, the week panel floats over the map's bottom-left;
+ * - side: up to 34rem tall and at least 33rem wide (landscape phones, short laptop windows), the
+ *   panel docks as a left column;
  * - sheet: everything else (phones upright), the panel docks as a sheet under the map.
  */
-@custom-variant float (@media (min-width: 48rem) and (min-height: 30.01rem));
-@custom-variant side (@media (min-width: 36rem) and (max-height: 30rem));
-@custom-variant sheet (@media (max-width: 47.99rem) and (min-height: 30.01rem), (max-width: 35.99rem));
+@custom-variant float (@media (min-width: 48rem) and (min-height: 34.01rem));
+@custom-variant side (@media (min-width: 33rem) and (max-height: 34rem));
+@custom-variant sheet (@media (max-width: 47.99rem) and (min-height: 34.01rem), (max-width: 32.99rem));
 
 /*
  * The botanical folio ("foli botànic"), as shadcn/ui semantic tokens. Light: plate cream

@@ -174,14 +174,15 @@ export default function Home() {
           the key scrolls (WeekSlider). */}
       <div className="contents float:pointer-events-none float:relative float:z-20 float:col-start-1 float:row-start-1 float:m-4 float:flex float:min-h-0 float:w-[26rem] float:flex-col float:gap-3 float:justify-self-start">
         {state.kind === "ready" && (
-          // Phones: hidden (not unmounted) while the cell panel's sheet is open. Docked (sheet,
-          // side): over the map, ending above the two-line attribution strip. Float: in flow
-          // (static) in the column, filling what the panel leaves.
+          // Phones and side: hidden (not unmounted) while the cell panel is open (it would cover
+          // it in the map column). Docked (sheet, side): over the map, ending above the two-line
+          // attribution strip. Float: in flow (static) in the column, filling what the panel
+          // leaves.
           <div
             className={cn(
               "pointer-events-none relative z-20 col-start-1 row-start-1 mb-9 min-h-0 side:col-start-2 float:mb-0",
               "float:z-auto float:flex float:flex-1 float:basis-0 float:flex-col float:[&>div]:static float:[&>div]:min-h-0",
-              selectedCell !== null && "max-md:hidden",
+              selectedCell !== null && "max-md:hidden side:hidden",
             )}
           >
             <Nearby
@@ -200,8 +201,10 @@ export default function Home() {
           className={cn(
             "pointer-events-auto relative z-20 col-start-1 row-start-2 flex min-h-0 flex-col",
             // Float: capped so the "a prop meu" buttons (about 6.75rem with their gap) always fit
-            // above; half the column while its results are open.
-            "float:mt-auto float:shrink-0 float:max-h-[calc(100%-6.75rem)] float:group-data-[nearby=open]/map:max-h-[50%]",
+            // above; half the column while its results are open, but never below the pinned rows
+            // (heading, label, controls and status measure about 15.5rem at most; 17rem leaves
+            // the key a line and its scroll cue).
+            "float:mt-auto float:shrink-0 float:max-h-[calc(100%-6.75rem)] float:group-data-[nearby=open]/map:max-h-[max(50%,17rem)]",
             // Sheet: under the map, topped by the header's engraved double rule, at most 55% of the
             // screen so the map keeps the rest.
             "sheet:max-h-[55dvh] sheet:border-t sheet:border-rule-strong sheet:bg-card",
@@ -242,9 +245,11 @@ export default function Home() {
       {/* The cell panel: on phones a sheet over 65% of the whole page below the header (the week
           sheet included), so it never shrinks to the map's leftover height; from md the right
           column over the map; side: over the map column. The wrapper lets every tap outside the
-          panel reach the map. */}
+          panel reach the map. Grid lines are given as start/end pairs: a `row-span-*` utility
+          sets the `grid-row` shorthand, which resets the start line and auto-places the wrapper
+          in an implicit empty row below the map (Task 2 review, fix round 3). */}
       {state.kind === "ready" && selectedCell !== null && (
-        <div className="pointer-events-none relative z-30 col-start-1 row-span-2 row-start-1 min-h-0 float:row-span-1 side:col-start-2 side:row-span-1 [&>aside]:pointer-events-auto">
+        <div className="pointer-events-none relative z-30 col-[1/2] row-[1/3] min-h-0 float:row-[1/2] side:col-[2/3] side:row-[1/2] [&>aside]:pointer-events-auto">
           <CellPanel idx={selectedCell} week={state.week} onClose={closePanel} />
         </div>
       )}

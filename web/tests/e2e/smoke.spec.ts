@@ -195,6 +195,7 @@ for (const vp of [
     test.use({ viewport: vp, geolocation: PRADES, permissions: ["geolocation"] });
 
     test("keeps the week controls, 'a prop meu' and the attribution reachable", async ({ page }) => {
+      test.setTimeout(60_000);
       const problems = watch(page);
       await open(page);
       // One week back, so both week buttons are enabled (a disabled button takes no pointer
@@ -243,3 +244,69 @@ test.describe("phone 390x844, cell open", () => {
     expect(problems).toEqual([]);
   });
 });
+
+/** The week panel's pinned rows, top to bottom: none overlaps the next, each uncovered. */
+async function expectPinnedRowsApart(page: Page): Promise<void> {
+  const rows: [string, Locator][] = [
+    ["week heading", page.getByRole("heading", { level: 1 })],
+    ["week label", page.locator("[data-week-label]")],
+    ["slider", page.getByRole("slider", { name: ca.week.slider })],
+    ["status", page.getByText(new RegExp(`^${ca.status.updated("")}`))],
+  ];
+  let bottom = -Infinity;
+  let above = "top";
+  for (const [name, locator] of rows) {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error(`${name} has no box`);
+    expect(box.y, `${name} starts below ${above}`).toBeGreaterThanOrEqual(bottom - 0.5);
+    bottom = box.y + box.height;
+    above = name;
+    await expectReachable(page, name, locator);
+  }
+  await expectReachable(page, "previous week", page.getByRole("button", { name: ca.week.prevLabel }));
+  await expectReachable(page, "next week", page.getByRole("button", { name: ca.week.nextLabel }));
+}
+
+// The cell panel lands on screen in every layout (Task 2 review, fix round 3: in float and side
+// a grid shorthand once pushed it into an empty row below the map). Opened from a "a prop meu"
+// card: a fixture cell is 2-3 px wide at country zoom, too small for a reliable tap. With the
+// results and the cell open, the week panel keeps its pinned rows apart and uncovered.
+for (const vp of [
+  { width: 1280, height: 800 },
+  { width: 1024, height: 560 },
+  { width: 1024, height: 500 },
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+]) {
+  test.describe(`cell panel ${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: vp, geolocation: PRADES, permissions: ["geolocation"] });
+
+    test("opens on screen, at least half the map's height, the week panel intact", async ({ page }) => {
+      // Many steps (open, a week back, "a prop meu", a card, a dozen hit tests): software WebGL
+      // can take longer than the default 30 s on a loaded machine.
+      test.setTimeout(60_000);
+      const problems = watch(page);
+      await open(page);
+      // One week back, so both week buttons are enabled.
+      await page.getByRole("button", { name: ca.week.prevLabel }).click();
+      await expect(page).toHaveURL(new RegExp(`[?&]w=${PREVIOUS_WEEK}`));
+      await page.getByRole("button", { name: ca.nearby.button, exact: true }).click();
+      const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
+      await cards.first().getByRole("button").click();
+      const panel = page.getByRole("complementary", { name: ca.panel.title });
+      await expect(panel).toBeVisible();
+      const box = await panel.boundingBox();
+      const map = await page.getByRole("region", { name: ca.map.label }).boundingBox();
+      if (!box || !map) throw new Error("no boxes");
+      expect(box.x).toBeGreaterThanOrEqual(-0.5);
+      expect(box.y).toBeGreaterThanOrEqual(-0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(vp.height + 0.5);
+      expect(box.height).toBeGreaterThanOrEqual(map.height * 0.5);
+      await expectReachable(page, "cell panel close", panel.getByRole("button", { name: ca.panel.close }));
+      await expectPinnedRowsApart(page);
+      expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
+      expect(problems).toEqual([]);
+    });
+  });
+}
