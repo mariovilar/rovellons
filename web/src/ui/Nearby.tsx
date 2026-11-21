@@ -1,11 +1,16 @@
 "use client";
+import { LocateFixedIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import type { Cells, Manifest, Season, SeasonDetail } from "@/contract/types";
 import { loadCells, loadDetail, loadManifest, loadSeason } from "@/data/bundle";
 import { bandOf, cellAt, seasonOf, valueAt, weekIndex } from "@/data/decode";
 import { distanceLabel, pushSentences, shareSentence, totalsSentence } from "@/explain/templates";
+import { cn } from "@/lib/utils";
 import { type LatLng, rankNearby } from "@/nearby/rank";
 import { ca } from "@/strings/ca";
+import { CellSwatch } from "./CellHex";
 
 // The point lives only in this component's state: never in the URL, storage, logs or a request.
 // The ranking runs locally over the loaded bundle.
@@ -38,10 +43,12 @@ const RADIUS_STEP = 5;
 const RADIUS_DEFAULT = 15;
 const NO_RESULTS: number[] = [];
 
-const BUTTON =
-  "h-9 shrink-0 rounded border px-2 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2";
-const PRIMARY = `${BUTTON} border-blue-800 bg-blue-800 text-white hover:bg-blue-900 dark:border-blue-300 dark:bg-blue-300 dark:text-neutral-950 dark:hover:bg-blue-200`;
-const SECONDARY = `${BUTTON} border-neutral-400 bg-white text-neutral-900 hover:bg-neutral-100 dark:border-neutral-500 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800`;
+
+// The folio's material for a slip over the map: the card surface inside a sepia frame with the
+// engraved inner hairline 3 px in (the double rule of the panels), square, no shadow.
+const SLIP =
+  "pointer-events-auto border border-rule-strong bg-card text-card-foreground shadow-[inset_0_0_0_3px_var(--card),inset_0_0_0_4px_var(--border)]";
+
 
 export default function Nearby({
   week,
@@ -179,71 +186,76 @@ export default function Nearby({
   const detailBroken = results !== null && results.some((r) => d && !cardDetail(r.idx));
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-2 md:right-auto md:w-80 md:justify-start md:p-2">
-      <div className="pointer-events-auto m-2 flex flex-col gap-1 self-start rounded bg-white/95 p-1.5 text-neutral-900 shadow dark:bg-neutral-900/95 dark:text-neutral-100 md:m-0">
-        <div className="flex flex-wrap gap-1">
-          <button type="button" onClick={locate} className={PRIMARY}>
+    // Docked layouts (sheet, side): an overlay on the map column, the buttons' slip at the top and
+    // the results at the bottom. Side: the results take at most three quarters of the map column's
+    // width and 60% of its height, so the ranked cells stay in view beside them. Float: in flow
+    // in the left column, the results filling what the week panel leaves.
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-2 p-2 float:justify-start float:gap-3 float:p-0">
+      <div className={cn(SLIP, "flex flex-col gap-1.5 self-start p-2 pb-1.5")}>
+        <div className="flex flex-wrap gap-1.5 short:gap-1">
+          <Button onClick={locate} className="short:h-9 short:px-2 short:text-[0.8125rem] max-[23.4rem]:h-9 max-[23.4rem]:px-3 max-[23.4rem]:text-sm">
+            <LocateFixedIcon data-icon="inline-start" className="short:hidden max-[23.4rem]:hidden" />
             {ca.nearby.button}
-          </button>
-          <button type="button" onClick={pick} className={SECONDARY}>
+          </Button>
+          <Button variant="outline" onClick={pick} className="short:h-9 short:px-2 short:text-[0.8125rem] max-[23.4rem]:h-9 max-[23.4rem]:px-3 max-[23.4rem]:text-sm">
             {ca.nearby.pick}
-          </button>
+          </Button>
         </div>
-        <p className="text-xs">{ca.nearby.privacy}</p>
+        <p className="px-0.5 text-[0.8125rem] leading-snug text-muted-foreground">{ca.nearby.privacy}</p>
       </div>
       {open && (
         <section
           aria-label={ca.nearby.title}
-          className="pointer-events-auto max-h-[60%] min-h-0 overflow-y-auto rounded-t-lg border-t bg-white p-3 text-sm text-neutral-900 shadow-lg dark:bg-neutral-900 dark:text-neutral-100 md:max-h-none md:rounded-lg md:border"
+          className={cn(
+            SLIP,
+            "flex max-h-[52%] min-h-0 flex-col overflow-y-auto overscroll-contain px-3 pt-2 pb-1",
+            "side:max-h-[60%] side:w-[min(22rem,max(75%,16rem))] float:max-h-none",
+          )}
         >
-          <div className="flex items-start justify-between gap-2">
-            <h2 className="text-base font-semibold">{ca.nearby.title}</h2>
-            <button
-              type="button"
-              onClick={close}
-              aria-label={ca.nearby.close}
-              className="-mr-1 -mt-1 h-9 w-9 shrink-0 rounded text-xl leading-none hover:bg-neutral-100 dark:hover:bg-neutral-800"
-            >
-              <span aria-hidden="true">×</span>
-            </button>
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <h2 className="text-xl short:text-lg">{ca.nearby.title}</h2>
+            <Button variant="ghost" size="icon" className="-mr-2 short:size-9" onClick={close} aria-label={ca.nearby.close}>
+              <XIcon />
+            </Button>
           </div>
-          <div className="mt-1 flex items-center gap-2">
-            <label htmlFor={radiusId} className="shrink-0 text-xs font-medium">
+          <div className="flex shrink-0 items-center gap-3">
+            <span id={radiusId} className="shrink-0 text-sm">
               {ca.nearby.radius}
-            </label>
-            <input
-              id={radiusId}
-              type="range"
+            </span>
+            <Slider
+              className="h-11 min-w-0 flex-1 short:h-9"
               min={RADIUS_MIN}
               max={RADIUS_MAX}
               step={RADIUS_STEP}
-              value={radius}
-              aria-valuetext={ca.nearby.km(radius)}
-              onChange={(e) => setRadius(Number(e.target.value))}
-              className="h-9 min-w-0 flex-1 accent-blue-700 dark:accent-blue-400"
+              value={[radius]}
+              onValueChange={([r]) => setRadius(r)}
+              thumbProps={{ "aria-labelledby": radiusId, "aria-valuetext": ca.nearby.km(radius) }}
             />
-            <output htmlFor={radiusId} className="w-12 shrink-0 text-right tabular-nums">
-              {ca.nearby.km(radius)}
-            </output>
+            <output className="w-12 shrink-0 text-right text-sm lining-nums tabular-nums">{ca.nearby.km(radius)}</output>
           </div>
           {status && (
-            <p role="status" className="mt-2">
+            <p role="status" className="shrink-0 pb-2 text-sm">
               {status}
             </p>
           )}
           {results && results.length > 0 && cells && (
             <>
               {detailNow && (!d || detailBroken) && (
-                <p role="alert" className="mt-2">
+                <p role="alert" className="shrink-0 pb-2 text-sm">
                   {ca.panel.errorDetail}
                 </p>
               )}
-              <ol aria-label={ca.nearby.results} className="mt-2 flex flex-col gap-2">
+              {/* The results: a folio list, hairline rules between the entries; the slip scrolls round them when capped. */}
+              <ol
+                aria-label={ca.nearby.results}
+                className="-mx-1 divide-y divide-border border-t border-border"
+              >
                 {results.map((r, i) => {
                   const cd = cardDetail(r.idx);
                   const pushes = cd ? pushSentences(cd.push, week) : [];
                   const findsTotal = valueAt(cells.finds_total, r.idx);
                   const effortTotal = valueAt(cells.effort_total, r.idx);
+                  const band = bandOf(r.pE4, thresholds);
                   return (
                     <li key={r.idx}>
                       <button
@@ -254,27 +266,29 @@ export default function Nearby({
                           if (waiting) setMode("ready");
                           onSelect(r.idx);
                         }}
-                        className="w-full rounded border border-neutral-300 p-2 text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-neutral-600 dark:hover:bg-neutral-800"
+                        className="flex w-full flex-col gap-1 px-1 py-2 text-left text-sm leading-snug transition-colors hover:bg-accent motion-reduce:transition-none"
                       >
-                        <span className="flex items-baseline gap-2">
-                          <span className="font-semibold tabular-nums">{ca.nearby.rank(i + 1)}</span>
-                          <span className="font-semibold">
-                            {ca.bands[bandOf(r.pE4, thresholds)]}
-                          </span>
-                          <span className="ml-auto whitespace-nowrap text-xs tabular-nums">
+                        <span className="flex items-center gap-2">
+                          {/* The rank in the serif's lining figures: the number drawn on the map. */}
+                          <span className="font-display text-xl leading-none lining-nums">{ca.nearby.rank(i + 1)}</span>
+                          <CellSwatch band={band} className="size-4 shrink-0" />
+                          <span className="font-display text-lg leading-tight">{ca.bands[band]}</span>
+                          <span className="ml-auto whitespace-nowrap text-muted-foreground lining-nums tabular-nums">
                             {distanceLabel(r.distanceKm)}
                           </span>
                         </span>
-                        {cd && (
-                          <span className="mt-1 block">{shareSentence(r.pE4, cd.lo, cd.hi)}</span>
-                        )}
-                        {pushes.map((s) => (
-                          <span key={s} className="mt-1 block text-xs">
-                            {s}
+                        {cd && <span className="block">{shareSentence(r.pE4, cd.lo, cd.hi)}</span>}
+                        {pushes.length > 0 && (
+                          <span className="block text-[0.8125rem] leading-tight">
+                            {pushes.map((s) => (
+                              <span key={s} className="block">
+                                {s}
+                              </span>
+                            ))}
                           </span>
-                        ))}
+                        )}
                         {findsTotal !== undefined && effortTotal !== undefined && (
-                          <span className="mt-1 block text-xs text-neutral-700 dark:text-neutral-300">
+                          <span className="block text-[0.8125rem] leading-tight text-muted-foreground">
                             {totalsSentence(findsTotal, effortTotal)}
                           </span>
                         )}

@@ -59,14 +59,20 @@ export const ca = {
     controls: "Tria de la setmana",
     slider: "Setmana",
     weekOf: (date: string) => `Setmana del ${date}`,
-    prev: "◀ setmana",
-    next: "setmana ▶",
+    // The arrows are drawn as icons beside the word (AR P3-1).
+    prev: "setmana",
+    next: "setmana",
     prevLabel: "Setmana anterior",
     nextLabel: "Setmana següent",
     season: "Temporada",
     seasonSpan: (season: number) => `${season}–${season + 1}`,
     labelLoading: "Carregant…",
     outsideWindow: "Fora de la finestra avaluada (setembre–desembre)",
+    // New in the 2026-11-20 redesign (labels for the season profile; owner to approve).
+    profile: (season: number) =>
+      `Perfil de la temporada ${season}–${season + 1}: quina part de les cel·les cau en cada nivell, setmana a setmana.`,
+    // Month initials under the season profile, August first (the season starts in August).
+    monthInitials: ["A", "S", "O", "N", "D", "G", "F", "M", "A", "M", "J", "J"],
   },
   legend: {
     title: "Nivell de previsió",
@@ -122,6 +128,11 @@ export const ca = {
     chartLabel: (season: number, week: string, x: string, min: string, max: string) =>
       `Gràfic de línia: previsió setmanal de la temporada ${season}–${season + 1} en aquesta cel·la, entre ${min}% i ${max}%. La setmana del ${week} és al ${x}%.`,
     chartMarker: "Setmana seleccionada",
+    // New in the 2026-11-20 redesign (the chart's notes; owner to approve).
+    chartInterval: "interval del 95%",
+    chartRecords: "setmanes amb registres de bolets",
+    chartFinds: "amb rovellons",
+    chartAbove: "Per sobre de l'escala del gràfic",
   },
   nearby: {
     button: "A prop meu",

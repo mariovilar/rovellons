@@ -9,36 +9,12 @@ import { BAND0_EDGE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 import ArchPlate from "./ArchPlate";
+import { Hex } from "./CellHex";
 
 // The map key as the folio's plates (AR P1-4, opp. 1): five arched plates on one baseline, one
 // per band, each a window of the basemap's colour holding a cell drawn in its band colour, the
 // band named under it and its fixed range in % (the manifest's band_thresholds_e4, the same for
 // every week). Then the two kinds of cell that carry no band, and what the colour means.
-
-// A pointy-top hexagon in a 100 x 100 box, the shape of a map cell.
-const HEX = "M50 3 L90.7 26.5 V73.5 L50 97 L9.3 73.5 V26.5 Z";
-
-function Hex({ fill, fillOpacity, stroke, dashed = false, className }: {
-  fill: string;
-  fillOpacity?: number;
-  stroke?: string;
-  dashed?: boolean;
-  className?: string;
-}) {
-  return (
-    <svg data-swatch="" viewBox="0 0 100 100" aria-hidden="true" focusable="false" className={className}>
-      <path
-        d={HEX}
-        fill={fill}
-        fillOpacity={fillOpacity}
-        stroke={stroke ?? "none"}
-        strokeWidth={stroke ? 1.25 : undefined}
-        strokeDasharray={dashed ? "5 3" : undefined}
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
 
 // A small entry swatch: the cell drawn on a chip of the basemap's colour (the map stays light in
 // both schemes).

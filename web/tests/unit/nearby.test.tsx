@@ -197,13 +197,35 @@ describe("Nearby", () => {
     fireEvent.click(screen.getByRole("button", { name: ca.nearby.button }));
     expect(within(await cardsList()).getAllByRole("listitem")).toHaveLength(3);
     const slider = screen.getByRole("slider", { name: ca.nearby.radius });
-    expect((slider as HTMLInputElement).value).toBe("15");
-    expect(slider.getAttribute("min")).toBe("5");
-    expect(slider.getAttribute("max")).toBe("50");
-    expect(slider.getAttribute("step")).toBe("5");
-    fireEvent.change(slider, { target: { value: "5" } });
+    expect(slider.getAttribute("aria-valuenow")).toBe("15");
+    expect(slider.getAttribute("aria-valuemin")).toBe("5");
+    expect(slider.getAttribute("aria-valuemax")).toBe("50");
+    expect(slider.getAttribute("aria-valuetext")).toBe(ca.nearby.km(15));
+    // One key step is 5 km.
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(slider.getAttribute("aria-valuenow")).toBe("20");
+    fireEvent.keyDown(slider, { key: "Home" });
     expect(screen.getByText(ca.nearby.km(5))).toBeTruthy();
     expect(within(await cardsList()).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("draws its actions as folio Buttons: one leaf action, the rest outline, icon close", async () => {
+    mockGeolocation({ latitude: PRADES.lat, longitude: PRADES.lng });
+    render(<Nearby week={LATEST} onSelect={() => {}} />);
+    const locate = screen.getByRole("button", { name: ca.nearby.button });
+    const pick = screen.getByRole("button", { name: ca.nearby.pick });
+    expect(locate.dataset.slot).toBe("button");
+    expect(locate.dataset.variant).toBe("default");
+    expect(pick.dataset.slot).toBe("button");
+    expect(pick.dataset.variant).toBe("outline");
+    fireEvent.click(locate);
+    await cardsList();
+    const close = screen.getByRole("button", { name: ca.nearby.close });
+    expect(close.dataset.slot).toBe("button");
+    expect(close.querySelector("svg")).toBeTruthy();
+    expect(close.textContent).toBe("");
+    // Only one leaf (default) button in the whole feature.
+    expect(document.querySelectorAll('[data-slot="button"][data-variant="default"]')).toHaveLength(1);
   });
 });
 

@@ -113,4 +113,34 @@ describe("CellPanel", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it("closes with a folio Button carrying an icon, not a glyph (AR P3-1)", async () => {
+    render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    const close = screen.getByRole("button", { name: ca.panel.close });
+    expect(close.dataset.slot).toBe("button");
+    expect(close.querySelector("svg")).toBeTruthy();
+    expect(close.textContent).toBe("");
+  });
+
+  it("draws the season chart on the fixed scale with the 95% ribbon once the detail is in", async () => {
+    const { container } = render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    expect(container.querySelectorAll("[data-zone]")).toHaveLength(5);
+    expect(container.querySelector("[data-ribbon]")).toBeTruthy();
+  });
+
+  it("ticks only past weeks with records, the map's rule", async () => {
+    // Fixture 2026: one record row, cell 5 in week 2 (the latest week), so no tick.
+    const first = render(<CellPanel idx={5} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    expect(first.container.querySelectorAll("[data-records]")).toHaveLength(0);
+    first.unmount();
+    const past: Season = { ...season2026, finds: [[1, 5, 1, 6], ...season2026.finds] };
+    vi.mocked(loadSeason).mockResolvedValue(past);
+    const again = render(<CellPanel idx={5} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    expect(again.container.querySelectorAll("[data-records]")).toHaveLength(1);
+    expect(again.container.querySelectorAll("[data-records][data-finds]")).toHaveLength(1);
+  });
 });

@@ -228,6 +228,8 @@ export default function Home() {
                     value={state.week}
                     onChange={setWeek}
                     labelOf={labelOf}
+                    season={labelSeason}
+                    thresholdsE4={state.manifest.band_thresholds_e4}
                   >
                     <Legend
                       thresholdsE4={state.manifest.band_thresholds_e4}

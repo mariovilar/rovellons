@@ -74,9 +74,9 @@ describe("privacy", () => {
     // The cards come from the real loaders: the detail file was fetched and read.
     expect(await within(list).findAllByText(/se n'esperen/)).not.toHaveLength(0);
     fireEvent.click(within(within(list).getAllByRole("listitem")[0]).getByRole("button"));
-    fireEvent.change(screen.getByRole("slider", { name: ca.nearby.radius }), {
-      target: { value: "30" },
-    });
+    // A radius change (three 5 km steps: 15 to 30 km).
+    const radius = screen.getByRole("slider", { name: ca.nearby.radius });
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(radius, { key: "ArrowRight" });
     await act(async () => {});
 
     // The requests are real, and none of them carries the point.

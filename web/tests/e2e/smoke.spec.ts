@@ -191,7 +191,11 @@ async function expectShortScreenReachable(page: Page): Promise<void> {
  * side column the slider once shrank to its thumb and the key to its title).
  */
 async function expectSliderAndKey(page: Page, plates: boolean): Promise<void> {
-  const slider = await page.getByRole("slider", { name: ca.week.slider }).boundingBox();
+  // The slider role sits on the thumb (Radix); the track is its root, the shadcn slider's box.
+  const slider = await page
+    .getByRole("slider", { name: ca.week.slider })
+    .locator('xpath=ancestor::*[@data-slot="slider"][1]')
+    .boundingBox();
   if (!slider) throw new Error("slider has no box");
   expect(slider.width, "slider track width").toBeGreaterThanOrEqual(120);
   if (!plates) return;
@@ -233,10 +237,11 @@ for (const vp of [
       const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
       await expect(cards.first()).toBeVisible();
       await expectShortScreenReachable(page);
-      // The results are a scroll area: the first card is brought into view inside it (no other
-      // box on the page scrolls), then it must be uncovered.
+      // The results are a scroll area: the first card is brought into view inside it, centred
+      // (no other box on the page scrolls; on the smallest screens a card is taller than the
+      // area, so it is centred rather than aligned at its top), then it must be uncovered.
       const first = cards.first().getByRole("button");
-      await first.scrollIntoViewIfNeeded();
+      await first.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await expectReachable(page, "first result card", first);
       await expectShortScreenReachable(page);
       await expectPinnedRowsApart(page);
