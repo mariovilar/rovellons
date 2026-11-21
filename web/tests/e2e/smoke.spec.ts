@@ -185,16 +185,38 @@ async function expectShortScreenReachable(page: Page): Promise<void> {
   await expectReachable(page, "attribution", page.getByRole("link", { name: ca.map.attribution.icgc[0].text }));
 }
 
+/**
+ * The week slider keeps a usable track (at least 120 px) and, with `plates`, the key shows its
+ * row of five band plates, each on screen and uncovered (Task 2 review, fix round 4: in a narrow
+ * side column the slider once shrank to its thumb and the key to its title).
+ */
+async function expectSliderAndKey(page: Page, plates: boolean): Promise<void> {
+  const slider = await page.getByRole("slider", { name: ca.week.slider }).boundingBox();
+  if (!slider) throw new Error("slider has no box");
+  expect(slider.width, "slider track width").toBeGreaterThanOrEqual(120);
+  if (!plates) return;
+  const items = page.getByRole("list", { name: ca.legend.title }).getByRole("listitem");
+  await expect(items).toHaveCount(ca.bands.length);
+  for (let band = 0; band < ca.bands.length; band++) {
+    await expectReachable(page, `band plate ${ca.bands[band]}`, items.nth(band));
+  }
+}
+
 // Short and landscape viewports (Task 2 review): the week panel's pinned rows, "a prop meu" (with
 // its results) and the basemap attribution stay on screen and uncovered, at rest and with results.
+// The slider keeps a usable track; the key's plates show in the docked side column (568x320 is a
+// 320 px phone turned; 1280x620 floats, where open results may scroll the plates out of the key
+// area, so there they are checked at rest only).
 for (const vp of [
-  { width: 844, height: 390 },
-  { width: 1280, height: 620 },
+  { width: 568, height: 320, side: true },
+  { width: 667, height: 375, side: true },
+  { width: 844, height: 390, side: true },
+  { width: 1280, height: 620, side: false },
 ]) {
   test.describe(`short ${vp.width}x${vp.height}`, () => {
-    test.use({ viewport: vp, geolocation: PRADES, permissions: ["geolocation"] });
+    test.use({ viewport: { width: vp.width, height: vp.height }, geolocation: PRADES, permissions: ["geolocation"] });
 
-    test("keeps the week controls, 'a prop meu' and the attribution reachable", async ({ page }) => {
+    test("keeps the week controls, the key, 'a prop meu' and the attribution reachable", async ({ page }) => {
       test.setTimeout(60_000);
       const problems = watch(page);
       await open(page);
@@ -203,6 +225,8 @@ for (const vp of [
       await page.getByRole("button", { name: ca.week.prevLabel }).click();
       await expect(page).toHaveURL(new RegExp(`[?&]w=${PREVIOUS_WEEK}`));
       await expectShortScreenReachable(page);
+      await expectPinnedRowsApart(page);
+      await expectSliderAndKey(page, true);
 
       // With "a prop meu" open and its results listed, the same, plus the first result card.
       await page.getByRole("button", { name: ca.nearby.button, exact: true }).click();
@@ -215,6 +239,8 @@ for (const vp of [
       await first.scrollIntoViewIfNeeded();
       await expectReachable(page, "first result card", first);
       await expectShortScreenReachable(page);
+      await expectPinnedRowsApart(page);
+      await expectSliderAndKey(page, vp.side);
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
       expect(problems).toEqual([]);
     });
@@ -270,16 +296,19 @@ async function expectPinnedRowsApart(page: Page): Promise<void> {
 // The cell panel lands on screen in every layout (Task 2 review, fix round 3: in float and side
 // a grid shorthand once pushed it into an empty row below the map). Opened from a "a prop meu"
 // card: a fixture cell is 2-3 px wide at country zoom, too small for a reliable tap. With the
-// results and the cell open, the week panel keeps its pinned rows apart and uncovered.
+// results and the cell open, the week panel keeps its pinned rows apart and uncovered, the slider
+// a usable track and the basemap attribution stays uncovered; in the docked side column the key's
+// plates still show (fix round 4).
 for (const vp of [
-  { width: 1280, height: 800 },
-  { width: 1024, height: 560 },
-  { width: 1024, height: 500 },
-  { width: 844, height: 390 },
-  { width: 667, height: 375 },
+  { width: 1280, height: 800, side: false },
+  { width: 1024, height: 560, side: false },
+  { width: 1024, height: 500, side: true },
+  { width: 844, height: 390, side: true },
+  { width: 667, height: 375, side: true },
+  { width: 568, height: 320, side: true },
 ]) {
   test.describe(`cell panel ${vp.width}x${vp.height}`, () => {
-    test.use({ viewport: vp, geolocation: PRADES, permissions: ["geolocation"] });
+    test.use({ viewport: { width: vp.width, height: vp.height }, geolocation: PRADES, permissions: ["geolocation"] });
 
     test("opens on screen, at least half the map's height, the week panel intact", async ({ page }) => {
       // Many steps (open, a week back, "a prop meu", a card, a dozen hit tests): software WebGL
@@ -305,6 +334,8 @@ for (const vp of [
       expect(box.height).toBeGreaterThanOrEqual(map.height * 0.5);
       await expectReachable(page, "cell panel close", panel.getByRole("button", { name: ca.panel.close }));
       await expectPinnedRowsApart(page);
+      await expectSliderAndKey(page, vp.side);
+      await expectReachable(page, "attribution", page.getByRole("link", { name: ca.map.attribution.icgc[0].text }));
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
       expect(problems).toEqual([]);
     });

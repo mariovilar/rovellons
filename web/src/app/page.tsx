@@ -140,19 +140,21 @@ export default function Home() {
 
   // Layout (the direction contract's first viewport): the map is full-bleed and the folio frames
   // only the controls. Three layouts (globals.css variants), one grid:
-  // - float (md, taller than 30rem): one framed plate floats over the map's bottom-left corner,
+  // - float (md, taller than 34rem): one framed plate floats over the map's bottom-left corner,
   //   under "a prop meu" in the same column;
   // - sheet (phones upright): the panel is a sheet under the map, the week controls last, in
   //   thumb reach; the column wrapper is `display: contents`, so "a prop meu" overlays the map;
   // - side (short screens, landscape phones): the panel docks as a full-height left column and
-  //   "a prop meu" overlays the map beside it, so two boxes never share a short column.
+  //   "a prop meu" overlays the map beside it, so two boxes never share a short column. The
+  //   column is 45% of the width, at least 18rem (a 568 px landscape phone needs it for a full
+  //   row of key plates) and at most 26rem.
   return (
     <main
       data-cell={selectedCell === null ? undefined : "open"}
       data-nearby={nearbyCells.length > 0 ? "open" : undefined}
       className={cn(
         "group/map grid h-[calc(100dvh-var(--header-h))] grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden",
-        "float:grid-rows-[minmax(0,1fr)] side:grid-cols-[min(26rem,45%)_minmax(0,1fr)] side:grid-rows-[minmax(0,1fr)]",
+        "float:grid-rows-[minmax(0,1fr)] side:grid-cols-[min(26rem,max(45%,18rem))_minmax(0,1fr)] side:grid-rows-[minmax(0,1fr)]",
       )}
     >
       <div className="relative col-start-1 row-start-1 min-h-0 bg-basemap side:col-start-2">
@@ -217,7 +219,7 @@ export default function Home() {
           {/* The folio's engraved frame when floating, passing the column's height limit down;
               docked (sheet, side) its boxes step aside (contents). */}
           <FolioFrame className="flex min-h-0 flex-col bg-card sheet:contents sheet:[&>div]:contents sheet:[&>svg]:hidden side:contents side:[&>div]:contents side:[&>svg]:hidden float:[&>div]:flex float:[&>div]:min-h-0 float:[&>div]:flex-col">
-            <div className="flex min-h-0 flex-col gap-3 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:gap-2 short:pt-3 float:px-5 float:pt-4 float:pb-4">
+            <div className="flex min-h-0 flex-col gap-3 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:gap-2 short:pt-3 side:short:gap-1 side:short:px-3 side:short:pt-2 side:short:pb-[max(0.5rem,env(safe-area-inset-bottom))] float:px-5 float:pt-4 float:pb-4">
               {state.kind === "ready" ? (
                 <>
                   <WeekSlider

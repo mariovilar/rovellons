@@ -78,9 +78,11 @@ export default function Legend({ thresholdsE4, expanded = true, onExpandedChange
   const detail = toggleable && !expanded ? "max-md:hidden" : undefined;
   const ranges = bandRanges(thresholdsE4);
 
+  // Low side column (landscape phones): the plates come first, the title row under them, so the
+  // plates show even when the key area is only their height (Task 2 review, fix round 4).
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex min-h-9 items-center justify-between gap-2">
+    <div className="flex flex-col gap-2.5 side:short:gap-1.5">
+      <div className="flex min-h-9 items-center justify-between gap-2 side:short:min-h-7">
         <p id={titleId} className="smallcaps font-display whitespace-nowrap text-foreground">
           {ca.legend.title}
         </p>
@@ -88,7 +90,7 @@ export default function Legend({ thresholdsE4, expanded = true, onExpandedChange
           <Button
             variant="link"
             size="sm"
-            className="-mr-2 h-9 px-2 text-sm md:hidden"
+            className="-mr-2 h-9 px-2 text-sm side:short:h-7 md:hidden"
             aria-label={ca.legend.toggle}
             aria-expanded={expanded}
             aria-controls={detailsId}
@@ -103,19 +105,24 @@ export default function Legend({ thresholdsE4, expanded = true, onExpandedChange
         )}
       </div>
 
-      <ol aria-labelledby={titleId} className="grid grid-cols-5 items-start gap-1.5 md:gap-2">
+      <ol aria-labelledby={titleId} className="grid grid-cols-5 items-start gap-1.5 side:short:order-first side:short:gap-1 md:gap-2">
         {ca.bands.map((name, band) => (
           <li key={name} className="min-w-0">
             <ArchPlate
-              className="h-auto"
+              // Side column: a lower arch (lowest, with a tighter caption, on short screens), so
+              // arch, name and range fit in the key area left between the pinned rows (about 80 px
+              // at 568x320, 176 px at 1024x500) [INF: computed, measured in Chromium].
+              className="h-auto side:short:[&>figcaption]:mt-1"
               windowClassName="bg-basemap"
-              bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%]"
+              bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%] side:px-[28%] side:pt-[18%] side:pb-[8%] side:short:px-[34%] side:short:pt-[10%] side:short:pb-[6%]"
               label={name}
               // Two lines kept for every name, so the ranges under "molt baix" and "molt alt" (which
-              // wrap) line up with the others.
-              labelClassName="min-h-[2lh] max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal min-[380px]:max-md:min-h-0"
+              // wrap) line up with the others. Upright phones from 380 px, and the low side column
+              // below md (12 px names, the column never narrower than 18rem), fit every name on one
+              // line and drop it.
+              labelClassName="min-h-[2lh] max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal min-[380px]:sheet:min-h-0 max-md:side:short:min-h-0 max-md:side:short:text-xs!"
               sublabel={ranges[band]}
-              sublabelClassName="whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm"
+              sublabelClassName="whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm max-md:side:short:text-xs!"
             >
               {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
               <Hex

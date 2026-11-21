@@ -368,7 +368,15 @@ export default function MapView({
       {/* On the map, which stays light in both schemes: map ink on the basemap's colour. */}
       {attribution.length > 0 && (
         // Floating, it stays right of the left column; from md, left of the cell panel when open.
-        <p className="absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink float:max-w-[calc(100%-29rem)] md:group-data-[cell=open]/map:right-96 md:group-data-[cell=open]/map:max-w-[max(12rem,calc(100%-53rem))]">
+        // Side layout with a cell open: at the map's top edge, clear of the cell sheet (below md)
+        // and within the strip the cell column leaves (from md) (Task 2 review, fix round 4).
+        <p
+          className={cn(
+            "absolute right-0 bottom-0 z-10 max-w-full bg-basemap/90 px-1 text-[11px] text-map-ink float:max-w-[calc(100%-29rem)]",
+            "md:group-data-[cell=open]/map:right-96 md:group-data-[cell=open]/map:max-w-[max(12rem,calc(100%-53rem))]",
+            "side:group-data-[cell=open]/map:top-0 side:group-data-[cell=open]/map:bottom-auto md:side:group-data-[cell=open]/map:max-w-[calc(100%-24rem)]! md:side:group-data-[cell=open]/map:[overflow-wrap:anywhere]",
+          )}
+        >
           {attribution.map((a, i) => (
             <span key={a.href}>
               {i > 0 && " · "}
