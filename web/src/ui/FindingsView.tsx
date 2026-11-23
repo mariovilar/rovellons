@@ -91,7 +91,8 @@ export default function FindingsView({
                 sizes="(min-width: 64rem) 17rem, (min-width: 40rem) 12rem, 15rem"
                 unoptimized
                 loading="eager"
-                className="block h-auto w-full"
+                // The folio at night: the cream paper dimmed a little on screen (display only).
+                className="block h-auto w-full dark:brightness-90"
               />
             </div>
           </FolioFrame>

@@ -123,6 +123,8 @@ describe("/troballes", () => {
     expect(caption.textContent).toContain(
       `${ca.plate.author}, ${ca.plate.work}, ${ca.plate.plate}, ${ca.plate.as} ${ca.plate.binomial}${ca.findings.plate.creditEnd}`,
     );
+    // In the dark scheme the cream paper is dimmed a little on screen; the file is unchanged.
+    expect(img.className).toMatch(/(^|\s)dark:brightness-90(\s|$)/);
     // Above the fold on desktop: not lazy-loaded.
     expect(img.getAttribute("loading")).toBe("eager");
     expect(within(figure).getByRole("link", { name: ca.findings.plate.sourceLabel }).getAttribute("href")).toBe(

@@ -17,7 +17,10 @@ export default function ReadPage({
   return (
     <main className={cn("flex-1 px-3 pt-5 pb-12 sm:px-6 sm:pt-8 sm:pb-16", width === "narrow" && "sm:pt-16")}>
       <FolioFrame className={cn("mx-auto bg-card", width === "wide" ? "max-w-[62rem]" : "max-w-[40rem]")}>
-        <div className={cn("px-4 py-8 sm:px-10 sm:py-12 lg:px-14 lg:py-14", className)}>{children}</div>
+        {/* Running text wraps "pretty": no paragraph ends on a lone word (finish review). */}
+        <div className={cn("px-4 py-8 sm:px-10 sm:py-12 lg:px-14 lg:py-14 [&_:is(p,li,dd,figcaption)]:text-pretty", className)}>
+          {children}
+        </div>
       </FolioFrame>
     </main>
   );
