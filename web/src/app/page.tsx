@@ -248,6 +248,7 @@ export default function Home() {
                     labelOf={labelOf}
                     season={labelSeason}
                     thresholdsE4={state.manifest.band_thresholds_e4}
+                    notesOpen={keyOpen}
                     plates={
                       <Legend
                         part="plates"

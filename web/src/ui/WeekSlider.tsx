@@ -8,8 +8,10 @@ import type { Season, Week } from "@/contract/types";
 import { seasonOf } from "@/data/decode";
 import { seasonJump } from "@/data/weekParam";
 import { formatDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 import SeasonProfile from "./SeasonProfile";
+import { lineBoxes, wholeLinesHeight } from "./wholeLines";
 
 // A drag shows its date at once but only reaches onChange after this pause (or on release), so
 // the map does not load and redraw every week the thumb passes over.
@@ -33,6 +35,8 @@ export interface WeekSliderProps {
   plates?: React.ReactNode;
   /** The key's notes, under the plates: they scroll when the page caps the panel's height. */
   children?: React.ReactNode;
+  /** Phones: the reader opened the key's notes; they then take their whole height and the column scrolls. */
+  notesOpen?: boolean;
 }
 
 /** First and one-past-last index in `weeks` of the season holding weeks[at]. */
@@ -45,23 +49,34 @@ function seasonSpan(weeks: string[], at: number): [number, number] {
   return [start, end];
 }
 
-/** True while a scroll area has more content below its visible part. */
-function useMoreBelow<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
+/**
+ * The key's notes viewport, in whole lines (wholeLines.ts). The notes' box gets the room the
+ * pinned rows leave; when the notes need more, the viewport ends under the last line that fits
+ * whole (height 0 when none does) and the result is true (the hairline under it takes 1 px). The
+ * box's room is measured with the viewport unbounded, since a capped panel sizes it from its
+ * content; the cap is then set on the element directly, not through React state, so the
+ * measurement never feeds on itself.
+ */
+function useWholeLines<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
-    check();
-    el.addEventListener("scroll", check, { passive: true });
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
-    ro?.observe(el);
-    for (const child of el.children) ro?.observe(child);
-    return () => {
-      el.removeEventListener("scroll", check);
-      ro?.disconnect();
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const check = () => {
+      el.style.maxHeight = "";
+      const avail = box.clientHeight - 1;
+      const over = el.scrollHeight > avail + 1;
+      if (over) el.style.maxHeight = `${wholeLinesHeight(lineBoxes(el), avail)}px`;
+      setMore(over);
     };
+    check();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    ro?.observe(box);
+    if (box.parentElement) ro?.observe(box.parentElement);
+    for (const child of el.children) ro?.observe(child);
+    return () => ro?.disconnect();
   }, []);
   return [ref, more];
 }
@@ -76,12 +91,13 @@ export default function WeekSlider({
   thresholdsE4,
   plates,
   children,
+  notesOpen = false,
 }: WeekSliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   // The draft also lives in a ref, so a release right after a drag sees it before a re-render.
   const draftRef = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [notesRef, moreNotes] = useMoreBelow<HTMLDivElement>();
+  const [notesRef, moreNotes] = useWholeLines<HTMLDivElement>();
   const onChangeRef = useRef(onChange);
 
   useEffect(() => {
@@ -186,25 +202,27 @@ export default function WeekSlider({
           {plates}
         </div>
       )}
-      {/* The key's notes: they scroll between the pinned rows. While more waits below, the last
-          visible line dissolves into the card and a sepia hairline marks the edge, so no line
-          reads as cut. */}
+      {/* The key's notes take the room the pinned rows leave. When they need more, they show
+          whole lines only, or none, and scroll; a sepia hairline right under the last whole line
+          marks the edge, so no line is ever cut or faded over the season strip (finish review).
+          Opened on a phone, or in the phone sheet under "a prop meu" results, they take their
+          whole height and the column (or the sheet) scrolls instead. */}
       {children && (
         <div
           data-more={moreNotes ? "" : undefined}
-          className="group/notes relative flex min-h-0 flex-1 flex-col float:group-data-[nearby=open]/map:hidden"
+          className={cn(
+            "group/notes flex min-h-0 flex-1 flex-col float:group-data-[nearby=open]/map:hidden nearby-sheet:flex-none",
+            notesOpen && "max-md:flex-none",
+          )}
         >
           <div
             ref={notesRef}
             data-key-scroll=""
-            className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-1 group-data-[more]/notes:[mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]"
+            className="-mx-1 min-h-0 shrink-0 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-1 group-data-[more]/notes:pb-0"
           >
             {children}
           </div>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-px bg-rule-strong group-data-[more]/notes:block"
-          />
+          <span aria-hidden="true" className="pointer-events-none hidden h-px shrink-0 bg-rule-strong group-data-[more]/notes:block" />
         </div>
       )}
       {/* The scrubber and the week buttons stay pinned at the column's foot: if the rows above

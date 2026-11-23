@@ -140,11 +140,16 @@ for (const vp of VIEWPORTS) {
       expect(x).toBeGreaterThan(0);
       expect(x).toBeLessThan(vp.width);
       const panel = page.getByRole("complementary", { name: ca.panel.title });
-      // deck.gl may not have drawn the layer on the very first frame: retry the click.
+      // deck.gl may not have drawn the layer on the very first frame: retry the click. On a
+      // phone the cell is 1-3 px wide at country zoom, about the size of this projection's
+      // rounding, so the retries walk the centre and the eight points 1 px around it.
+      const around = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+      let attempt = 0;
       await expect(async () => {
-        await page.mouse.click(x, y);
+        const [dx, dy] = around[attempt++ % around.length];
+        await page.mouse.click(x + dx, y + dy);
         await expect(panel).toBeVisible({ timeout: 1_000 });
-      }).toPass({ timeout: 15_000 });
+      }).toPass({ timeout: 20_000 });
       await expect(panel.getByText(CLICK_CELL.band, { exact: true })).toBeVisible();
       await expect(panel.getByRole("button", { name: ca.panel.close })).toBeVisible();
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
@@ -450,6 +455,61 @@ for (const vp of [
       await prev.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
       await expectReachable(page, "previous week", prev);
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
+/**
+ * The key's notes show whole lines only: every line of text (and every swatch or button) in the
+ * notes' viewport is either fully inside it or fully outside it (finish review: on a quiet week
+ * at 390x844 the share note once faded half-visible over the season strip).
+ */
+async function expectNotesWholeLines(page: Page): Promise<void> {
+  const cut = await page.locator("[data-key-scroll]").evaluate((sc) => {
+    const view = sc.getBoundingClientRect();
+    const boxes: DOMRect[] = [];
+    const walker = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent?.trim()) continue;
+      range.selectNodeContents(n);
+      boxes.push(...range.getClientRects());
+    }
+    for (const el of sc.querySelectorAll("li, svg, button")) boxes.push(el.getBoundingClientRect());
+    const cutLines: number[] = [];
+    for (const b of boxes) {
+      if (b.width <= 1 || b.height <= 1) continue;
+      const seen = Math.min(b.bottom, view.bottom) - Math.max(b.top, view.top);
+      if (seen > 0.5 && seen < b.height - 0.5) cutLines.push(Math.round(seen));
+    }
+    return cutLines;
+  });
+  expect(cut, "lines of the key's notes cut by the viewport's edge (px seen)").toEqual([]);
+}
+
+// The key's notes on a quiet week (the fixture's latest, outside the evaluated window, so the
+// week's label takes two lines) and the week before, in each layout.
+for (const vp of [
+  { width: 390, height: 844 },
+  { width: 375, height: 667 },
+  { width: 360, height: 640 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+]) {
+  test.describe(`key notes ${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test("show whole lines or none, never a cut line", async ({ page }) => {
+      const problems = watch(page);
+      await open(page);
+      await expect(page.locator("[data-week-label]")).not.toHaveAttribute("data-week-label", "loading");
+      await expectNotesWholeLines(page);
+      await page.getByRole("button", { name: ca.week.prevLabel }).click();
+      await expect(page).toHaveURL(new RegExp(`[?&]w=${PREVIOUS_WEEK}`));
+      await expect(page.locator("[data-week-label]")).not.toHaveAttribute("data-week-label", "loading");
+      await expectNotesWholeLines(page);
       expect(problems).toEqual([]);
     });
   });

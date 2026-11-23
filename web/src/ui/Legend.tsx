@@ -74,7 +74,7 @@ export default function Legend({
       <Button
         variant="link"
         size="sm"
-        className={cn("-mr-2 h-9 px-2 text-sm side:short:h-7 md:hidden", className)}
+        className={cn("-mr-2 h-9 px-2 text-sm side:short:h-7 low:h-7 md:hidden", className)}
         aria-label={ca.legend.toggle}
         aria-expanded={expanded}
         aria-controls={detailsId}
