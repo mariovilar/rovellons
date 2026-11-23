@@ -23,4 +23,15 @@ describe("error pages", () => {
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: ca.errors.backToMap }).getAttribute("href")).toBe("/");
   });
+
+  it("both pages sit in the folio frame and act through the shadcn Button", () => {
+    const { container, unmount } = render(<NotFound />);
+    expect(container.querySelectorAll("[data-ornament]")).toHaveLength(4);
+    expect(screen.getByRole("link", { name: ca.errors.backToMap }).getAttribute("data-slot")).toBe("button");
+    unmount();
+    const page = render(<PageError error={new Error("boom")} retry={vi.fn()} />);
+    expect(page.container.querySelectorAll("[data-ornament]")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: ca.errors.retry }).getAttribute("data-slot")).toBe("button");
+    expect(screen.getByRole("link", { name: ca.errors.backToMap }).getAttribute("data-slot")).toBe("button");
+  });
 });

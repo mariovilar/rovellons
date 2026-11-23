@@ -1,31 +1,27 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { ca } from "@/strings/ca";
+import ErrorLeaf from "@/ui/ErrorLeaf";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
-// Replaces the root layout when the layout itself fails, so it brings its own <html>.
+// Replaces the root layout when the layout itself fails, so it brings its own <html>, fonts and
+// body. Without the layout there is no theme provider, so this page stays in the light folio.
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <html lang="ca">
-      <body>
+    <html lang="ca" className={fontVariables}>
+      <body className="flex min-h-dvh flex-col">
         <title>{`${ca.errors.pageTitle} · ${ca.site.name}`}</title>
-        <main className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 py-6">
-          <h1 className="text-xl font-semibold">{ca.errors.pageTitle}</h1>
-          <p role="alert">{ca.errors.page}</p>
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => retry()}
-              className="h-9 rounded border border-neutral-400 px-3 text-sm font-medium"
-            >
-              {ca.errors.retry}
-            </button>
-            {/* A full page load: the root layout itself failed, so its client state is dropped. */}
+        <ErrorLeaf title={ca.errors.pageTitle} message={ca.errors.page} alert>
+          <Button type="button" onClick={() => retry()}>
+            {ca.errors.retry}
+          </Button>
+          {/* A full page load: the root layout itself failed, so its client state is dropped. */}
+          <Button asChild variant="outline">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" className="underline underline-offset-4">
-              {ca.errors.backToMap}
-            </a>
-          </div>
-        </main>
+            <a href="/">{ca.errors.backToMap}</a>
+          </Button>
+        </ErrorLeaf>
       </body>
     </html>
   );

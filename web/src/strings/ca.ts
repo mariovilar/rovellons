@@ -3,6 +3,11 @@
 // The approved sentence of /sobre ("Què és"), also the map key's share note (AR P1-4).
 const NOT_PROBABILITY = "No és la probabilitat de trobar-ne.";
 
+// The historical plate on /troballes: its Wikimedia Commons file page (public domain,
+// {{PD-old-100}}; web/public/plates/sowerby-1797-t202-lactarius-deliciosus.provenance.md).
+const PLATE_HREF =
+  "https://commons.wikimedia.org/wiki/File:Coloured_Figures_of_English_Fungi_or_Mushrooms_-_t._202.png";
+
 export const ca = {
   notProbability: NOT_PROBABILITY,
   site: {
@@ -206,6 +211,17 @@ export const ca = {
       "[GUIDE]": "Guia",
       "[ANEC]": "Anècdota",
     },
+    // New labels for the redesign (Task 4, awaiting the owner's approval): the register summary
+    // at the top of the page and the historical plate's caption.
+    register: "Registre d'hipòtesis",
+    plate: {
+      name: "Lactarius deliciosus",
+      alt: "Làmina antiga en color: quatre rovellons de barret ataronjat i zonat, un d'ells tallat pel mig.",
+      credit:
+        "James Sowerby, Coloured Figures of English Fungi or Mushrooms, làmina 202 (1797), com a Agaricus deliciosus. Domini públic.",
+      sourceLabel: "Font de la làmina (Wikimedia Commons)",
+      href: PLATE_HREF,
+    },
   },
   about: {
     title: "Sobre",
@@ -231,6 +247,11 @@ export const ca = {
       "Registres d'observacions: GBIF.org, amb llicències diverses, entre les quals CC BY-NC 4.0. DOI de cada descàrrega:",
     gbifLoading: "Carregant les referències de GBIF…",
     gbifLabel: "Referències DOI de GBIF",
+    // New credit line (Task 4, awaiting the owner's approval) for the plate on /troballes.
+    plateCredit: {
+      text: "Làmina de Troballes: James Sowerby, Coloured Figures of English Fungi or Mushrooms, làmina 202 (1797), domini públic, via Wikimedia Commons",
+      href: PLATE_HREF,
+    },
     // Mirrors the bundle's manifest.attribution (contracts/bundle/manifest.schema.json: "Data
     // sources and licences to show on the site"), whose strings are English; GBIF is gbifText.
     // When the bundle adds a source, add its Catalan line here. The basemap lines match the map.

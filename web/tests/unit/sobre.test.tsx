@@ -51,6 +51,50 @@ describe("/sobre", () => {
     expect(screen.getByText(ca.about.gbifText)).toBeTruthy();
   });
 
+  it("keeps every line of prose within a 65ch measure (AR P2-3)", () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<SobrePage />);
+    const main = screen.getByRole("main");
+    const measure = (el: Element): number | undefined => {
+      for (let e: Element | null = el; e && e !== main.parentElement; e = e.parentElement) {
+        const m = /(?:^|\s)max-w-\[(\d+)ch\]/.exec(e.getAttribute("class") ?? "");
+        if (m) return Number(m[1]);
+      }
+      return undefined;
+    };
+    const prose = main.querySelectorAll("p, li");
+    expect(prose.length).toBeGreaterThan(5);
+    for (const el of prose) {
+      const ch = measure(el);
+      expect(ch, el.textContent ?? "").toBeDefined();
+      expect(ch).toBeLessThanOrEqual(65);
+    }
+  });
+
+  it("merges the credits into one list that still holds every GBIF DOI and the plate (AR P3-4)", async () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<SobrePage />);
+    const credits = screen.getByRole("list", { name: ca.about.attributionHeading });
+    const section = credits.closest("section")!;
+    // One list of credits in the section: every other list is nested inside it.
+    for (const list of section.querySelectorAll("ul, ol")) {
+      expect(list === credits || credits.contains(list)).toBe(true);
+    }
+    expect(within(credits).getByText(ca.about.gbifText)).toBeTruthy();
+    for (const item of ca.about.attribution) {
+      expect(within(credits).getByRole("link", { name: item.text }).getAttribute("href")).toBe(item.href);
+    }
+    const dois = await within(credits).findByRole("list", { name: ca.about.gbifLabel });
+    for (const doi of manifest.gbif_dois) {
+      expect(within(dois).getByRole("link", { name: `https://doi.org/${doi}` }).getAttribute("href")).toBe(
+        `https://doi.org/${doi}`,
+      );
+    }
+    expect(within(credits).getByRole("link", { name: ca.about.plateCredit.text }).getAttribute("href")).toBe(
+      ca.findings.plate.href,
+    );
+  });
+
   it("says the value is an expected share, not a probability", () => {
     vi.mocked(loadManifest).mockResolvedValue(manifest);
     render(<SobrePage />);

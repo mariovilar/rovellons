@@ -1,58 +1,97 @@
 import type { Metadata } from "next";
+import { Separator } from "@/components/ui/separator";
 import { ca } from "@/strings/ca";
+import { FolioRule, StarKnot } from "@/ui/FolioFrame";
+import ReadPage from "@/ui/ReadPage";
 import GbifDois from "./GbifDois";
 
 export const metadata: Metadata = {
   title: ca.about.title,
 };
 
-const sectionClass = "flex flex-col gap-2";
-const headingClass = "text-base font-semibold";
+// The about page as a folio leaf (spec §6): each section is one row, its heading in the margin
+// column and its text beside it, the two divided by a sepia rule from lg up; rows are divided by
+// hairlines. Prose keeps a 65ch measure (AR P2-3); the credits are one list, GBIF and its DOIs
+// first (AR P3-4). Copy is approved; only the structure changed.
+const linkClass = "text-primary underline decoration-1 underline-offset-4 hover:decoration-2";
+const itemClass = "flex gap-3";
+const marker = <StarKnot size={10} className="mt-[0.55em]" />;
+
+function Row({ id, heading, children }: { id: string; heading: string; children: React.ReactNode }) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid gap-y-3 py-8 lg:grid-cols-[12rem_auto_minmax(0,1fr)] lg:gap-x-8 lg:py-10"
+    >
+      <h2 id={id} className="text-2xl">
+        {heading}
+      </h2>
+      <Separator orientation="vertical" className="hidden lg:block" />
+      <div className="flex max-w-[65ch] flex-col gap-3 font-text text-[1.125rem] leading-[1.6] lg:text-lg">
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export default function SobrePage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
-      <h1 className="text-xl font-semibold">{ca.about.heading}</h1>
+    <ReadPage>
+      <div className="flex flex-col gap-4 pb-6">
+        <h1 className="text-4xl lg:text-[3rem] lg:leading-[1.05]">{ca.about.heading}</h1>
+        <FolioRule />
+      </div>
+      <Separator variant="strong" />
+      <Separator className="mt-[3px]" />
 
-      <section className={sectionClass}>
-        <h2 className={headingClass}>{ca.about.whatHeading}</h2>
+      <Row id="about-what" heading={ca.about.whatHeading}>
         <p>{ca.about.what}</p>
         <p>
-          <a href="/docs/model-card/" className="underline underline-offset-4">
+          <a href="/docs/model-card/" className={`font-display ${linkClass}`}>
             {ca.about.modelCard}
           </a>
         </p>
-      </section>
+      </Row>
+      <Separator />
 
-      <section className={sectionClass}>
-        <h2 className={headingClass}>{ca.about.limitsHeading}</h2>
-        <ul className="list-disc space-y-1 pl-5">
+      <Row id="about-limits" heading={ca.about.limitsHeading}>
+        <ul className="flex flex-col gap-2">
           {ca.about.limits.map((limit) => (
-            <li key={limit}>{limit}</li>
+            <li key={limit} className={itemClass}>
+              {marker}
+              <span>{limit}</span>
+            </li>
           ))}
         </ul>
-      </section>
+      </Row>
+      <Separator />
 
-      <section className={sectionClass}>
-        <h2 className={headingClass}>{ca.about.disclaimersHeading}</h2>
+      <Row id="about-disclaimers" heading={ca.about.disclaimersHeading}>
         {ca.about.disclaimers.map((text) => (
           <p key={text}>{text}</p>
         ))}
-      </section>
+      </Row>
+      <Separator />
 
-      <section className={sectionClass}>
-        <h2 className={headingClass}>{ca.about.attributionHeading}</h2>
-        <GbifDois />
-        <ul className="list-disc space-y-1 pl-5">
+      <Row id="about-credits" heading={ca.about.attributionHeading}>
+        <ul aria-labelledby="about-credits" className="flex flex-col gap-2.5 text-base leading-normal lg:text-[1.0625rem]">
+          <GbifDois marker={marker} className={itemClass} />
           {ca.about.attribution.map((item) => (
-            <li key={item.text} className="break-words">
-              <a href={item.href} className="underline underline-offset-4">
+            <li key={item.text} className={itemClass}>
+              {marker}
+              <a href={item.href} className={`min-w-0 break-words ${linkClass}`}>
                 {item.text}
               </a>
             </li>
           ))}
+          <li className={itemClass}>
+            {marker}
+            <a href={ca.about.plateCredit.href} className={`min-w-0 break-words ${linkClass}`}>
+              {ca.about.plateCredit.text}
+            </a>
+          </li>
         </ul>
-      </section>
-    </main>
+      </Row>
+    </ReadPage>
   );
 }
