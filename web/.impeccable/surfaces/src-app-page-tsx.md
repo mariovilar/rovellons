@@ -19,6 +19,6 @@ STORY: The visitor sees this week's map at once, reads the band on the arched ke
 
 FIRST VIEWPORT: One-row header (etched zoned-cap mark, "Rovellons" in the serif, nav). The full-bleed map fills the rest; a framed folio panel holds the week heading, the five arched band plates with their ranges, and the dotted season line — bottom-left on desktop, a bottom sheet under the thumb on phones. "A prop meu" is the one leaf-green button.
 
-FORM: botanical folio, the owner's choice on the decision page (a declined challenger adopted; catalog id editorial-sequence-montage-botanical-folio-season); seed 84c56d51. Kept raises: the selected cell ringed and brightest; one action colour on pressables; one fixed scale everywhere.
+FORM: botanical folio, the owner's choice on the decision page (a declined challenger adopted; catalog id editorial-sequence-montage-botanical-folio-season); seed:73001e00718f9a46. Kept raises: the selected cell ringed and brightest; one action colour on pressables; one fixed scale everywhere.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
