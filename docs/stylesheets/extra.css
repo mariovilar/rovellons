@@ -805,6 +805,11 @@ body {
   min-width: 0;
 }
 
+/* An ID never breaks inside ("H1"); the first column still wraps between words. */
+.md-typeset table:not([class]) td:first-child {
+  overflow-wrap: normal;
+}
+
 .md-typeset table:not([class]) {
   font-size: 0.78rem;
   line-height: 1.45;

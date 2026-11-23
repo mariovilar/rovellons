@@ -130,6 +130,11 @@ async function register(page: Page) {
       status: status.getBoundingClientRect().width,
       first: ths[0].getBoundingClientRect().width,
       thirdLeft: ths[2].getBoundingClientRect().left,
+      idLines: (() => {
+        const range = document.createRange();
+        range.selectNodeContents(t.querySelector("tbody td") as Node);
+        return new Set([...range.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size;
+      })(),
       cue: (css.backgroundImage.match(/linear-gradient/g) ?? []).length,
       attach: css.backgroundAttachment,
     };
@@ -157,6 +162,7 @@ test.describe("docs tables", () => {
     expect(r.status, "status column").toBeGreaterThanOrEqual(120);
     // The narrow ID column stays narrow, so the evidence column starts on screen.
     expect(r.first, "ID column").toBeLessThanOrEqual(72);
+    expect(r.idLines, "an ID on one line").toBe(1);
     expect(r.thirdLeft, "evidence column's left edge").toBeLessThan(390 - 60);
     // Scroll shadows: covers that scroll with the content over shades fixed to the edges.
     expect(r.cue).toBeGreaterThanOrEqual(4);
