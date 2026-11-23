@@ -5,6 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { ca } from "@/strings/ca";
 import FindingCard, { type FindingCardData } from "./FindingCard";
 import FolioFrame, { FolioRule } from "./FolioFrame";
+import PlateCredit from "./PlateCredit";
 import ReadPage from "./ReadPage";
 
 export type FindingItem = FindingCardData & {
@@ -89,13 +90,16 @@ export default function FindingsView({
                 alt={ca.findings.plate.alt}
                 sizes="(min-width: 64rem) 17rem, (min-width: 40rem) 12rem, 15rem"
                 unoptimized
+                loading="eager"
                 className="block h-auto w-full"
               />
             </div>
           </FolioFrame>
           <figcaption className="mt-3 flex flex-col items-center gap-1 text-center leading-snug">
             <span className="latin text-xl">{ca.findings.plate.name}</span>
-            <span className="font-text text-sm text-muted-foreground">{ca.findings.plate.credit}</span>
+            <span className="font-text text-sm text-muted-foreground">
+              <PlateCredit end={ca.findings.plate.creditEnd} />
+            </span>
             <a
               href={ca.findings.plate.href}
               className="font-display text-sm text-primary underline decoration-1 underline-offset-4 hover:decoration-2"

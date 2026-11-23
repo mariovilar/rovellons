@@ -13,6 +13,10 @@ import SobrePage from "@/app/sobre/page";
 const FIXTURE = path.resolve(__dirname, "../../fixtures/bundle");
 const manifest = JSON.parse(readFileSync(path.join(FIXTURE, "manifest.json"), "utf8")) as Manifest;
 
+// The "Què és" paragraph by its whole text (its hyphenated word sits in its own span).
+const whatParagraph = () =>
+  screen.getByText((_, el) => el?.tagName === "P" && el.textContent === ca.about.what);
+
 afterEach(() => {
   cleanup();
   vi.mocked(loadManifest).mockReset();
@@ -90,14 +94,37 @@ describe("/sobre", () => {
         `https://doi.org/${doi}`,
       );
     }
-    expect(within(credits).getByRole("link", { name: ca.about.plateCredit.text }).getAttribute("href")).toBe(
-      ca.findings.plate.href,
+    const plate = [...credits.querySelectorAll("a")].find((a) => a.getAttribute("href") === ca.about.plateCredit.href)!;
+    expect(plate).toBeTruthy();
+    expect(plate.textContent).toBe(
+      `${ca.about.plateCredit.lead} ${ca.plate.author}, ${ca.plate.work}, ${ca.plate.plate}, ${ca.plate.as} ${ca.plate.binomial}${ca.about.plateCredit.end}`,
     );
+    // Latin names in the folio's italic, the work's title in italic.
+    expect(plate.querySelector(".latin")?.textContent).toBe(ca.plate.binomial);
+    expect(plate.querySelector("i")?.textContent).toBe(ca.plate.work);
+  });
+
+  it("keeps hyphenated words whole at the line end (trobar-ne), the copy unchanged", () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<SobrePage />);
+    const what = whatParagraph();
+    const whole = [...what.querySelectorAll(".whitespace-nowrap")].map((e) => e.textContent);
+    expect(whole).toContain("trobar-ne.");
+    expect(what.textContent).toBe(ca.about.what);
+  });
+
+  it("sets one ornament under the heading, as /troballes", () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    render(<SobrePage />);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const block = h1.parentElement!;
+    // The heading's block holds the ornamental rule; nothing else follows it before the first row.
+    expect(block.nextElementSibling?.tagName).toBe("SECTION");
   });
 
   it("says the value is an expected share, not a probability", () => {
     vi.mocked(loadManifest).mockResolvedValue(manifest);
     render(<SobrePage />);
-    expect(screen.getByText(ca.about.what).textContent).toContain("proporció esperada");
+    expect(whatParagraph().textContent).toContain("proporció esperada");
   });
 });

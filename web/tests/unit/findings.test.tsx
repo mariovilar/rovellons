@@ -116,7 +116,15 @@ describe("/troballes", () => {
     expect(src).toMatch(/^\/plates\/[a-z0-9-]+\.webp$/);
     const figure = img.closest("figure")!;
     const caption = figure.querySelector("figcaption")!;
-    expect(caption.querySelector(".latin")?.textContent).toBe(ca.findings.plate.name);
+    const latin = [...caption.querySelectorAll(".latin")].map((e) => e.textContent);
+    expect(latin).toEqual([ca.findings.plate.name, ca.plate.binomial]);
+    // The credit: the work's title in italic, Sowerby's binomial in the Latin italic.
+    expect(caption.querySelector("i")?.textContent).toBe(ca.plate.work);
+    expect(caption.textContent).toContain(
+      `${ca.plate.author}, ${ca.plate.work}, ${ca.plate.plate}, ${ca.plate.as} ${ca.plate.binomial}${ca.findings.plate.creditEnd}`,
+    );
+    // Above the fold on desktop: not lazy-loaded.
+    expect(img.getAttribute("loading")).toBe("eager");
     expect(within(figure).getByRole("link", { name: ca.findings.plate.sourceLabel }).getAttribute("href")).toBe(
       ca.findings.plate.href,
     );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Separator } from "@/components/ui/separator";
 import { ca } from "@/strings/ca";
 import { FolioRule, StarKnot } from "@/ui/FolioFrame";
+import PlateCredit from "@/ui/PlateCredit";
 import ReadPage from "@/ui/ReadPage";
 import GbifDois from "./GbifDois";
 
@@ -16,6 +17,20 @@ export const metadata: Metadata = {
 const linkClass = "text-primary underline decoration-1 underline-offset-4 hover:decoration-2";
 const itemClass = "flex gap-3";
 const marker = <StarKnot size={10} className="mt-[0.55em]" />;
+
+// Approved copy, unchanged: words with an inner hyphen ("trobar-ne.") are kept whole so the line
+// never breaks at their own hyphen; everything else renders as is.
+function KeepHyphenated({ text }: { text: string }) {
+  return text.split(/(\S+-\S+)/).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 function Row({ id, heading, children }: { id: string; heading: string; children: React.ReactNode }) {
   return (
@@ -41,11 +56,11 @@ export default function SobrePage() {
         <h1 className="text-4xl lg:text-[3rem] lg:leading-[1.05]">{ca.about.heading}</h1>
         <FolioRule />
       </div>
-      <Separator variant="strong" />
-      <Separator className="mt-[3px]" />
 
       <Row id="about-what" heading={ca.about.whatHeading}>
-        <p>{ca.about.what}</p>
+        <p>
+          <KeepHyphenated text={ca.about.what} />
+        </p>
         <p>
           <a href="/docs/model-card/" className={`font-display ${linkClass}`}>
             {ca.about.modelCard}
@@ -87,7 +102,7 @@ export default function SobrePage() {
           <li className={itemClass}>
             {marker}
             <a href={ca.about.plateCredit.href} className={`min-w-0 break-words ${linkClass}`}>
-              {ca.about.plateCredit.text}
+              <PlateCredit lead={ca.about.plateCredit.lead} end={ca.about.plateCredit.end} />
             </a>
           </li>
         </ul>

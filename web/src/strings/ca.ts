@@ -8,8 +8,20 @@ const NOT_PROBABILITY = "No és la probabilitat de trobar-ne.";
 const PLATE_HREF =
   "https://commons.wikimedia.org/wiki/File:Coloured_Figures_of_English_Fungi_or_Mushrooms_-_t._202.png";
 
+// The plate's credit in parts, shared by its caption and the /sobre credits, so the work title
+// and the Latin binomial can be set in italic (src/ui/PlateCredit.tsx). Reads: "James Sowerby,
+// Coloured Figures of English Fungi or Mushrooms, làmina 202 (1797), com a Agaricus deliciosus".
+const PLATE_CREDIT = {
+  author: "James Sowerby",
+  work: "Coloured Figures of English Fungi or Mushrooms",
+  plate: "làmina 202 (1797)",
+  as: "com a",
+  binomial: "Agaricus deliciosus",
+};
+
 export const ca = {
   notProbability: NOT_PROBABILITY,
+  plate: PLATE_CREDIT,
   site: {
     name: "Rovellons",
     description: "Previsió setmanal de la brotada de rovellons a Catalunya.",
@@ -217,8 +229,9 @@ export const ca = {
     plate: {
       name: "Lactarius deliciosus",
       alt: "Làmina antiga en color: quatre rovellons de barret ataronjat i zonat, un d'ells tallat pel mig.",
-      credit:
-        "James Sowerby, Coloured Figures of English Fungi or Mushrooms, làmina 202 (1797), com a Agaricus deliciosus. Domini públic.",
+      // Caption: PLATE_CREDIT's parts (src/ui/PlateCredit.tsx sets the work in italic and the
+      // binomial in the `latin` italic), then this ending.
+      creditEnd: ". Domini públic.",
       sourceLabel: "Font de la làmina (Wikimedia Commons)",
       href: PLATE_HREF,
     },
@@ -248,8 +261,10 @@ export const ca = {
     gbifLoading: "Carregant les referències de GBIF…",
     gbifLabel: "Referències DOI de GBIF",
     // New credit line (Task 4, awaiting the owner's approval) for the plate on /troballes.
+    // Read as: lead, PLATE_CREDIT's parts (src/ui/PlateCredit.tsx), end.
     plateCredit: {
-      text: "Làmina de Troballes: James Sowerby, Coloured Figures of English Fungi or Mushrooms, làmina 202 (1797), domini públic, via Wikimedia Commons",
+      lead: "Làmina de Troballes:",
+      end: "; domini públic, via Wikimedia Commons",
       href: PLATE_HREF,
     },
     // Mirrors the bundle's manifest.attribution (contracts/bundle/manifest.schema.json: "Data
