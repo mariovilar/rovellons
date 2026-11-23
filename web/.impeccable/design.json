@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-23T17:44:38Z",
+  "title": "Design System: Rovellons",
+  "extensions": {
+    "colorMeta": {
+      "plate-cream": {
+        "role": "neutral",
+        "displayName": "Plate Cream",
+        "canonical": "oklch(95.9% 0.016 86)",
+        "tonalRamp": [
+          "#181612",
+          "#36322a",
+          "#565249",
+          "#78746a",
+          "#9c988e",
+          "#c2bdb3",
+          "#e0ded8",
+          "#f4f1ec"
+        ]
+      },
+      "card-cream": {
+        "role": "neutral",
+        "displayName": "Card Cream",
+        "canonical": "oklch(98.0% 0.010 87)",
+        "tonalRamp": [
+          "#171614",
+          "#35332d",
+          "#55524d",
+          "#77746e",
+          "#9b9892",
+          "#c0bdb7",
+          "#dfdeda",
+          "#f3f2ee"
+        ]
+      },
+      "graphite-ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "oklch(28.5% 0.006 92)",
+        "tonalRamp": [
+          "#161615",
+          "#343330",
+          "#54524f",
+          "#757471",
+          "#999894",
+          "#bfbeba",
+          "#dededc",
+          "#f2f2f0"
+        ]
+      },
+      "muted-sepia": {
+        "role": "neutral",
+        "displayName": "Muted Sepia",
+        "canonical": "oklch(48.0% 0.017 71)",
+        "tonalRamp": [
+          "#191512",
+          "#393129",
+          "#595148",
+          "#7b736a",
+          "#9f978d",
+          "#c5bcb2",
+          "#e2ddd8",
+          "#f6f1ec"
+        ]
+      },
+      "sepia-rule": {
+        "role": "neutral",
+        "displayName": "Sepia Rule",
+        "canonical": "oklch(60.1% 0.036 76)",
+        "tonalRamp": [
+          "#1b150d",
+          "#3d301e",
+          "#5e503c",
+          "#81725d",
+          "#a59680",
+          "#cbbba5",
+          "#e5ddd1",
+          "#f9f0e5"
+        ]
+      },
+      "sepia-hairline": {
+        "role": "neutral",
+        "displayName": "Sepia Hairline",
+        "canonical": "oklch(85.2% 0.035 85)",
+        "tonalRamp": [
+          "#1a150d",
+          "#3b311e",
+          "#5c513c",
+          "#7e735d",
+          "#a29780",
+          "#c8bca5",
+          "#e3ddd1",
+          "#f7f1e5"
+        ]
+      },
+      "parchment-tint": {
+        "role": "neutral",
+        "displayName": "Parchment Tint",
+        "canonical": "oklch(92.1% 0.024 86)",
+        "tonalRamp": [
+          "#181610",
+          "#383225",
+          "#595243",
+          "#7b7465",
+          "#9f9888",
+          "#c5bdad",
+          "#e2ded5",
+          "#f5f1e9"
+        ]
+      },
+      "sage-tint": {
+        "role": "tertiary",
+        "displayName": "Sage Tint",
+        "canonical": "oklch(92.0% 0.022 133)",
+        "tonalRamp": [
+          "#141712",
+          "#2f352a",
+          "#4e5549",
+          "#70776a",
+          "#939b8d",
+          "#b8c1b3",
+          "#dbe0d8",
+          "#eff3ec"
+        ]
+      },
+      "leaf-green": {
+        "role": "primary",
+        "displayName": "Leaf Green",
+        "canonical": "oklch(43.8% 0.076 152)",
+        "tonalRamp": [
+          "#071b0d",
+          "#0a3d1f",
+          "#2e5e3d",
+          "#51815f",
+          "#74a681",
+          "#99cca6",
+          "#cce6d2",
+          "#e0fae6"
+        ]
+      },
+      "signal-red": {
+        "role": "tertiary",
+        "displayName": "Signal Red",
+        "canonical": "oklch(46.5% 0.147 25)",
+        "tonalRamp": [
+          "#300304",
+          "#6b0002",
+          "#932325",
+          "#bb4a46",
+          "#e57069",
+          "#ff958d",
+          "#ffccc6",
+          "#ffdfd9"
+        ]
+      },
+      "band-0": {
+        "role": "secondary",
+        "displayName": "Band 0, pale saffron",
+        "canonical": "oklch(83.9% 0.054 72)",
+        "tonalRamp": [
+          "#1e1408",
+          "#442e10",
+          "#654e30",
+          "#896f51",
+          "#ae9374",
+          "#d4b998",
+          "#eadccb",
+          "#feefdf"
+        ]
+      },
+      "band-0-edge": {
+        "role": "secondary",
+        "displayName": "Band 0 edge",
+        "canonical": "oklch(60.1% 0.091 69)",
+        "tonalRamp": [
+          "#231100",
+          "#502700",
+          "#73480c",
+          "#976a35",
+          "#bd8e59",
+          "#e5b37d",
+          "#f3d9bf",
+          "#ffedd2"
+        ]
+      },
+      "band-1": {
+        "role": "secondary",
+        "displayName": "Band 1, saffron-rust",
+        "canonical": "oklch(56.5% 0.110 59)",
+        "tonalRamp": [
+          "#270e00",
+          "#591e00",
+          "#7e4000",
+          "#a36329",
+          "#ca874f",
+          "#f3ac74",
+          "#fbd6bb",
+          "#ffeace"
+        ]
+      },
+      "band-2": {
+        "role": "secondary",
+        "displayName": "Band 2",
+        "canonical": "oklch(49.5% 0.126 48)",
+        "tonalRamp": [
+          "#2b0a00",
+          "#611100",
+          "#873700",
+          "#ae5a2a",
+          "#d67e4f",
+          "#ffa474",
+          "#ffd2bb",
+          "#ffe6ce"
+        ]
+      },
+      "band-3": {
+        "role": "secondary",
+        "displayName": "Band 3",
+        "canonical": "oklch(42.5% 0.124 39)",
+        "tonalRamp": [
+          "#2c0900",
+          "#630c00",
+          "#893414",
+          "#b05739",
+          "#d97b5c",
+          "#ffa181",
+          "#ffd1c0",
+          "#ffe5d3"
+        ]
+      },
+      "band-4": {
+        "role": "secondary",
+        "displayName": "Band 4, deep rust",
+        "canonical": "oklch(35.5% 0.109 33)",
+        "tonalRamp": [
+          "#2a0a05",
+          "#5e1405",
+          "#843828",
+          "#ab5a49",
+          "#d27e6c",
+          "#fba490",
+          "#ffd2c7",
+          "#ffe5db"
+        ]
+      },
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Walnut Night ground",
+        "canonical": "oklch(21.7% 0.018 63)",
+        "tonalRamp": [
+          "#191512",
+          "#3a3129",
+          "#5a5148",
+          "#7d726a",
+          "#a1968d",
+          "#c7bbb2",
+          "#e3ddd8",
+          "#f6f1ec"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Cream Ink",
+        "canonical": "oklch(92.0% 0.026 87)",
+        "tonalRamp": [
+          "#19160f",
+          "#383224",
+          "#595243",
+          "#7b7464",
+          "#9f9887",
+          "#c5bdac",
+          "#e2ded5",
+          "#f5f1e8"
+        ]
+      },
+      "night-leaf": {
+        "role": "primary",
+        "displayName": "Night Leaf Green",
+        "canonical": "oklch(74.1% 0.100 150)",
+        "tonalRamp": [
+          "#021c09",
+          "#004013",
+          "#206133",
+          "#458554",
+          "#69aa77",
+          "#8fd09b",
+          "#c8e8cd",
+          "#dbfce0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "h1 of Read pages; EB Garamond 500."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "h2."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h3 and entry titles."
+      },
+      "read-body": {
+        "displayName": "Read body",
+        "purpose": "Findings and about text, measure 65ch."
+      },
+      "latin-name": {
+        "displayName": "Latin name",
+        "purpose": "Binomials in the serif italic."
+      },
+      "ui": {
+        "displayName": "UI",
+        "purpose": "Map controls and numbers, Atkinson Hyperlegible Next."
+      },
+      "ui-small": {
+        "displayName": "UI small",
+        "purpose": "Status line and map notes, tabular lining figures."
+      },
+      "small-caps-label": {
+        "displayName": "Small-caps label",
+        "purpose": "Synthetic small capitals for stage, key labels and stamps; never an eyebrow."
+      }
+    },
+    "shadows": [
+      {
+        "name": "engraved-panel-edge",
+        "value": "inset 0 3px 0 var(--card), inset 0 4px 0 var(--border)",
+        "purpose": "Inner hairline of a bottom sheet or docked panel, 3px inside the strong outer border."
+      },
+      {
+        "name": "floating-panel",
+        "value": "inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--border)",
+        "purpose": "Double-hairline interior of the floating week panel (with a 1px sepia-rule border)."
+      },
+      {
+        "name": "week-thumb-ring",
+        "value": "0 0 0 1px var(--primary)",
+        "purpose": "Outer ring of the week scrubber handle, over a 3px card-coloured border."
+      }
+    ],
+    "motion": [
+      {
+        "name": "chevron-turn",
+        "value": "transform 200ms ease-out",
+        "purpose": "The key details toggle rotates; none under prefers-reduced-motion."
+      },
+      {
+        "name": "state-transition",
+        "value": "color, background-color, border-color, box-shadow (Tailwind default timing)",
+        "purpose": "Buttons and links; none under reduced motion."
+      },
+      {
+        "name": "sheet-slide",
+        "value": "tw-animate-css slide and fade",
+        "purpose": "Menu sheet; animation none under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "nav",
+        "value": "45rem"
+      },
+      {
+        "name": "float",
+        "value": "min-width 48rem and min-height 45.01rem"
+      },
+      {
+        "name": "side",
+        "value": "min-width 33rem and max-height 45rem"
+      },
+      {
+        "name": "sheet",
+        "value": "max-width 47.99rem and min-height 45.01rem, or max-width 32.99rem"
+      },
+      {
+        "name": "short",
+        "value": "max-height 30rem"
+      },
+      {
+        "name": "low",
+        "value": "max-height 40rem, or max-width 47.99rem and max-height 50rem"
+      },
+      {
+        "name": "narrow-phone",
+        "value": "23.4rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled leaf green with an engraved inset hairline; the colour of what can be pressed.",
+      "html": "<button class=\"ds-btn-primary\">Veure la setmana</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;background:#2e5e3d;color:#fbf8f1;border:1px solid transparent;border-radius:3px;font:500 0.9375rem/1 \"Atkinson Hyperlegible Next\",Arial,sans-serif;outline:1px solid rgba(251,248,241,.7);outline-offset:-4px;cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:rgba(46,94,61,.9)}.ds-btn-primary:focus-visible{box-shadow:0 0 0 2px #f6f1e6,0 0 0 4px #2e5e3d}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Sepia frame with an inner hairline; leaf green on hover.",
+      "html": "<button class=\"ds-btn-outline\">Més informació</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;background:#fbf8f1;color:#2b2a27;border:1px solid #8d7e69;border-radius:3px;font:500 0.9375rem/1 \"Atkinson Hyperlegible Next\",Arial,sans-serif;outline:1px solid #d9cdb5;outline-offset:-4px;cursor:pointer;transition:color .15s,border-color .15s}.ds-btn-outline:hover{border-color:#2e5e3d;color:#2e5e3d}.ds-btn-outline:focus-visible{box-shadow:0 0 0 2px #f6f1e6,0 0 0 4px #2e5e3d}"
+    },
+    {
+      "name": "Status Stamp",
+      "kind": "chip",
+      "refersTo": "badge-status",
+      "description": "The verdict of a tested hypothesis: double ink frame, letter-spaced serif capitals.",
+      "html": "<span class=\"ds-stamp\">Confirmada</span>",
+      "css": ".ds-stamp{display:inline-flex;padding:4px 10px;border:3px double #2b2a27;border-radius:1px;color:#2b2a27;font:500 0.875rem/1 \"EB Garamond\",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}"
+    },
+    {
+      "name": "Conjecture Stamp",
+      "kind": "chip",
+      "refersTo": "badge-conjecture",
+      "description": "The same stamp with a dashed sepia frame: the folio mark for not tested.",
+      "html": "<span class=\"ds-conjecture\">Conjectura</span>",
+      "css": ".ds-conjecture{display:inline-flex;padding:4px 10px;border:3px dashed #8d7e69;border-radius:1px;color:#645c53;font:500 0.875rem/1 \"EB Garamond\",Georgia,serif;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}"
+    },
+    {
+      "name": "Folio Frame",
+      "kind": "card",
+      "refersTo": "folio-frame",
+      "description": "Two hairlines with a 3px gap on card cream; star knots on the corners in the build.",
+      "html": "<div class=\"ds-frame\"><div class=\"ds-frame-in\"><h3>Lactarius deliciosus</h3><p>Text in the serif at reading size.</p></div></div>",
+      "css": ".ds-frame{position:relative;max-width:22rem;padding:3px;border:1px solid #8d7e69;background:#fbf8f1;color:#2b2a27;font-family:\"EB Garamond\",Georgia,serif}.ds-frame-in{border:1px solid #d9cdb5;padding:16px}.ds-frame h3{margin:0 0 8px;font-size:1.44rem;font-weight:500;font-style:italic}.ds-frame p{margin:0;font-size:1.125rem;line-height:1.6}"
+    },
+    {
+      "name": "Arch Plate",
+      "kind": "custom",
+      "refersTo": "arch-plate",
+      "description": "Arched-top plate: outer sepia rule, 3px gap, inner hairline window; label in small capitals, sublabel in italic. The selected plate turns leaf green.",
+      "html": "<figure class=\"ds-plate\"><div class=\"ds-arch\"><div class=\"ds-arch-in\"></div></div><figcaption><span class=\"ds-plate-label\">Molt alt</span><span class=\"ds-plate-sub\">sublabel</span></figcaption></figure>",
+      "css": ".ds-plate{display:flex;flex-direction:column;align-items:center;width:96px;margin:0;font-family:\"EB Garamond\",Georgia,serif}.ds-arch{position:relative;width:100%;height:120px;border:1px solid #8d7e69;border-radius:9999px 9999px 0 0}.ds-arch-in{position:absolute;inset:3px;border:1px solid #d9cdb5;border-radius:9999px 9999px 0 0;background:#f8f4f0}.ds-arch-in::after{content:\"\";position:absolute;left:50%;bottom:14%;width:34px;height:30px;transform:translateX(-50%);background:#691f10;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}.ds-plate figcaption{display:flex;flex-direction:column;align-items:center;margin-top:8px;text-align:center;line-height:1.2}.ds-plate-label{font-size:.78em;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#2b2a27}.ds-plate-sub{font-size:.875rem;font-style:italic;color:#645c53}.ds-plate:hover .ds-arch{border-color:#2e5e3d}"
+    },
+    {
+      "name": "Header Nav",
+      "kind": "nav",
+      "refersTo": "button-ghost",
+      "description": "Serif wordmark and ghost links; the current page marked in leaf green.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-brand\">Rovellons</span><a class=\"ds-link\" aria-current=\"page\" href=\"#\">Mapa</a><a class=\"ds-link\" href=\"#\">Troballes</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:16px;min-height:56px;padding:0 16px;background:#f6f1e6;border-bottom:1px solid #d9cdb5;font-family:\"Atkinson Hyperlegible Next\",Arial,sans-serif}.ds-brand{margin-right:auto;font:500 1.625rem/1 \"EB Garamond\",Georgia,serif;color:#2b2a27}.ds-link{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:#2b2a27;text-decoration:none;font-size:.9375rem}.ds-link:hover,.ds-link[aria-current]{color:#2e5e3d;text-decoration:underline;text-underline-offset:.22em}.ds-link:focus-visible{outline:2px solid #2e5e3d;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Botanical Folio",
+    "overview": "**Creative North Star: \"The Botanical Folio\"**\n\nThe site reads as a page from a naturalist's folio: plate-cream paper, sepia hairlines, graphite ink, a letterpress serif for everything that is read and a hyperlegible sans for everything that is operated. The forecast is the specimen. The only saturated colour that is not a control is the organism's own saffron-to-rust ramp (the cap of *Lactarius deliciosus*), and it appears only where a number says how likely a find is. Leaf green, the host pine, is the one colour of anything that can be pressed. Everything else is paper, line and ink.\n\nDensity is calm and printed: frames made of two hairlines with a 3 px gap, arched plates that share one scale and one baseline, a four-point star knot on corners and between rules, an etched mushroom mark. Depth comes from line, never from blur: panels are engraved with inset hairlines. The map page is the product and the folio dresses around it; Read pages (findings, about, docs) are the same folio with the serif at reading size. Light and dark are one system: the dark folio is walnut-sepia with cream ink, not a grey inversion, and the docs site shares both schemes.",
+    "keyCharacteristics": [
+      "Cream, sepia and graphite carry the page; saffron-to-rust is reserved for the five forecast bands, leaf green for pressables.",
+      "Two voices: EB Garamond (display, headings, Read body, italic Latin names, letter-spaced capitals) and Atkinson Hyperlegible Next (map UI, numbers, controls).",
+      "Hairline doctrine: 1 px lines, double lines (3 px gap) for frames, near-square corners (2 to 4 px) except the arch.",
+      "Fixed-scale arched plates for the key, the season profile and the chart.",
+      "Three map layouts (sheet, float, side) keep the plates and week controls on one screen from a 320 px phone to a desktop.",
+      "Touch-first: 44 px controls, reduced motion respected, forced-colours safe."
+    ],
+    "rules": [
+      {
+        "name": "The Organism Colour Rule",
+        "body": "Saffron-to-rust marks the forecast bands and the etched mark's zones. It is never a button, a link, a badge, a decoration or a heading colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pressable Green Rule",
+        "body": "Leaf green appears only on things that respond to a press, focus or selection. If it is not interactive, it is not green.",
+        "section": "colors"
+      },
+      {
+        "name": "The Light Basemap Rule",
+        "body": "The map stays light in both schemes, so band colours are a single ramp and anything drawn on the map (numbers, rings) uses the light-scheme ink, leaf and cream.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hex Is the Contract Rule",
+        "body": "Every text and boundary pairing above is recorded with its WCAG 2 ratio in `globals.css` and checked by tests; a new colour comes with its ratio.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "If a person reads it, it is serif; if a person operates or measures with it, it is Atkinson.",
+        "section": "typography"
+      },
+      {
+        "name": "The Latin Is Italic Rule",
+        "body": "Binomials set in the serif's italic, via the `latin` utility, everywhere.",
+        "section": "typography"
+      },
+      {
+        "name": "The Labelled, Not Announced Rule",
+        "body": "Letter-spaced capitals name a stage, a key entry or a stamp attached to its content; they never sit as a tag above a heading.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Blur Rule",
+        "body": "Surfaces are separated by hairlines and tonal steps, never by soft or offset drop shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** colour only the forecast with the five bands, and keep band 0 as a pale fill with its outlined region.",
+      "**Do** give every pressable thing leaf green (#2e5e3d, night #7cbd89) and a 2 px offset ring on focus.",
+      "**Do** frame Read content in a FolioFrame and map scales in ArchPlates sharing one baseline.",
+      "**Do** set Latin names in the serif italic and short labels in letter-spaced capitals attached to their content.",
+      "**Do** build with the shadcn components and their folio variants; extend a variant before inventing a one-off.",
+      "**Do** design the light and night folios together and mirror any change to `docs/stylesheets/extra.css`.",
+      "**Do** record a WCAG 2 contrast ratio with any new text or boundary colour: 4.5:1 text, 3:1 meaningful boundaries."
+    ],
+    "donts": [
+      "**Don't** use saffron, rust or green as decoration, and never put leaf green on non-interactive text.",
+      "**Don't** use blurred or offset drop shadows, gradients, glass or rounded cards beyond 6 px.",
+      "**Don't** swap the serif for the sans in Read text, or set a binomial upright.",
+      "**Don't** use a pale band 0 fill without its region outline, or rely on hue alone to tell bands apart.",
+      "**Don't** show records as points or imply a precision the model lacks.",
+      "**Don't** load fonts from a CDN or add a third typeface.",
+      "**Don't** rely on the OS dark scheme alone: the theme attribute on `<html>` decides, with the media-query block as the no-JavaScript fallback."
+    ]
+  }
+}
