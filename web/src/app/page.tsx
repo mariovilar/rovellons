@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Manifest, Season, Week } from "@/contract/types";
 import { loadManifest, loadSeason } from "@/data/bundle";
@@ -79,6 +79,8 @@ export default function Home() {
 
   // Phones: whether the key shows its notes (from md it always does).
   const [keyOpen, setKeyOpen] = useState(false);
+  // The key is drawn in two parts (plates, notes); the phone toggle in either controls the notes.
+  const keyNotesId = useId();
   // The week panel, measured when the map starts so Catalonia opens clear of it (view.ts).
   const panelRef = useRef<HTMLElement>(null);
   // Only a floating panel covers the map; the docked sheet and side column sit beside it.
@@ -140,7 +142,7 @@ export default function Home() {
 
   // Layout (the direction contract's first viewport): the map is full-bleed and the folio frames
   // only the controls. Three layouts (globals.css variants), one grid:
-  // - float (md, taller than 34rem): one framed plate floats over the map's bottom-left corner,
+  // - float (md, taller than 45rem): one framed plate floats over the map's bottom-left corner,
   //   under "a prop meu" in the same column;
   // - sheet (phones upright): the panel is a sheet under the map, the week controls last, in
   //   thumb reach; the column wrapper is `display: contents`, so "a prop meu" overlays the map;
@@ -171,9 +173,9 @@ export default function Home() {
         )}
       </div>
       {/* Float: the column is bounded by the map's height. The panel takes what it needs up to a
-          cap that always leaves the "a prop meu" buttons room (half the column while results
-          are open); "a prop meu" takes the rest and scrolls its results. Inside the panel only
-          the key scrolls (WeekSlider). */}
+          cap that always leaves the "a prop meu" buttons room (while its results are open, the
+          key's notes step aside); "a prop meu" takes the rest and scrolls. Inside the panel only
+          the key's notes scroll (WeekSlider). */}
       <div className="contents float:pointer-events-none float:relative float:z-20 float:col-start-1 float:row-start-1 float:m-4 float:flex float:min-h-0 float:w-[26rem] float:flex-col float:gap-3 float:justify-self-start">
         {state.kind === "ready" && (
           // Phones and side: hidden (not unmounted) while the cell panel is open (it would cover
@@ -203,10 +205,10 @@ export default function Home() {
           className={cn(
             "pointer-events-auto relative z-20 col-start-1 row-start-2 flex min-h-0 flex-col",
             // Float: capped so the "a prop meu" buttons (about 6.75rem with their gap) always fit
-            // above; half the column while its results are open, but never below the pinned rows
-            // (heading, label, controls and status measure about 15.5rem at most; 17rem leaves
-            // the key a line and its scroll cue).
-            "float:mt-auto float:shrink-0 float:max-h-[calc(100%-6.75rem)] float:group-data-[nearby=open]/map:max-h-[max(50%,17rem)]",
+            // above. While its results are open the key's notes step aside (WeekSlider), so the
+            // panel shrinks to its pinned rows and plates and the results take the rest: the key's
+            // plates never give up height to the results (Task 3 review).
+            "float:mt-auto float:shrink-0 float:max-h-[calc(100%-6.75rem)]",
             // Sheet: under the map, topped by the header's engraved double rule, at most 55% of the
             // screen so the map keeps the rest.
             "sheet:max-h-[55dvh] sheet:border-t sheet:border-rule-strong sheet:bg-card",
@@ -219,7 +221,7 @@ export default function Home() {
           {/* The folio's engraved frame when floating, passing the column's height limit down;
               docked (sheet, side) its boxes step aside (contents). */}
           <FolioFrame className="flex min-h-0 flex-col bg-card sheet:contents sheet:[&>div]:contents sheet:[&>svg]:hidden side:contents side:[&>div]:contents side:[&>svg]:hidden float:[&>div]:flex float:[&>div]:min-h-0 float:[&>div]:flex-col">
-            <div className="flex min-h-0 flex-col gap-3 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:gap-2 short:pt-3 side:short:gap-1 side:short:px-3 side:short:pt-2 side:short:pb-[max(0.5rem,env(safe-area-inset-bottom))] float:px-5 float:pt-4 float:pb-4">
+            <div className="flex min-h-0 flex-col gap-3 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] low:gap-2 low:pt-3 short:gap-2 short:pt-3 side:short:gap-1 side:short:px-3 side:short:pt-2 side:short:pb-[max(0.5rem,env(safe-area-inset-bottom))] float:px-5 float:pt-4 float:pb-4">
               {state.kind === "ready" ? (
                 <>
                   <WeekSlider
@@ -230,8 +232,19 @@ export default function Home() {
                     labelOf={labelOf}
                     season={labelSeason}
                     thresholdsE4={state.manifest.band_thresholds_e4}
+                    plates={
+                      <Legend
+                        part="plates"
+                        notesId={keyNotesId}
+                        thresholdsE4={state.manifest.band_thresholds_e4}
+                        expanded={keyOpen}
+                        onExpandedChange={setKeyOpen}
+                      />
+                    }
                   >
                     <Legend
+                      part="notes"
+                      notesId={keyNotesId}
                       thresholdsE4={state.manifest.band_thresholds_e4}
                       expanded={keyOpen}
                       onExpandedChange={setKeyOpen}

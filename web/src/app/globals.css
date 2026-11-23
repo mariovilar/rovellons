@@ -3,17 +3,27 @@
 
 /* Short viewports (landscape phones): the map page compacts its key and panel. */
 @custom-variant short (@media (max-height: 30rem));
+/* Low viewports (small phones, laptop windows): the key's title joins its notes and the plates
+   and the season strip are drawn lower, so the plates always fit with the week controls. */
+@custom-variant low (@media (max-height: 40rem));
 /*
  * The map page's three layouts, mutually exclusive (src/app/page.tsx; src/map/view.ts
  * FLOAT_QUERY must match `float`):
- * - float: from md and taller than 34rem, the week panel floats over the map's bottom-left;
- * - side: up to 34rem tall and at least 33rem wide (landscape phones, short laptop windows), the
+ * - float: from md and taller than 45rem, the week panel floats over the map's bottom-left;
+ * - side: up to 45rem tall and at least 33rem wide (landscape phones, laptop windows), the
  *   panel docks as a left column;
  * - sheet: everything else (phones upright), the panel docks as a sheet under the map.
+ * The float cutoff is 45rem (Task 3 review): below it a floating panel holding the plates, the
+ * season scrubber and the controls leaves "a prop meu" no room for its results in the column.
  */
-@custom-variant float (@media (min-width: 48rem) and (min-height: 34.01rem));
-@custom-variant side (@media (min-width: 33rem) and (max-height: 34rem));
-@custom-variant sheet (@media (max-width: 47.99rem) and (min-height: 34.01rem), (max-width: 32.99rem));
+@custom-variant float (@media (min-width: 48rem) and (min-height: 45.01rem));
+@custom-variant side (@media (min-width: 33rem) and (max-height: 45rem));
+/* Block form: the one-line form drops a media query list's second query (narrow phones). */
+@custom-variant sheet {
+  @media (max-width: 47.99rem) and (min-height: 45.01rem), (max-width: 32.99rem) {
+    @slot;
+  }
+}
 
 /*
  * The botanical folio ("foli botànic"), as shadcn/ui semantic tokens. Light: plate cream
@@ -275,20 +285,6 @@
       animation: none !important;
     }
   }
-}
-
-/*
- * A scroll cue for a scroll area on the card surface: when more content waits below, a soft
- * sepia fade and a hairline at the area's bottom edge; scrolled to the end (or nothing to scroll)
- * a card-coloured cover attached to the content hides them. Lea Verou's scrolling-shadows
- * technique: `local` layers move with the content, `scroll` layers stay at the edge.
- */
-@utility scroll-cue {
-  background:
-    linear-gradient(var(--card), var(--card)) bottom / 100% 1.5rem no-repeat local,
-    linear-gradient(var(--rule-strong), var(--rule-strong)) bottom / 100% 1px no-repeat scroll,
-    linear-gradient(to top, color-mix(in oklab, var(--rule-strong) 30%, transparent), transparent)
-      bottom / 100% 1.25rem no-repeat scroll;
 }
 
 /* Latin binomials: the serif's italic, the folio's convention. */

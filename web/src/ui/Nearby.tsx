@@ -193,11 +193,11 @@ export default function Nearby({
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-2 p-2 float:justify-start float:gap-3 float:p-0">
       <div className={cn(SLIP, "flex flex-col gap-1.5 self-start p-2 pb-1.5")}>
         <div className="flex flex-wrap gap-1.5 short:gap-1">
-          <Button onClick={locate} className="short:h-9 short:px-2 short:text-[0.8125rem] max-[23.4rem]:h-9 max-[23.4rem]:px-3 max-[23.4rem]:text-sm">
-            <LocateFixedIcon data-icon="inline-start" className="short:hidden max-[23.4rem]:hidden" />
+          <Button size="overlay" onClick={locate}>
+            <LocateFixedIcon data-icon="inline-start" />
             {ca.nearby.button}
           </Button>
-          <Button variant="outline" onClick={pick} className="short:h-9 short:px-2 short:text-[0.8125rem] max-[23.4rem]:h-9 max-[23.4rem]:px-3 max-[23.4rem]:text-sm">
+          <Button variant="outline" size="overlay" onClick={pick}>
             {ca.nearby.pick}
           </Button>
         </div>
@@ -208,30 +208,36 @@ export default function Nearby({
           aria-label={ca.nearby.title}
           className={cn(
             SLIP,
-            "flex max-h-[52%] min-h-0 flex-col overflow-y-auto overscroll-contain px-3 pt-2 pb-1",
+            // The scroll padding keeps a card brought into view clear of the sticky header.
+            "flex max-h-[52%] min-h-0 scroll-pt-24 flex-col overflow-y-auto overscroll-contain px-3 pb-1 low:scroll-pt-0",
             "side:max-h-[60%] side:w-[min(22rem,max(75%,16rem))] float:max-h-none",
           )}
         >
-          <div className="flex shrink-0 items-center justify-between gap-2">
-            <h2 className="text-xl short:text-lg">{ca.nearby.title}</h2>
-            <Button variant="ghost" size="icon" className="-mr-2 short:size-9" onClick={close} aria-label={ca.nearby.close}>
-              <XIcon />
-            </Button>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <span id={radiusId} className="shrink-0 text-sm">
-              {ca.nearby.radius}
-            </span>
-            <Slider
-              className="h-11 min-w-0 flex-1 short:h-9"
-              min={RADIUS_MIN}
-              max={RADIUS_MAX}
-              step={RADIUS_STEP}
-              value={[radius]}
-              onValueChange={([r]) => setRadius(r)}
-              thumbProps={{ "aria-labelledby": radiusId, "aria-valuetext": ca.nearby.km(radius) }}
-            />
-            <output className="w-12 shrink-0 text-right text-sm lining-nums tabular-nums">{ca.nearby.km(radius)}</output>
+          {/* The title and radius rows stay put while the results scroll under them (on low screens,
+              where the slip is too small to spare them, they scroll with the results). The header
+              redraws the slip's inner hairline at its top, which its card fill would hide. */}
+          <div className="sticky top-0 z-10 flex shrink-0 flex-col bg-card pt-2 shadow-[inset_0_3px_0_var(--card),inset_0_4px_0_var(--border)] low:static">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xl short:text-lg">{ca.nearby.title}</h2>
+              <Button variant="ghost" size="icon-overlay" className="-mr-2" onClick={close} aria-label={ca.nearby.close}>
+                <XIcon />
+              </Button>
+            </div>
+            <div className="flex items-center gap-3">
+              <span id={radiusId} className="shrink-0 text-sm">
+                {ca.nearby.radius}
+              </span>
+              <Slider
+                className="h-11 min-w-0 flex-1 short:h-9"
+                min={RADIUS_MIN}
+                max={RADIUS_MAX}
+                step={RADIUS_STEP}
+                value={[radius]}
+                onValueChange={([r]) => setRadius(r)}
+                thumbProps={{ "aria-labelledby": radiusId, "aria-valuetext": ca.nearby.km(radius) }}
+              />
+              <output className="w-12 shrink-0 text-right text-sm lining-nums tabular-nums">{ca.nearby.km(radius)}</output>
+            </div>
           </div>
           {status && (
             <p role="status" className="shrink-0 pb-2 text-sm">

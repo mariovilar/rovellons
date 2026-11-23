@@ -8,7 +8,6 @@ import type { Season, Week } from "@/contract/types";
 import { seasonOf } from "@/data/decode";
 import { seasonJump } from "@/data/weekParam";
 import { formatDate } from "@/lib/dates";
-import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 import SeasonProfile from "./SeasonProfile";
 
@@ -30,7 +29,9 @@ export interface WeekSliderProps {
   season?: Season | null;
   /** manifest.band_thresholds_e4, for the season profile. */
   thresholdsE4?: readonly number[];
-  /** Shown between the week's heading and the controls (the map page puts the key there). */
+  /** The key's plates, under the week's label: pinned, never scrolled away (the map's scale). */
+  plates?: React.ReactNode;
+  /** The key's notes, under the plates: they scroll when the page caps the panel's height. */
   children?: React.ReactNode;
 }
 
@@ -44,6 +45,27 @@ function seasonSpan(weeks: string[], at: number): [number, number] {
   return [start, end];
 }
 
+/** True while a scroll area has more content below its visible part. */
+function useMoreBelow<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    ro?.observe(el);
+    for (const child of el.children) ro?.observe(child);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro?.disconnect();
+    };
+  }, []);
+  return [ref, more];
+}
+
 export default function WeekSlider({
   weeks,
   seasons,
@@ -52,12 +74,14 @@ export default function WeekSlider({
   labelOf,
   season,
   thresholdsE4,
+  plates,
   children,
 }: WeekSliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   // The draft also lives in a ref, so a release right after a drag sees it before a re-render.
   const draftRef = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [notesRef, moreNotes] = useMoreBelow<HTMLDivElement>();
   const onChangeRef = useRef(onChange);
 
   useEffect(() => {
@@ -123,25 +147,25 @@ export default function WeekSlider({
   }, [weeks, start, end]);
   const pos = (at: number) => (steps <= 1 ? 50 : (at / (steps - 1)) * 100);
 
-  // One grid in every layout, in reading order (WCAG 2.4.3, 1.3.2): the heading, the week's label
-  // (both pinned), the key (the only part that scrolls when the page caps the panel), the
-  // scrubber on its own full-width row (the season profile over the dotted stage line), then the
-  // week buttons and, last, the season jump. Narrow columns (side, phones under 360 px) show the
-  // buttons' arrows only; the accessible name stays the full label.
+  // One column in every layout, in reading order (WCAG 2.4.3, 1.3.2): the heading, the week's
+  // label, the key's plates (all pinned), the key's notes (the only part that gives up height:
+  // they scroll, and hide while "a prop meu" lists results over a floating panel), the scrubber
+  // (the season profile over the dotted stage line), then the week buttons and, last, the season
+  // jump. The side column and phones under 375 px show the buttons' arrows only; the accessible
+  // name stays the full label. If even the pinned rows do not fit, the column itself scrolls.
   return (
     <section
       aria-label={ca.week.controls}
-      className={cn(
-        "grid min-h-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] gap-x-1.5 gap-y-3",
-        "[grid-template-areas:'h_h_h_h'_'l_l_l_l'_'k_k_k_k'_'s_s_s_s'_'p_n_._y']",
-        "short:gap-y-2 side:short:gap-y-1",
-      )}
+      className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain low:gap-2 side:flex-1 side:short:gap-1"
     >
       {/* The week is the map page's heading (AR P2-10). */}
-      <h1 className="font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums [grid-area:h] side:short:text-[1.25rem] md:text-[1.5rem]">
+      <h1 className="shrink-0 font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums side:short:text-[1.25rem] md:text-[1.5rem]">
         {shownText}
       </h1>
-      <p data-week-label={entry?.label ?? "loading"} className="-mt-2 text-sm leading-snug text-muted-foreground [grid-area:l] side:short:mt-0">
+      <p
+        data-week-label={entry?.label ?? "loading"}
+        className="-mt-2 shrink-0 text-sm leading-snug text-muted-foreground low:-mt-1.5 side:short:mt-0"
+      >
         {/* A plain text label, not a chip (AR P2-9). */}
         <span className={training ? "text-foreground" : undefined}>
           {training && (
@@ -156,34 +180,50 @@ export default function WeekSlider({
         </span>
         {entry && !entry.evaluated_window && <span className="ml-2">{ca.week.outsideWindow}</span>}
       </p>
-      {/* The key: scrolls between the pinned rows when the panel is capped, with a cue at its
-          bottom edge while more of it waits below. */}
+      {plates && (
+        <div data-key-plates="" className="shrink-0">
+          {plates}
+        </div>
+      )}
+      {/* The key's notes: they scroll between the pinned rows. While more waits below, the last
+          visible line dissolves into the card and a sepia hairline marks the edge, so no line
+          reads as cut. */}
       {children && (
         <div
-          data-key-scroll=""
-          className="scroll-cue -mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-1 [grid-area:k]"
+          data-more={moreNotes ? "" : undefined}
+          className="group/notes relative flex min-h-0 flex-1 flex-col float:group-data-[nearby=open]/map:hidden"
         >
-          {children}
+          <div
+            ref={notesRef}
+            data-key-scroll=""
+            className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-1 group-data-[more]/notes:[mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]"
+          >
+            {children}
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-px bg-rule-strong group-data-[more]/notes:block"
+          />
         </div>
       )}
       {/* The scrubber: the season profile, then the dotted stage line with the selected week as
           a filled dot, then the month initials. The slider's touch area overlaps the profile, so a
           tap on a week's column picks that week. */}
-      <div className="relative flex min-w-0 flex-col [grid-area:s]">
+      <div className="relative flex min-w-0 shrink-0 flex-col">
         <div aria-hidden={profileSeason ? undefined : true} style={{ paddingInline: THUMB_INSET_PX }}>
           {profileSeason && thresholdsE4 ? (
             <SeasonProfile
               season={profileSeason}
               thresholdsE4={thresholdsE4}
               selected={shown - start}
-              className="h-6 sheet:h-7 side:h-6 side:short:h-4"
+              className="h-6 sheet:h-7 low:h-4 sheet:low:h-4"
             />
           ) : (
-            <div className="h-6 sheet:h-7 side:h-6 side:short:h-4" />
+            <div className="h-6 sheet:h-7 low:h-4 sheet:low:h-4" />
           )}
         </div>
         <Slider
-          className="-mt-3 h-11 side:short:-mt-2.5 side:short:h-8"
+          className="-mt-3 h-11 low:-mt-2.5 low:h-9 side:short:h-8"
           min={0}
           // A one-week season keeps a two-step range (Radix divides by max - min); the slider is
           // then disabled, so the empty step cannot be chosen.
@@ -197,7 +237,7 @@ export default function WeekSlider({
         />
         <div
           aria-hidden="true"
-          className="relative -mt-2.5 h-4 text-xs leading-4 text-muted-foreground side:short:hidden"
+          className="relative -mt-2.5 h-4 text-xs leading-4 text-muted-foreground low:hidden float:group-data-[nearby=open]/map:hidden"
           style={{ marginInline: THUMB_INSET_PX }}
         >
           {months.map((m) => (
@@ -208,42 +248,43 @@ export default function WeekSlider({
         </div>
       </div>
       {/* The controls last, nearest the thumb on phones. */}
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-11 justify-self-start px-2.5 float:h-9 has-[>svg]:px-2.5 [grid-area:p] side:size-11 side:px-0 side:short:size-9 max-[23.4rem]:size-11 max-[23.4rem]:px-0"
-        aria-label={ca.week.prevLabel}
-        disabled={shown <= 0}
-        onClick={() => commit(weeks[shown - 1])}
-      >
-        <ChevronLeftIcon data-icon="inline-start" />
-        <span className="side:hidden max-[23.4rem]:hidden">{ca.week.prev}</span>
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-11 justify-self-start px-2.5 float:h-9 has-[>svg]:px-2.5 [grid-area:n] side:size-11 side:px-0 side:short:size-9 max-[23.4rem]:size-11 max-[23.4rem]:px-0"
-        aria-label={ca.week.nextLabel}
-        disabled={shown >= last}
-        onClick={() => commit(weeks[shown + 1])}
-      >
-        <span className="side:hidden max-[23.4rem]:hidden">{ca.week.next}</span>
-        <ChevronRightIcon data-icon="inline-end" />
-      </Button>
-      <label className="flex items-center justify-self-end [grid-area:y]">
-        <span className="sr-only">{ca.week.season}</span>
-        <NativeSelect
-          className="min-w-[7.5rem] pr-8 pl-2.5 text-sm lining-nums tabular-nums side:short:h-9 float:h-9"
-          value={shownSeason}
-          onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          variant="outline"
+          size="step"
+          aria-label={ca.week.prevLabel}
+          disabled={shown <= 0}
+          onClick={() => commit(weeks[shown - 1])}
         >
-          {seasons.map((s) => (
-            <NativeSelectOption key={s} value={s}>
-              {ca.week.seasonSpan(s)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
+          <ChevronLeftIcon data-icon="inline-start" />
+          <span className="side:hidden max-[23.4rem]:hidden">{ca.week.prev}</span>
+        </Button>
+        <Button
+          variant="outline"
+          size="step"
+          aria-label={ca.week.nextLabel}
+          disabled={shown >= last}
+          onClick={() => commit(weeks[shown + 1])}
+        >
+          <span className="side:hidden max-[23.4rem]:hidden">{ca.week.next}</span>
+          <ChevronRightIcon data-icon="inline-end" />
+        </Button>
+        <label className="ml-auto flex items-center">
+          <span className="sr-only">{ca.week.season}</span>
+          <NativeSelect
+            size="step"
+            className="lining-nums tabular-nums"
+            value={shownSeason}
+            onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
+          >
+            {seasons.map((s) => (
+              <NativeSelectOption key={s} value={s}>
+                {ca.week.seasonSpan(s)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </label>
+      </div>
     </section>
   );
 }

@@ -81,6 +81,7 @@ export default function CellPanel({ idx, week, onClose }: CellPanelProps) {
   const detailNow = detail && detail.season === seasonYear ? detail : null;
 
   let body: React.ReactNode = null;
+  let heading: React.ReactNode = null;
   if (baseFailed) {
     body = <p role="alert">{ca.panel.errorSeason}</p>;
   } else if (!baseData) {
@@ -117,15 +118,17 @@ export default function CellPanel({ idx, week, onClose }: CellPanelProps) {
         .map(([w, , pres, bg]) => ({ week: w, pres, bg }));
       const findsTotal = valueAt(cells.finds_total, idx);
       const effortTotal = valueAt(cells.effort_total, idx);
+      // The verdict is the panel's heading: the cell as the map draws it, its band in the serif.
+      heading = (
+        <h2 className="flex items-center gap-2.5 pt-1 text-[1.75rem] leading-tight">
+          <CellSwatch band={band} outside={outside} className="size-7 shrink-0" />
+          <span>{bandName}</span>
+        </h2>
+      );
       body = (
         <>
-          {/* The verdict: the cell as the map draws it, its band in the serif. */}
           <div className="flex flex-col gap-1.5">
             {outside && <p className="font-medium">{ca.outsideAoa}</p>}
-            <p className="flex items-center gap-2.5 font-display text-[1.75rem] leading-tight">
-              <CellSwatch band={band} outside={outside} className="size-7 shrink-0" />
-              <span>{bandName}</span>
-            </p>
             {detailOk ? (
               <p>{shareSentence(pE4, lo, hi)}</p>
             ) : detailNow ? (
@@ -186,9 +189,11 @@ export default function CellPanel({ idx, week, onClose }: CellPanelProps) {
         "md:shadow-[inset_3px_0_0_var(--card),inset_4px_0_0_var(--border)]",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="smallcaps font-display text-lg text-foreground">{ca.panel.title}</h2>
-        <Button variant="ghost" size="icon" className="-mr-2.5" onClick={onClose} aria-label={ca.panel.close}>
+      {/* No label over the verdict (it would read as an eyebrow): the panel is named by its
+          aria-label, and until the cell has loaded the heading is that name, for screen readers. */}
+      <div className="flex items-start justify-between gap-2">
+        {heading ?? <h2 className="sr-only">{ca.panel.title}</h2>}
+        <Button variant="ghost" size="icon" className="-mr-2.5 ml-auto" onClick={onClose} aria-label={ca.panel.close}>
           <XIcon />
         </Button>
       </div>

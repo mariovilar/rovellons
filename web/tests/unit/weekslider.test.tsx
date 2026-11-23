@@ -115,6 +115,8 @@ describe("WeekSlider", () => {
     for (const name of [ca.week.prevLabel, ca.week.nextLabel]) {
       const button = screen.getByRole("button", { name });
       expect(button.dataset.slot).toBe("button");
+      // Sized by the Button's own variant, not by overrides (Task 3 review, minor 7).
+      expect(button.dataset.size).toBe("step");
       expect(button.querySelector("svg[data-icon]")).toBeTruthy();
       expect(button.textContent).toBe("setmana");
     }
@@ -188,6 +190,22 @@ describe("WeekSlider", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("pins the key's plates and lets only its notes scroll", () => {
+    render(
+      <WeekSlider weeks={WEEKS} seasons={SEASONS} value="2025-11-17" onChange={() => {}} labelOf={(w) => week(w)} plates={<p>plates</p>}>
+        <p>notes</p>
+      </WeekSlider>,
+    );
+    const plates = screen.getByText("plates");
+    const notes = screen.getByText("notes");
+    expect(plates.closest("[data-key-scroll]")).toBeNull();
+    expect(plates.closest("[data-key-plates]")).toBeTruthy();
+    expect(notes.closest("[data-key-scroll]")).toBeTruthy();
+    // In reading order: plates, notes, then the scrubber.
+    expect(plates.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notes.compareDocumentPosition(slider()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("draws the season profile under the slider when given the season file", () => {
     const season: Season = {
       schema_version: 1,
@@ -254,6 +272,10 @@ describe("SeasonProfile (AR opp. 2)", () => {
     expect(columns[1].hasAttribute("data-selected")).toBe(true);
     expect(columns[0].hasAttribute("data-selected")).toBe(false);
     // Week 0: cells 1..5 inside; p 300, 520, 230, 880, 140 give bands 2, 3, 1, 4, 0: one each.
-    expect(columns[0].querySelectorAll("[data-band]")).toHaveLength(5);
+    // Band 0 is left unfilled, so the column holds four fills and is 4/5 of the strip's height.
+    const fills = [...columns[0].querySelectorAll("[data-band]")];
+    expect(fills.map((r) => r.getAttribute("data-band"))).toEqual(["4", "3", "2", "1"]);
+    const height = fills.reduce((h, r) => h + Number(r.getAttribute("height")), 0);
+    expect(height).toBeCloseTo(80, 6);
   });
 });

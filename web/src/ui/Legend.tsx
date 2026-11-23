@@ -42,75 +42,97 @@ export interface LegendProps {
   expanded?: boolean;
   /** Given, the key draws a toggle for its details on phones. */
   onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * Which part to draw: the whole key (default), or, for the map page, the plates (the scale,
+   * never scrolled away: title row and plates) and the notes (the entries and the share note,
+   * which scroll when the panel is capped).
+   */
+  part?: "all" | "plates" | "notes";
+  /** The notes list's id, shared by both parts so the toggle controls it (default: generated). */
+  notesId?: string;
 }
 
-export default function Legend({ thresholdsE4, expanded = true, onExpandedChange }: LegendProps) {
+export default function Legend({
+  thresholdsE4,
+  expanded = true,
+  onExpandedChange,
+  part = "all",
+  notesId,
+}: LegendProps) {
   const scheme = useScheme();
-  const titleId = useId();
-  const detailsId = useId();
+  const generatedId = useId();
+  const detailsId = notesId ?? generatedId;
   const toggleable = onExpandedChange !== undefined;
   // Below md with a toggle: the notes hide until asked for; the plates and their ranges always
   // show. From md the key is always whole.
   const detail = toggleable && !expanded ? "max-md:hidden" : undefined;
   const ranges = bandRanges(thresholdsE4);
+  const split = part !== "all";
 
-  // Low side column (landscape phones): the plates come first, the title row under them, so the
-  // plates show even when the key area is only their height (Task 2 review, fix round 4).
-  return (
-    <div className="flex flex-col gap-2.5 side:short:gap-1.5">
-      <div className="flex min-h-9 items-center justify-between gap-2 side:short:min-h-7">
-        <p id={titleId} className="smallcaps font-display whitespace-nowrap text-foreground">
-          {ca.legend.title}
-        </p>
-        {toggleable && (
-          <Button
-            variant="link"
-            size="sm"
-            className="-mr-2 h-9 px-2 text-sm side:short:h-7 md:hidden"
-            aria-label={ca.legend.toggle}
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            onClick={() => onExpandedChange(!expanded)}
+  const toggle = (className?: string) =>
+    toggleable && (
+      <Button
+        variant="link"
+        size="sm"
+        className={cn("-mr-2 h-9 px-2 text-sm side:short:h-7 md:hidden", className)}
+        aria-label={ca.legend.toggle}
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        onClick={() => onExpandedChange(!expanded)}
+      >
+        {ca.legend.toggleShort}
+        <ChevronDownIcon
+          data-icon="inline-end"
+          className={cn("transition-transform motion-reduce:transition-none", expanded && "rotate-180")}
+        />
+      </Button>
+    );
+
+  // The title row. On low screens (split key) its title steps out of sight (it still names the
+  // plates' list for assistive technology) and the phone toggle moves to the notes, so the
+  // plates sit right under the week's label (Task 3 review: the plates must always show).
+  const titleRow = (
+    <div className={cn("flex min-h-9 items-center justify-between gap-2", split && "low:min-h-0")}>
+      <p className={cn("smallcaps font-display whitespace-nowrap text-foreground", split && "low:sr-only")}>
+        {ca.legend.title}
+      </p>
+      {toggle(split ? "low:hidden" : undefined)}
+    </div>
+  );
+
+  const plates = (
+    <ol aria-label={ca.legend.title} className="grid grid-cols-5 items-start gap-1.5 side:short:gap-1 md:gap-2">
+      {ca.bands.map((name, band) => (
+        <li key={name} className="min-w-0">
+          <ArchPlate
+            // Lower arches where the height is scarce: phones, short screens, the side column, and
+            // lowest on low phones and in the low side column, so the plates fit whole with the
+            // week controls [INF: computed, measured in Chromium].
+            className="h-auto low:[&>figcaption]:mt-1"
+            windowClassName="bg-basemap"
+            bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%] side:px-[28%] side:pt-[18%] side:pb-[8%] low:px-[34%] low:pt-[10%] low:pb-[6%] side:low:px-[34%] side:low:pt-[10%] side:low:pb-[6%]"
+            label={name}
+            // Two lines kept for every name, so the ranges under "molt baix" and "molt alt" (which
+            // wrap) line up with the others. Upright phones from 380 px, and low screens below md
+            // (12 px names), fit every name on one line and drop it.
+            labelClassName="min-h-[2lh] max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal min-[380px]:sheet:min-h-0 max-md:low:min-h-0 max-md:low:text-xs!"
+            sublabel={ranges[band]}
+            sublabelClassName="whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm max-md:low:text-xs!"
           >
-            {ca.legend.toggleShort}
-            <ChevronDownIcon
-              data-icon="inline-end"
-              className={cn("transition-transform motion-reduce:transition-none", expanded && "rotate-180")}
+            {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
+            <Hex
+              fill={PALETTE[scheme][band]}
+              stroke={band === 0 ? BAND0_EDGE : undefined}
+              className="aspect-square w-full"
             />
-          </Button>
-        )}
-      </div>
+          </ArchPlate>
+        </li>
+      ))}
+    </ol>
+  );
 
-      <ol aria-labelledby={titleId} className="grid grid-cols-5 items-start gap-1.5 side:short:order-first side:short:gap-1 md:gap-2">
-        {ca.bands.map((name, band) => (
-          <li key={name} className="min-w-0">
-            <ArchPlate
-              // Side column: a lower arch (lowest, with a tighter caption, on short screens), so
-              // arch, name and range fit in the key area left between the pinned rows (about 80 px
-              // at 568x320, 176 px at 1024x500) [INF: computed, measured in Chromium].
-              className="h-auto side:short:[&>figcaption]:mt-1"
-              windowClassName="bg-basemap"
-              bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%] side:px-[28%] side:pt-[18%] side:pb-[8%] side:short:px-[34%] side:short:pt-[10%] side:short:pb-[6%]"
-              label={name}
-              // Two lines kept for every name, so the ranges under "molt baix" and "molt alt" (which
-              // wrap) line up with the others. Upright phones from 380 px, and the low side column
-              // below md (12 px names, the column never narrower than 18rem), fit every name on one
-              // line and drop it.
-              labelClassName="min-h-[2lh] max-md:font-ui max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal min-[380px]:sheet:min-h-0 max-md:side:short:min-h-0 max-md:side:short:text-xs!"
-              sublabel={ranges[band]}
-              sublabelClassName="whitespace-nowrap text-[0.9375rem] lining-nums text-foreground max-md:text-sm max-md:side:short:text-xs!"
-            >
-              {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
-              <Hex
-                fill={PALETTE[scheme][band]}
-                stroke={band === 0 ? BAND0_EDGE : undefined}
-                className="aspect-square w-full"
-              />
-            </ArchPlate>
-          </li>
-        ))}
-      </ol>
-
+  const notes = (
+    <>
       <ul id={detailsId} className={cn("flex flex-col gap-1 text-sm leading-snug text-foreground", detail)}>
         <li className="flex items-center gap-2.5">
           <Chip>
@@ -136,6 +158,30 @@ export default function Legend({ thresholdsE4, expanded = true, onExpandedChange
           {ca.legend.more}
         </Link>
       </p>
+    </>
+  );
+
+  if (part === "plates") {
+    return (
+      <div className="flex flex-col gap-2.5 low:gap-0">
+        {titleRow}
+        {plates}
+      </div>
+    );
+  }
+  if (part === "notes") {
+    return (
+      <div className="flex flex-col gap-2.5 low:gap-1.5">
+        {toggleable && <div className="hidden justify-end low:flex">{toggle()}</div>}
+        {notes}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2.5">
+      {titleRow}
+      {plates}
+      {notes}
     </div>
   );
 }

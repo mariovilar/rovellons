@@ -216,6 +216,9 @@ describe("Nearby", () => {
     const pick = screen.getByRole("button", { name: ca.nearby.pick });
     expect(locate.dataset.slot).toBe("button");
     expect(locate.dataset.variant).toBe("default");
+    // Sized by the Button's own variant, not by overrides (Task 3 review, minor 7).
+    expect(locate.dataset.size).toBe("overlay");
+    expect(pick.dataset.size).toBe("overlay");
     expect(pick.dataset.slot).toBe("button");
     expect(pick.dataset.variant).toBe("outline");
     fireEvent.click(locate);
@@ -226,6 +229,18 @@ describe("Nearby", () => {
     expect(close.textContent).toBe("");
     // Only one leaf (default) button in the whole feature.
     expect(document.querySelectorAll('[data-slot="button"][data-variant="default"]')).toHaveLength(1);
+  });
+
+  it("keeps the title, close and radius in a sticky header over the scrolling results", async () => {
+    mockGeolocation({ latitude: PRADES.lat, longitude: PRADES.lng });
+    render(<Nearby week={LATEST} onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: ca.nearby.button }));
+    const list = await cardsList();
+    const header = screen.getByRole("heading", { name: ca.nearby.title }).closest(".sticky");
+    expect(header).toBeTruthy();
+    expect(header?.contains(screen.getByRole("button", { name: ca.nearby.close }))).toBe(true);
+    expect(header?.contains(screen.getByRole("slider", { name: ca.nearby.radius }))).toBe(true);
+    expect(header?.contains(list)).toBe(false);
   });
 });
 

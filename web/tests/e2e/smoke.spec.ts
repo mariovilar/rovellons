@@ -209,13 +209,13 @@ async function expectSliderAndKey(page: Page, plates: boolean): Promise<void> {
 // Short and landscape viewports (Task 2 review): the week panel's pinned rows, "a prop meu" (with
 // its results) and the basemap attribution stay on screen and uncovered, at rest and with results.
 // The slider keeps a usable track; the key's plates show in the docked side column (568x320 is a
-// 320 px phone turned; 1280x620 floats, where open results may scroll the plates out of the key
-// area, so there they are checked at rest only).
+// 320 px phone turned; since the Task 3 review every screen up to 45rem tall docks, 1280x620
+// included, so the plates are checked with results open everywhere here).
 for (const vp of [
   { width: 568, height: 320, side: true },
   { width: 667, height: 375, side: true },
   { width: 844, height: 390, side: true },
-  { width: 1280, height: 620, side: false },
+  { width: 1280, height: 620, side: true },
 ]) {
   test.describe(`short ${vp.width}x${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, geolocation: PRADES, permissions: ["geolocation"] });
@@ -247,6 +247,77 @@ for (const vp of [
       await expectPinnedRowsApart(page);
       await expectSliderAndKey(page, vp.side);
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
+/**
+ * The key's five plates are whole: each plate (arch, name and range) lies inside the viewport and
+ * inside the week panel's visible box, and its arch and both caption lines are uncovered (Task 3
+ * review: the season scrubber once squeezed the plates to their arch tops or out of sight).
+ */
+async function expectPlatesWhole(page: Page): Promise<void> {
+  const items = page.getByRole("list", { name: ca.legend.title }).getByRole("listitem");
+  await expect(items).toHaveCount(ca.bands.length);
+  for (let band = 0; band < ca.bands.length; band++) {
+    const r = await items.nth(band).evaluate((li) => {
+      const box = li.getBoundingClientRect();
+      const panel = li.closest("section")?.getBoundingClientRect();
+      const hits = (el: Element | null) => {
+        if (!el) return false;
+        const b = el.getBoundingClientRect();
+        const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return !!top && (el === top || el.contains(top));
+      };
+      const caption = li.querySelector("figcaption");
+      return {
+        box: [box.top, box.bottom, box.left, box.right],
+        panel: panel ? [panel.top, panel.bottom] : null,
+        arch: hits(li.querySelector("[data-arch]")?.parentElement ?? null),
+        name: hits(caption?.children[0] ?? null),
+        range: hits(caption?.children[1] ?? null),
+      };
+    });
+    const vp = page.viewportSize();
+    if (!vp || !r.panel) throw new Error("no viewport or panel");
+    const name = ca.bands[band];
+    expect(r.box[0], `${name} plate top in view`).toBeGreaterThanOrEqual(Math.max(0, r.panel[0]) - 0.5);
+    expect(r.box[1], `${name} plate bottom in view`).toBeLessThanOrEqual(Math.min(vp.height, r.panel[1]) + 0.5);
+    expect(r.box[2], `${name} plate left`).toBeGreaterThanOrEqual(-0.5);
+    expect(r.box[3], `${name} plate right`).toBeLessThanOrEqual(vp.width + 0.5);
+    expect(r.arch, `${name} arch uncovered`).toBe(true);
+    expect(r.name, `${name} name uncovered`).toBe(true);
+    expect(r.range, `${name} range uncovered`).toBe(true);
+  }
+}
+
+// The key's plates are the map's scale (AR P1-4): readable whole at rest in every layout, and not
+// given up to "a prop meu" when its results are open.
+for (const vp of [
+  { width: 1024, height: 560, results: true },
+  { width: 1280, height: 620, results: false },
+  { width: 320, height: 568, results: false },
+  { width: 1280, height: 800, results: true },
+]) {
+  test.describe(`key plates ${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, geolocation: PRADES, permissions: ["geolocation"] });
+
+    test("shows the five plates whole, with names and ranges", async ({ page }) => {
+      test.setTimeout(60_000);
+      const problems = watch(page);
+      await open(page);
+      await expectPlatesWhole(page);
+      if (vp.results) {
+        await page.getByRole("button", { name: ca.nearby.button, exact: true }).click();
+        const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
+        await expect(cards.first()).toBeVisible();
+        await expectPlatesWhole(page);
+        // The results keep room for a card: its centre can be brought into view, uncovered.
+        const first = cards.first().getByRole("button");
+        await first.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await expectReachable(page, "first result card", first);
+      }
       expect(problems).toEqual([]);
     });
   });
@@ -306,7 +377,7 @@ async function expectPinnedRowsApart(page: Page): Promise<void> {
 // plates still show (fix round 4).
 for (const vp of [
   { width: 1280, height: 800, side: false },
-  { width: 1024, height: 560, side: false },
+  { width: 1024, height: 560, side: true },
   { width: 1024, height: 500, side: true },
   { width: 844, height: 390, side: true },
   { width: 667, height: 375, side: true },

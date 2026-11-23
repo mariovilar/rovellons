@@ -123,6 +123,18 @@ describe("CellPanel", () => {
     expect(close.textContent).toBe("");
   });
 
+  it("makes the band verdict the panel's heading, with no label over it (Task 3 review)", async () => {
+    const week = manifest.latest_week;
+    const wi = season2026.weeks.findIndex((w) => w.week_start === week);
+    render(<CellPanel idx={3} week={week} onClose={() => {}} />);
+    const band = ca.bands[bandOf(season2026.p_e4[wi][3], manifest.band_thresholds_e4)];
+    const heading = await screen.findByRole("heading", { level: 2 });
+    expect(heading.textContent).toBe(band);
+    // The panel keeps its name for assistive technology; the title is not drawn over the verdict.
+    expect(screen.getByRole("complementary", { name: ca.panel.title })).toBeTruthy();
+    expect(screen.queryByText(ca.panel.title)).toBeNull();
+  });
+
   it("draws the season chart on the fixed scale with the 95% ribbon once the detail is in", async () => {
     const { container } = render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
     await screen.findByText(/se n'esperen/);

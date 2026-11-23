@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { Season } from "@/contract/types";
 import { bandOf } from "@/data/decode";
 import { cn } from "@/lib/utils";
@@ -5,9 +6,11 @@ import { PALETTE } from "@/map/palette";
 import { ca } from "@/strings/ca";
 
 // The season's profile (AR opp. 2): one thin column per week, stacked by the share of that
-// week's cells inside the area of applicability in each band, at one fixed scale (every column
-// is the whole of that week's in-area forest). The strongest band sits on the baseline, so the
-// season's rise reads as rust climbing the strip. It lies over the week scrubber's stage line,
+// week's cells inside the area of applicability in each band, at one fixed scale (the full
+// height is the whole of that week's in-area forest). Band 0 ("molt baix") is left unfilled, so a
+// column's height is the share of the forest in bands 1-4: the season's rise reads as rust
+// climbing the strip, the strongest band on the baseline, and a quiet week is an empty slot
+// rather than a pale bar (Task 3 review). It lies over the week scrubber's stage line,
 // column i above the thumb's position for week i (both inset by the thumb's half width). Every
 // cell of cells.json is a shown forest cell, so the shares are of the forest the map shows.
 
@@ -39,7 +42,8 @@ export interface SeasonProfileProps {
 }
 
 export default function SeasonProfile({ season, thresholdsE4, selected, className }: SeasonProfileProps) {
-  const shares = seasonProfile(season, thresholdsE4);
+  // Computed once per season file, not on every drag render.
+  const shares = useMemo(() => seasonProfile(season, thresholdsE4), [season, thresholdsE4]);
   const n = shares.length;
   if (n === 0) return null;
   // Column centres at i/(n-1) of the width (one centred column for a one-week season); each
@@ -61,7 +65,7 @@ export default function SeasonProfile({ season, thresholdsE4, selected, classNam
         let y = H;
         return (
           <g key={season.weeks[i]?.week_start ?? i} data-week={i} data-selected={i === sel ? "" : undefined}>
-            {[4, 3, 2, 1, 0].map((band) => {
+            {[4, 3, 2, 1].map((band) => {
               const h = bands[band] * H;
               if (h <= 0) return null;
               y -= h;
@@ -74,7 +78,7 @@ export default function SeasonProfile({ season, thresholdsE4, selected, classNam
                   width={width}
                   height={h}
                   fill={PALETTE.light[band]}
-                  opacity={i === sel ? 1 : band === 0 ? 0.45 : 0.85}
+                  opacity={i === sel ? 1 : 0.85}
                 />
               );
             })}

@@ -90,4 +90,31 @@ describe("the share note's sentence", () => {
       "Un indicador setmanal, per zones d'uns 5 km², de la proporció esperada de registres de rovellons entre els registres de bolets. No és la probabilitat de trobar-ne. Surt del model M2.",
     );
   });
+
+  it("splits into plates and notes for the map page, the toggles sharing the notes' id", () => {
+    render(
+      <>
+        <div data-testid="plates">
+          <Legend part="plates" notesId="key-notes" thresholdsE4={THRESHOLDS} expanded={false} onExpandedChange={() => {}} />
+        </div>
+        <div data-testid="notes">
+          <Legend part="notes" notesId="key-notes" thresholdsE4={THRESHOLDS} expanded={false} onExpandedChange={() => {}} />
+        </div>
+      </>,
+    );
+    const plates = screen.getByTestId("plates");
+    const notes = screen.getByTestId("notes");
+    expect(within(plates).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(plates).getByText(ca.legend.title)).toBeTruthy();
+    expect(within(plates).queryByText(ca.notProbability)).toBeNull();
+    expect(within(notes).getByText(ca.notProbability)).toBeTruthy();
+    expect(within(notes).getByText(ca.legend.outside)).toBeTruthy();
+    expect(within(notes).queryByRole("list", { name: ca.legend.title })).toBeNull();
+    // The title is drawn once; both toggles (one per layout) control the notes' list.
+    expect(screen.getAllByText(ca.legend.title)).toHaveLength(1);
+    const toggles = screen.getAllByRole("button", { name: ca.legend.toggle });
+    expect(toggles).toHaveLength(2);
+    for (const t of toggles) expect(t.getAttribute("aria-controls")).toBe("key-notes");
+    expect(document.getElementById("key-notes")?.closest("[data-testid='notes']")).toBeTruthy();
+  });
 });
