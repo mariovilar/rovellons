@@ -10,6 +10,8 @@ exclude_docs: |
 # The site's botanical folio (docs/stylesheets/extra.css): self-hosted fonts (no Google Fonts),
 # the site's colour tokens, the etched mark, and a header with links back to the site
 # (docs/overrides/partials/). Instant navigation stays off (docs/javascripts/evidence.js).
+# The light/dark choice is shared with the site (docs/overrides/main.html extrahead →
+# partials/theme-sync.html); keep the two palette entries below in this order (light, dark).
 theme:
   name: material
   custom_dir: docs/overrides

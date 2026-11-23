@@ -32,7 +32,9 @@ function colours(text: string): Record<string, string> {
 
 const theme = block("@theme static");
 const light = colours(block(":root {"));
-const dark = { ...light, ...colours(block("@media (prefers-color-scheme: dark)")) };
+// The dark tokens follow the theme attribute next-themes sets on <html> (the reader's choice, or
+// the system's scheme while nothing is chosen), not the media query alone.
+const dark = { ...light, ...colours(block(':root[data-theme="dark"] {')) };
 const schemes = { light, dark } as const;
 
 describe.each(Object.entries(schemes))("%s scheme", (_name, t) => {
@@ -100,6 +102,17 @@ describe("grounds", () => {
     expect(C).toBeGreaterThan(0.01);
     expect(h).toBeGreaterThanOrEqual(40);
     expect(h).toBeLessThanOrEqual(80);
+  });
+});
+
+describe("theme switch", () => {
+  it("switches the tokens on the theme attribute only, so a chosen light beats a dark system", () => {
+    expect(css).not.toMatch(/prefers-color-scheme/);
+    expect(css).toMatch(/:root\[data-theme="dark"\]\s*\{/);
+  });
+
+  it("points Tailwind's dark variant at the same attribute", () => {
+    expect(css).toMatch(/@custom-variant dark \(&:where\(\[data-theme="dark"\], \[data-theme="dark"\] \*\)\);/);
   });
 });
 

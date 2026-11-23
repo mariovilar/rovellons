@@ -169,6 +169,11 @@ export const ca = {
     menuOpen: "Obre el menú",
     menuClose: "Tanca el menú",
   },
+  // The header's light/dark toggle: its label names the action, as the docs' toggle does.
+  theme: {
+    toDark: "Canvia a mode fosc",
+    toLight: "Canvia a mode clar",
+  },
   findings: {
     title: "Troballes",
     heading: "El que sabem fins ara",

@@ -120,7 +120,8 @@ describe("SiteNav", () => {
   it("serves a no-JS row of links that marks the current page and wraps", () => {
     const html = renderToStaticMarkup(<SiteNav />);
     const noscript = html.slice(html.indexOf("<noscript>"), html.indexOf("</noscript>"));
-    expect(noscript).toContain("[data-menu-button]{display:none");
+    // The menu button and the theme toggle need JavaScript: both hidden without it.
+    expect(noscript).toContain("[data-menu-button],[data-theme-toggle]{display:none");
     const current = [...noscript.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)];
     expect(current).toHaveLength(1);
     expect(current[0][0]).toContain('href="/troballes"');

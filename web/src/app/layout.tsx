@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { ca } from "@/strings/ca";
 import SiteNav from "@/ui/SiteNav";
+import ThemeProvider from "@/ui/ThemeProvider";
 import { fontVariables } from "./fonts";
 import { THEME_COLOR } from "./theme";
 import "./globals.css";
@@ -13,7 +14,9 @@ export const metadata: Metadata = {
   description: ca.site.description,
 };
 
-// The browser bar takes the ground colour of each scheme (globals.css --background).
+// The browser bar takes the ground colour of each scheme (globals.css --background): by media
+// query in the static HTML, then the theme in use once ThemeProvider runs (a chosen scheme can
+// differ from the system's).
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
@@ -23,13 +26,16 @@ export const viewport: Viewport = {
 };
 
 // The document scrolls on content pages under a sticky header; the map page sizes its own
-// column to the viewport below the header (100dvh - --header-h).
+// column to the viewport below the header (100dvh - --header-h). next-themes sets data-theme and
+// color-scheme on <html> before hydration, hence suppressHydrationWarning there (one level only).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ca" className={fontVariables}>
+    <html lang="ca" className={fontVariables} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col">
-        <SiteNav />
-        {children}
+        <ThemeProvider>
+          <SiteNav />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

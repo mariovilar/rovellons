@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Dark mode is the theme attribute next-themes sets on <html> (the reader's choice, else the
+   system's scheme), not the media query: a chosen light must win over a dark system. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* Short viewports (landscape phones): the map page compacts its key and panel. */
 @custom-variant short (@media (max-height: 30rem));
 /* Low viewports (small phones, laptop windows): the key's title joins its notes and the plates
@@ -49,9 +53,10 @@
  * | destructive          | #9b2c2c |  6.68 /  7.10        | #e08a7d |  6.75 on background  |
  *
  * The bands are the map ramp of src/map/palette.ts (same in both schemes: the basemap stays
- * light). Dark mode follows prefers-color-scheme (Tailwind's default `dark:` variant), so the
- * dark values sit in the media query below. Type: EB Garamond (--font-display, --font-text)
- * for headings, Read-page text, Latin names and small-caps labels; Atkinson Hyperlegible Next
+ * light). Dark mode follows the theme attribute on <html> (data-theme, set by next-themes from
+ * the reader's choice or the system), and so does the `dark:` variant; the dark values sit in
+ * the attribute block below. Type: EB Garamond (--font-display, --font-text) for headings,
+ * Read-page text, Latin names and small-caps labels; Atkinson Hyperlegible Next
  * (--font-ui, also --font-sans) for the map's controls and numbers. Scale: rem steps at ratio
  * 1.2 up from a 1rem body; below it Tailwind's sm and xs stay; text needed to read the map
  * should not go below sm on phones (AR P2-13).
@@ -102,37 +107,38 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #201811;
-    --foreground: #ece4d2;
-    --card: #2a2119;
-    --card-foreground: #ece4d2;
-    --popover: #2a2119;
-    --popover-foreground: #ece4d2;
-    --primary: #7cbd89;
-    --primary-foreground: #201811;
-    --secondary: #33291f;
-    --secondary-foreground: #ece4d2;
-    --muted: #33291f;
-    --muted-foreground: #bdb3a3;
-    --accent: #2f3a2a;
-    --accent-foreground: #ece4d2;
-    --destructive: #e08a7d;
-    --border: #493d32;
-    --input: #807262;
-    --ring: #7cbd89;
+/* The folio at night: when next-themes resolves the theme to dark (src/ui/ThemeProvider.tsx), by
+   the reader's choice or, with nothing chosen, by the system's scheme. A chosen light keeps the
+   :root values above on a dark system. */
+:root[data-theme="dark"] {
+  --background: #201811;
+  --foreground: #ece4d2;
+  --card: #2a2119;
+  --card-foreground: #ece4d2;
+  --popover: #2a2119;
+  --popover-foreground: #ece4d2;
+  --primary: #7cbd89;
+  --primary-foreground: #201811;
+  --secondary: #33291f;
+  --secondary-foreground: #ece4d2;
+  --muted: #33291f;
+  --muted-foreground: #bdb3a3;
+  --accent: #2f3a2a;
+  --accent-foreground: #ece4d2;
+  --destructive: #e08a7d;
+  --border: #493d32;
+  --input: #807262;
+  --ring: #7cbd89;
 
-    --rule-strong: #807262;
-    --sage: #5f7a59;
-    --selection: #2f472f;
-    --mark-zone-0: #e2bd93;
-    --mark-zone-1: #dca377;
-    --mark-zone-2: #d18b67;
-    --mark-zone-3: #c0765e;
-    --mark-zone-4: #a96657;
-    color-scheme: dark;
-  }
+  --rule-strong: #807262;
+  --sage: #5f7a59;
+  --selection: #2f472f;
+  --mark-zone-0: #e2bd93;
+  --mark-zone-1: #dca377;
+  --mark-zone-2: #d18b67;
+  --mark-zone-3: #c0765e;
+  --mark-zone-4: #a96657;
+  color-scheme: dark;
 }
 
 /* shadcn's Tailwind 4 wiring: utilities read the variables above. */
@@ -197,7 +203,7 @@
   --text-4xl--line-height: 1.1;
 
   /* Where the header's inline links fit (measured: see SiteNav.tsx, NAV_QUERY). */
-  --breakpoint-nav: 42rem;
+  --breakpoint-nav: 45rem;
 }
 
 @layer base {

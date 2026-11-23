@@ -8,6 +8,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTri
 import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 import BrandMark from "./BrandMark";
+import ThemeToggle from "./ThemeToggle";
 
 type NavItem = {
   href: string;
@@ -23,11 +24,12 @@ const NAV: readonly NavItem[] = [
   { href: "/docs/", label: ca.nav.docs, docs: true },
 ];
 
-// Where the inline links replace the menu button. The inline row measures 593 px in Chromium
-// with the fonts loaded (brand 151, links 394, gap 16, gutters 32; task-1 report), so the
-// links show from 672 px (42rem), leaving 79 px for font fallback and text zoom. Must equal
-// --breakpoint-nav in globals.css (tests/unit/tokens.test.ts).
-export const NAV_QUERY = "(min-width: 42rem)";
+// Where the inline links replace the menu button. The inline row with the theme toggle measures
+// 643 px in Chromium with the fonts loaded (brand 151 - 4, links 394, toggle 44 - 6, gaps 2 x 16,
+// gutters 32; task-6 report), so the links show from 720 px (45rem), leaving 77 px for font
+// fallback and text zoom. Below it the row holds the brand, the toggle and the menu button
+// (255 px at 320). Must equal --breakpoint-nav in globals.css (tests/unit/tokens.test.ts).
+export const NAV_QUERY = "(min-width: 45rem)";
 
 function DocsLang({ className }: { className: string }) {
   return (
@@ -146,73 +148,82 @@ export default function SiteNav() {
             </ul>
           </nav>
 
-          {/* Below the breakpoint: a shadcn Sheet (Radix Dialog) brings the focus trap, Escape,
-              scroll lock, the inert page behind and focus return to this button. */}
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                data-menu-button=""
-                aria-label={ca.nav.menuOpen}
-                className="ml-auto nav:hidden"
+          {/* The light/dark toggle sits in the row at every width: after the links on wide
+              screens, before the menu button on narrow ones (both fit at 320 px: see NAV_QUERY). */}
+          <div className="ml-auto flex items-center nav:ml-0 nav:-mr-1.5">
+            <ThemeToggle />
+
+            {/* Below the breakpoint: a shadcn Sheet (Radix Dialog) brings the focus trap, Escape,
+                scroll lock, the inert page behind and focus return to this button. */}
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  data-menu-button=""
+                  aria-label={ca.nav.menuOpen}
+                  className="nav:hidden"
+                >
+                  <MenuIcon />
+                </Button>
+              </SheetTrigger>
+              <SheetContent
+                side="top"
+                showCloseButton={false}
+                className="inset-0 h-dvh gap-0 border-0 p-0 shadow-none"
+                onOpenAutoFocus={(e) => {
+                  e.preventDefault();
+                  linksRef.current?.querySelector<HTMLElement>("a")?.focus();
+                }}
               >
-                <MenuIcon />
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side="top"
-              showCloseButton={false}
-              className="inset-0 h-dvh gap-0 border-0 p-0 shadow-none"
-              onOpenAutoFocus={(e) => {
-                e.preventDefault();
-                linksRef.current?.querySelector<HTMLElement>("a")?.focus();
-              }}
-            >
-              <SheetTitle className="sr-only">{ca.nav.label}</SheetTitle>
-              <SheetDescription className="sr-only">{ca.site.description}</SheetDescription>
-              {/* The sheet repeats the header row, so the close button sits where the menu
-                  button was. */}
-              <div className={cn("relative h-[var(--header-h)] shrink-0", engravedRule)}>
-                <div className={rowClass}>
-                  <Brand />
-                  <SheetClose asChild>
-                    <Button variant="ghost" size="icon" aria-label={ca.nav.menuClose} className="ml-auto">
-                      <XIcon />
-                    </Button>
-                  </SheetClose>
+                <SheetTitle className="sr-only">{ca.nav.label}</SheetTitle>
+                <SheetDescription className="sr-only">{ca.site.description}</SheetDescription>
+                {/* The sheet repeats the header row, so the toggle stays where it was and the
+                    close button sits where the menu button was. */}
+                <div className={cn("relative h-[var(--header-h)] shrink-0", engravedRule)}>
+                  <div className={rowClass}>
+                    <Brand />
+                    <div className="ml-auto flex items-center">
+                      <ThemeToggle />
+                      <SheetClose asChild>
+                        <Button variant="ghost" size="icon" aria-label={ca.nav.menuClose}>
+                          <XIcon />
+                        </Button>
+                      </SheetClose>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-                <nav aria-label={ca.nav.label}>
-                  <ul ref={linksRef}>
-                    {NAV.map((item) => (
-                      <li key={item.href}>
-                        {/* Choosing a link closes the sheet; Radix returns focus to the menu
-                            button, also for the current page where no navigation follows. */}
-                        <SheetClose asChild>
-                          <NavAnchor item={item} current={item.href === pathname} className={panelLink}>
-                            <span className={panelMark}>{item.label}</span>
-                            {item.docs && <DocsLang className="ml-2 font-ui text-sm text-muted-foreground" />}
-                          </NavAnchor>
-                        </SheetClose>
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-                <div className="mt-auto flex items-center gap-4 border-t border-border pt-6 text-muted-foreground">
-                  <BrandMark size={48} />
-                  <p className="max-w-[30ch] font-display text-lg leading-snug">{ca.site.description}</p>
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                  <nav aria-label={ca.nav.label}>
+                    <ul ref={linksRef}>
+                      {NAV.map((item) => (
+                        <li key={item.href}>
+                          {/* Choosing a link closes the sheet; Radix returns focus to the menu
+                              button, also for the current page where no navigation follows. */}
+                          <SheetClose asChild>
+                            <NavAnchor item={item} current={item.href === pathname} className={panelLink}>
+                              <span className={panelMark}>{item.label}</span>
+                              {item.docs && <DocsLang className="ml-2 font-ui text-sm text-muted-foreground" />}
+                            </NavAnchor>
+                          </SheetClose>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                  <div className="mt-auto flex items-center gap-4 border-t border-border pt-6 text-muted-foreground">
+                    <BrandMark size={48} />
+                    <p className="max-w-[30ch] font-display text-lg leading-snug">{ca.site.description}</p>
+                  </div>
                 </div>
-              </div>
-            </SheetContent>
-          </Sheet>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </header>
-      {/* Without JavaScript the menu button cannot work: hide it and show the links as a row that
-          wraps onto as many lines as it needs. */}
+      {/* Without JavaScript the menu button and the theme toggle cannot work: hide them and show
+          the links as a row that wraps onto as many lines as it needs. */}
       <noscript>
-        <style>{"[data-menu-button]{display:none!important}"}</style>
+        <style>{"[data-menu-button],[data-theme-toggle]{display:none!important}"}</style>
         <nav
           aria-label={ca.nav.label}
           className="mt-[4px] flex flex-wrap gap-x-1 border-b border-border bg-background px-2 py-1 font-display nav:hidden"

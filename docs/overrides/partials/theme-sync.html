@@ -1,0 +1,48 @@
+{#-
+  Rovellons: the light/dark choice shared with the site (web/src/ui/ThemeProvider.tsx, key in
+  web/src/app/theme.ts: "light" or "dark", absent = follow the system; one origin, one
+  localStorage). Included in <head> by main.html (extrahead), so it runs after Material's
+  __md_* helpers and before Material's palette script in the header reads "__palette":
+  - a stored choice becomes Material's own palette entry (mkdocs.yml: index 0 light "default",
+    index 1 dark "slate"), so the page opens in it with no flash;
+  - with no choice, Material's remembered palette (it saves one on every load) is dropped, so
+    the docs follow the system, also live while open;
+  - using the docs toggle (a change on an input named "__palette", caught in the capture phase
+    because Material's keyboard path may not bubble) stores the choice for the site.
+  Tested by web/tests/unit/docs-theme-sync.test.ts.
+-#}
+<script>
+(function () {
+  var KEY = "rovellons-theme";
+  var PALETTES = {
+    light: { index: 0, color: { media: "(prefers-color-scheme: light)", scheme: "default", primary: "custom", accent: "custom" } },
+    dark: { index: 1, color: { media: "(prefers-color-scheme: dark)", scheme: "slate", primary: "custom", accent: "custom" } }
+  };
+  function choice() {
+    try {
+      var value = localStorage.getItem(KEY);
+      return value === "light" || value === "dark" ? value : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function forget() {
+    try {
+      localStorage.removeItem(__md_scope.pathname + ".__palette");
+    } catch (e) {}
+  }
+  var chosen = choice();
+  if (chosen) __md_set("__palette", PALETTES[chosen]);
+  else forget();
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () {
+    if (!choice()) forget();
+  });
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input || input.name !== "__palette") return;
+    try {
+      localStorage.setItem(KEY, input.getAttribute("data-md-color-scheme") === "slate" ? "dark" : "light");
+    } catch (e) {}
+  }, true);
+})();
+</script>
