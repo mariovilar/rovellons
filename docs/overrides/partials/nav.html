@@ -1,0 +1,31 @@
+{#-
+  Material for MkDocs 9.8 partials/nav.html with one addition for the Rovellons site: on narrow
+  screens, where the header has no room for them, the drawer opens with the links back to the
+  site (partials/sitelinks.html). Everything else is Material's own markup; repo_url is unset,
+  so the source block is dropped.
+-#}
+{% import "partials/nav-item.html" as item with context %}
+{% set class = "md-nav md-nav--primary" %}
+{% if "navigation.tabs" in features %}
+  {% set class = class ~ " md-nav--lifted" %}
+{% endif %}
+{% if "toc.integrate" in features %}
+  {% set class = class ~ " md-nav--integrated" %}
+{% endif %}
+<nav class="{{ class }}" aria-label="{{ lang.t('nav') }}" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }} documentation" class="md-nav__button md-logo" aria-label="{{ config.site_name }} documentation, home" data-md-component="logo">
+      {% include "partials/logo.html" %}
+    </a>
+    {{ config.site_name }}
+  </label>
+  {% with rv_class = "rv-sitenav--drawer" %}
+    {% include "partials/sitelinks.html" %}
+  {% endwith %}
+  <ul class="md-nav__list" data-md-scrollfix>
+    {% for nav_item in nav.items %}
+      {% set path = "__nav_" ~ loop.index %}
+      {{ item.render(nav_item, path, 1) }}
+    {% endfor %}
+  </ul>
+</nav>

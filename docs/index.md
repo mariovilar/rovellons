@@ -1,4 +1,4 @@
-# Rovellons — documentation
+# Rovellons documentation
 
 A weekly, evidence-traced model of where and when *Lactarius* sect. *Deliciosi* ("rovellons", "pinetells") fruit in Catalan pine forests.
 

@@ -1,0 +1,918 @@
+/*
+ * The Rovellons docs in the site's botanical folio. Material for MkDocs 9 keeps its layout,
+ * search and navigation; this sheet gives it the site's tokens, type and rules. The hexes mirror
+ * web/src/app/globals.css (light: plate cream, sepia rules, graphite ink, leaf green for what
+ * can be pressed; dark: the folio at night). Keep the two in step.
+ *
+ * Contrasts [INF: computed, WCAG 2], light / dark, on the page ground:
+ *   ink 12.74 / 13.83; muted ink 5.83 / 8.45; leaf green (links, active nav) 6.70 / 7.91;
+ *   green hover 8.99 / 10.47; strong sepia rule (frames, chip borders) 3.50 / 3.75;
+ *   ink on the code tint 11.35 / 11.23; muted ink on the code tint 5.19 / 6.86;
+ *   card text on leaf green (back-to-top hover) 7.11 / 7.14.
+ */
+
+/* Self-hosted type (no font CDN): web/scripts/build-docs.sh copies the site's woff2 files from
+   web/src/fonts/ into assets/fonts/ next to this sheet's folder. The unicode ranges are Google
+   Fonts' latin and latin-ext subsets, as in web/src/app/fonts.ts. */
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/eb-garamond-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/eb-garamond-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/eb-garamond-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/eb-garamond-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Atkinson Hyperlegible Next: only the small UI text of the header (the language marker). */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/atkinson-hyperlegible-next-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Tokens                                                                                      */
+/* ------------------------------------------------------------------------------------------ */
+
+:root {
+  --md-text-font: "EB Garamond";
+  --md-code-font: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono";
+  --rv-font-ui: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-md-color-scheme="default"] {
+  --rv-ground: #f6f1e6;
+  --rv-card: #fbf8f1;
+  --rv-ink: #2b2a27;
+  --rv-ink-muted: #645c53;
+  --rv-green: #2e5e3d;
+  --rv-green-hover: #1f4a2c;
+  --rv-rule-strong: #8d7e69;
+  --rv-rule: #d9cdb5;
+  --rv-tint: #ece4d3;
+  --rv-sage: #dfe8d9;
+  --rv-selection: #c8dfc3;
+  --rv-mark-zone-0: #a47641;
+  --rv-mark-zone-1: #a5642b;
+  --rv-mark-zone-2: #994712;
+  --rv-mark-zone-3: #842f0e;
+  --rv-mark-zone-4: #691f10;
+}
+
+[data-md-color-scheme="slate"] {
+  --rv-ground: #201811;
+  --rv-card: #2a2119;
+  --rv-ink: #ece4d2;
+  --rv-ink-muted: #bdb3a3;
+  --rv-green: #7cbd89;
+  --rv-green-hover: #a3d4ac;
+  --rv-rule-strong: #807262;
+  --rv-rule: #493d32;
+  --rv-tint: #33291f;
+  --rv-sage: #2f3a2a;
+  --rv-selection: #2f472f;
+  --rv-mark-zone-0: #e2bd93;
+  --rv-mark-zone-1: #dca377;
+  --rv-mark-zone-2: #d18b67;
+  --rv-mark-zone-3: #c0765e;
+  --rv-mark-zone-4: #a96657;
+}
+
+/* Material's variables, mapped once for both schemes. */
+[data-md-color-scheme="default"],
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: var(--rv-ground);
+  --md-default-bg-color--light: color-mix(in srgb, var(--rv-ground) 70%, transparent);
+  --md-default-bg-color--lighter: color-mix(in srgb, var(--rv-ground) 30%, transparent);
+  --md-default-bg-color--lightest: color-mix(in srgb, var(--rv-ground) 12%, transparent);
+  --md-default-fg-color: var(--rv-ink);
+  --md-default-fg-color--light: var(--rv-ink-muted);
+  --md-default-fg-color--lighter: var(--rv-rule-strong);
+  --md-default-fg-color--lightest: var(--rv-rule);
+
+  /* The header and the drawer's title: the ground, not a coloured bar. */
+  --md-primary-fg-color: var(--rv-ground);
+  --md-primary-fg-color--light: var(--rv-card);
+  --md-primary-fg-color--dark: var(--rv-tint);
+  --md-primary-bg-color: var(--rv-ink);
+  --md-primary-bg-color--light: var(--rv-ink-muted);
+
+  /* Leaf green: only what can be pressed. */
+  --md-accent-fg-color: var(--rv-green-hover);
+  --md-accent-fg-color--transparent: color-mix(in srgb, var(--rv-green) 12%, transparent);
+  --md-accent-bg-color: var(--rv-card);
+  --md-accent-bg-color--light: color-mix(in srgb, var(--rv-card) 70%, transparent);
+  --md-typeset-a-color: var(--rv-green);
+
+  --md-typeset-color: var(--rv-ink);
+  --md-typeset-mark-color: var(--rv-selection);
+  --md-typeset-table-color: var(--rv-rule);
+  --md-typeset-table-color--light: color-mix(in srgb, var(--rv-tint) 55%, transparent);
+  --md-typeset-kbd-color: var(--rv-card);
+  --md-typeset-kbd-accent-color: var(--rv-ground);
+  --md-typeset-kbd-border-color: var(--rv-rule-strong);
+
+  --md-code-fg-color: var(--rv-ink);
+  --md-code-bg-color: var(--rv-tint);
+  --md-code-bg-color--light: color-mix(in srgb, var(--rv-tint) 70%, transparent);
+  --md-code-bg-color--lighter: color-mix(in srgb, var(--rv-tint) 30%, transparent);
+  --md-code-hl-color: var(--rv-green);
+  --md-code-hl-color--light: color-mix(in srgb, var(--rv-green) 12%, transparent);
+  --md-code-hl-comment-color: var(--rv-ink-muted);
+
+  --md-admonition-fg-color: var(--rv-ink);
+  --md-admonition-bg-color: var(--rv-card);
+
+  --md-footer-fg-color: var(--rv-ink);
+  --md-footer-fg-color--light: var(--rv-ink-muted);
+  --md-footer-fg-color--lighter: var(--rv-ink-muted);
+  --md-footer-bg-color: var(--rv-ground);
+  --md-footer-bg-color--dark: var(--rv-tint);
+
+  /* No soft grey shadow on everything: the folio separates with rules. */
+  --md-shadow-z1: none;
+  --md-shadow-z2: none;
+  --md-shadow-z3: 0 0.2rem 0.6rem color-mix(in srgb, #1a120b 18%, transparent);
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Browser surfaces                                                                            */
+/* ------------------------------------------------------------------------------------------ */
+
+html {
+  scrollbar-color: var(--rv-rule-strong) var(--rv-ground);
+}
+
+body {
+  background-color: var(--rv-ground);
+  caret-color: var(--rv-green);
+  font-variant-ligatures: common-ligatures;
+}
+
+::selection {
+  background-color: var(--rv-selection);
+  color: var(--rv-ink);
+}
+
+:focus-visible,
+.md-header__button.focus-visible,
+.md-typeset a.focus-visible {
+  outline: 2px solid var(--rv-green);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Header: the ground with the engraved double rule, the mark and the serif name              */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-header,
+.md-header--shadow {
+  /* A strong sepia line, 3 px of ground, a hairline: the site header's engraved rule. */
+  box-shadow:
+    0 1px 0 var(--rv-rule-strong),
+    0 4px 0 var(--rv-ground),
+    0 5px 0 var(--rv-rule);
+}
+
+.md-header__inner {
+  padding: 0 0.4rem;
+}
+
+/* The mark shows at every width (Material hides the logo where the drawer button shows). */
+.md-header__button.md-logo {
+  display: inline-block;
+  margin: 0.2rem 0 0.2rem 0.1rem;
+  padding: 0.3rem;
+}
+
+.md-header__button.md-logo svg,
+.md-nav__title .md-nav__button.md-logo svg {
+  height: 1.6rem;
+  width: 1.6rem;
+  fill: none;
+}
+
+.rv-mark__hatch {
+  stroke: var(--rv-rule-strong);
+}
+
+.rv-mark__zone0 { stroke: var(--rv-mark-zone-0); }
+.rv-mark__zone1 { stroke: var(--rv-mark-zone-1); }
+.rv-mark__zone2 { stroke: var(--rv-mark-zone-2); }
+.rv-mark__zone3 { stroke: var(--rv-mark-zone-3); }
+.rv-mark__zone4 { stroke: var(--rv-mark-zone-4); }
+
+.md-header__button.md-logo:hover,
+.md-header__button:hover {
+  opacity: 1;
+  color: var(--rv-green);
+}
+
+[dir="ltr"] .md-header__title {
+  margin-left: 0.3rem;
+}
+
+.md-header__title {
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.md-header__topic:first-child {
+  font-weight: 500;
+}
+
+/* The page title that replaces the name on scroll: smaller, so long titles fit. */
+.md-header__topic + .md-header__topic {
+  font-size: 1rem;
+}
+
+/* Narrow screens: the drawer button before the mark, as on the site's header row. */
+@media screen and (max-width: 76.234375em) {
+  .md-header__inner > label[for="__drawer"] {
+    order: -1;
+  }
+}
+
+/* Wide screens: the header carries the name, so the sidebar does not repeat it. */
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary .md-nav--primary > .md-nav__title {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 37.5em) {
+  .rv-header__docs {
+    display: none;
+  }
+}
+
+.rv-header__docs {
+  margin-left: 0.45rem;
+  color: var(--rv-ink-muted);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 0.18em;
+}
+
+/* Links back to the site. */
+.rv-sitenav {
+  display: none;
+}
+
+.rv-sitenav__list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rv-sitenav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--rv-ink);
+  text-decoration: none;
+}
+
+.rv-sitenav__link:hover,
+.rv-sitenav__link:focus-visible {
+  color: var(--rv-ink);
+}
+
+.rv-sitenav__lang {
+  color: var(--rv-ink-muted);
+  font-family: var(--rv-font-ui);
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+
+@media screen and (min-width: 60em) {
+  .rv-sitenav--header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    align-self: stretch;
+    margin-right: 0.4rem;
+  }
+
+  .rv-sitenav--header .rv-sitenav__list {
+    align-self: stretch;
+  }
+
+  .rv-sitenav--header .rv-sitenav__link {
+    height: 100%;
+    padding: 0 0.6rem;
+    font-size: 0.85rem;
+  }
+
+  /* The site header's leaf bar: drawn on hover, on the engraved rule. */
+  .rv-sitenav--header .rv-sitenav__link::after {
+    position: absolute;
+    right: 0.6rem;
+    bottom: -1px;
+    left: 0.6rem;
+    height: 2px;
+    content: "";
+    background-color: var(--rv-green);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .rv-sitenav--header .rv-sitenav__link:hover::after,
+  .rv-sitenav--header .rv-sitenav__link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .rv-sitenav--header .rv-sitenav__lang {
+    margin-left: 0.1rem;
+  }
+}
+
+/* Narrow screens: the links open the drawer, under its title. */
+@media screen and (max-width: 59.984375em) {
+  .rv-sitenav--drawer {
+    display: block;
+    flex-shrink: 0;
+    padding: 0.4rem 0.8rem 0.6rem;
+    border-bottom: 1px solid var(--rv-rule-strong);
+    background-color: var(--rv-ground);
+  }
+
+  .rv-sitenav--drawer .rv-sitenav__list {
+    gap: 0.2rem;
+  }
+
+  .rv-sitenav--drawer .rv-sitenav__link {
+    min-height: 2.2rem;
+    padding: 0 0.8rem 0 0;
+    font-size: 0.95rem;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--rv-green) 45%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+
+  .rv-sitenav--drawer .rv-sitenav__link:hover {
+    text-decoration-color: var(--rv-green);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-sitenav__link::after {
+    transition: none !important;
+  }
+}
+
+/* Search: a hairline-framed field on the ground, as the folio's search box. */
+@media screen and (min-width: 60em) {
+  .md-search__form,
+  .md-search__form:hover {
+    background-color: var(--rv-card);
+    border: 1px solid var(--rv-rule-strong);
+    border-radius: 2px;
+    box-shadow: none;
+  }
+
+  .md-search__input {
+    font-size: 0.8rem;
+  }
+
+  .md-search__input::placeholder {
+    color: var(--rv-ink-muted);
+  }
+
+  [data-md-toggle="search"]:checked ~ .md-header .md-search__form {
+    border-bottom-color: var(--rv-rule);
+    border-radius: 2px 2px 0 0;
+  }
+
+  .md-search__output {
+    border: 1px solid var(--rv-rule-strong);
+    border-top: 0;
+  }
+}
+
+.md-search-result__meta {
+  color: var(--rv-ink-muted);
+  background-color: var(--rv-tint);
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Navigation                                                                                  */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-nav {
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.md-nav__link--active,
+.md-nav__item .md-nav__link--active {
+  color: var(--rv-green);
+  font-weight: 600;
+}
+
+.md-nav__link:hover,
+.md-nav__link:focus,
+.md-nav__item .md-nav__link--active:hover {
+  color: var(--rv-green-hover);
+}
+
+/* Section names: the folio's letter-spaced small capitals (short labels, never headings). */
+@media screen and (min-width: 76.25em) {
+  .md-nav__item--section > .md-nav__link {
+    color: var(--rv-ink-muted);
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .md-nav__item--section > .md-nav__link[for] {
+    color: var(--rv-ink-muted);
+  }
+
+  .md-nav--primary > .md-nav__list > .md-nav__item--section + .md-nav__item--section {
+    margin-top: 1.1em;
+    padding-top: 0.9em;
+    border-top: 1px solid var(--rv-rule);
+  }
+}
+
+/* The table of contents title: the same small capitals. */
+.md-nav--secondary .md-nav__title {
+  color: var(--rv-ink-muted);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* The drawer: the ground, the name in the serif, the rule under the title. */
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary .md-nav__title {
+    background-color: var(--rv-tint);
+    color: var(--rv-ink-muted);
+  }
+
+  .md-nav--primary .md-nav__title[for="__drawer"] {
+    height: 5rem;
+    padding-top: 2.6rem;
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--rv-ink);
+    background-color: var(--rv-ground);
+  }
+
+  .md-nav--primary .md-nav__title ~ .md-nav__list {
+    box-shadow: none;
+  }
+
+  .md-nav--primary .md-nav__item {
+    border-top-color: var(--rv-rule);
+  }
+
+  .md-nav--primary .md-nav__title .md-logo svg {
+    height: 1.8rem;
+    width: 1.8rem;
+  }
+}
+
+.md-sidebar__scrollwrap {
+  scrollbar-color: var(--rv-rule-strong) transparent;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Content type                                                                                */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-typeset {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  font-variant-numeric: lining-nums proportional-nums;
+  font-kerning: normal;
+}
+
+/* A comfortable measure for running text (EB Garamond sets about 2.3 characters per em, so
+   36em is close to 80 characters); tables, code and admonitions keep the column's width. */
+.md-content__inner > p,
+.md-content__inner > ul,
+.md-content__inner > ol,
+.md-content__inner > dl,
+.md-content__inner > blockquote,
+.md-content__inner > h1,
+.md-content__inner > h2,
+.md-content__inner > h3,
+.md-content__inner > h4 {
+  max-width: 36em;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4 {
+  color: var(--rv-ink);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.md-typeset h1 {
+  margin: 0 0 0.9em;
+  font-size: 2.1em;
+  line-height: 1.12;
+}
+
+/* Sections divided by a sepia hairline, as the folio's columns are. */
+.md-typeset h2 {
+  margin: 2em 0 0.6em;
+  padding-top: 0.75em;
+  font-size: 1.55em;
+  line-height: 1.2;
+  border-top: 1px solid var(--rv-rule);
+}
+
+.md-typeset h1 + h2 {
+  margin-top: 0;
+}
+
+.md-typeset h3 {
+  margin: 1.7em 0 0.5em;
+  font-size: 1.25em;
+  line-height: 1.3;
+}
+
+.md-typeset h4 {
+  margin: 1.4em 0 0.4em;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.md-typeset p,
+.md-typeset ul,
+.md-typeset ol {
+  margin-top: 0;
+  margin-bottom: 0.9em;
+}
+
+.md-typeset li {
+  margin-bottom: 0.35em;
+}
+
+.md-typeset strong {
+  font-weight: 600;
+}
+
+/* Links: leaf green with a quiet underline (colour alone does not set them apart from the ink). */
+.md-typeset a {
+  color: var(--rv-green);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rv-green) 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color 125ms, text-decoration-color 125ms;
+}
+
+.md-typeset a:hover,
+.md-typeset a:focus {
+  color: var(--rv-green-hover);
+  text-decoration-color: currentColor;
+}
+
+.md-typeset .headerlink {
+  color: var(--rv-rule-strong);
+  text-decoration: none;
+}
+
+.md-typeset hr {
+  border-bottom: 1px solid var(--rv-rule);
+}
+
+/* No bar down one side: a quote is set in from both sides, in the italic. */
+.md-typeset blockquote {
+  margin: 1.2em 1.5em;
+  padding: 0;
+  color: var(--rv-ink);
+  font-style: italic;
+  border-left: 0;
+}
+
+[dir="ltr"] .md-typeset blockquote {
+  border-left: 0;
+}
+
+/* Inline code and blocks: the system monospace on the sepia tint. */
+.md-typeset code,
+.md-typeset kbd,
+.md-typeset pre {
+  font-variant-ligatures: none;
+}
+
+.md-typeset code {
+  padding: 0.05em 0.3em;
+  font-size: 0.8em;
+  border-radius: 2px;
+  word-break: break-word;
+}
+
+.md-typeset pre > code {
+  padding: 0.9em 1.1em;
+  border: 1px solid var(--rv-rule);
+}
+
+.md-typeset kbd {
+  box-shadow: 0 1px 0 var(--rv-rule-strong);
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Evidence labels (docs/javascripts/evidence.js): the site's small-caps stamp                 */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-typeset code.rv-evidence {
+  /* Positioned, so the hidden brackets stay inside it (and inside a table's scroll box). */
+  position: relative;
+  display: inline-block;
+  padding: 0.05em 0.42em 0;
+  margin: 0 0.05em;
+  color: var(--rv-ink-muted);
+  font-family: var(--md-text-font-family);
+  font-size: 0.66em;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  vertical-align: 0.12em;
+  background-color: transparent;
+  border: 1px solid var(--rv-rule-strong);
+  border-radius: 2px;
+  font-variant-numeric: lining-nums;
+}
+
+/* Our own inference is not a published finding: a dashed stamp, so the two never look alike. */
+.md-typeset code.rv-evidence[data-evidence="INF"] {
+  border-style: dashed;
+}
+
+/* The brackets stay in the text for copy and search, out of sight. */
+.rv-evidence__bracket {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Tables: sepia rules, lining tabular figures, no box                                         */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-typeset table:not([class]) {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  background-color: transparent;
+  border: 0;
+  border-top: 1px solid var(--rv-rule-strong);
+  border-bottom: 1px solid var(--rv-rule-strong);
+  border-radius: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.md-typeset table:not([class]) th {
+  padding: 0.7em 1em 0.55em;
+  font-weight: 600;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--rv-rule-strong);
+}
+
+.md-typeset table:not([class]) td {
+  padding: 0.6em 1em;
+  border-top: 1px solid var(--rv-rule);
+}
+
+.md-typeset table:not([class]) tbody tr:first-child td {
+  border-top: 0;
+}
+
+.md-typeset table:not([class]) tbody tr:hover {
+  background-color: color-mix(in srgb, var(--rv-tint) 55%, transparent);
+  box-shadow: none;
+}
+
+.md-typeset table:not([class]) th:first-child,
+.md-typeset table:not([class]) td:first-child {
+  padding-left: 0.2em;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Admonitions: a framed note in the palette, no default blue                                  */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-typeset .admonition,
+.md-typeset details {
+  padding: 0 1em;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  background-color: var(--rv-card);
+  border: 1px solid var(--rv-rule-strong);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.md-typeset .admonition-title,
+.md-typeset summary {
+  margin: 0 -1em;
+  padding: 0.55em 1em 0.45em 2.6em;
+  color: var(--rv-ink);
+  font-size: 0.78em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background-color: transparent;
+  border-bottom: 1px solid var(--rv-rule);
+  border-radius: 0;
+}
+
+.md-typeset .admonition-title + *,
+.md-typeset summary + * {
+  margin-top: 0.8em;
+}
+
+[dir="ltr"] .md-typeset .admonition-title::before,
+[dir="ltr"] .md-typeset summary::before {
+  left: 1em;
+}
+
+.md-typeset .admonition-title::before,
+.md-typeset summary::before,
+.md-typeset .admonition > .admonition-title::before,
+.md-typeset details > summary::before {
+  top: 0.62em;
+  width: 0.95em;
+  height: 0.95em;
+  background-color: var(--rv-ink-muted);
+}
+
+.md-typeset .admonition > .admonition-title,
+.md-typeset details > summary {
+  background-color: transparent;
+}
+
+.md-typeset .admonition,
+.md-typeset details,
+.md-typeset .admonition.note,
+.md-typeset .admonition.info,
+.md-typeset .admonition.abstract,
+.md-typeset .admonition.tip,
+.md-typeset .admonition.success,
+.md-typeset .admonition.question,
+.md-typeset .admonition.warning,
+.md-typeset .admonition.failure,
+.md-typeset .admonition.danger,
+.md-typeset .admonition.bug,
+.md-typeset .admonition.example,
+.md-typeset .admonition.quote {
+  border-color: var(--rv-rule-strong);
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* The home page's title: framed as a folio plate (double hairline, star knots on the corners) */
+/* ------------------------------------------------------------------------------------------ */
+
+/* The H1 id follows its text in docs/index.md ("Rovellons documentation"). */
+.md-typeset h1#rovellons-documentation {
+  position: relative;
+  max-width: none;
+  margin: 0.4em 0 0.6em;
+  padding: 1em 0.6em 0.95em;
+  /* 2.5em of the 18 px text on wide screens, down to about 30 px on a 320 px phone. */
+  font-size: clamp(1.65em, 1.1em + 2.4vw, 2.5em);
+  line-height: 1.05;
+  overflow-wrap: normal;
+  text-align: center;
+  border: 1px solid var(--rv-rule-strong);
+  box-shadow:
+    inset 0 0 0 3px var(--rv-ground),
+    inset 0 0 0 4px var(--rv-rule);
+}
+
+/* The four corner knots: the site's FolioFrame ornament (a four-point star with an open
+   centre), as one mask repeated on the corners. */
+.md-typeset h1#rovellons-documentation::before {
+  position: absolute;
+  inset: -7px;
+  content: "";
+  pointer-events: none;
+  background-color: var(--rv-rule-strong);
+  --rv-knot: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'><path fill-rule='evenodd' d='M7 0.8 L8 6 L13.2 7 L8 8 L7 13.2 L6 8 L0.8 7 L6 6 Z M7 5.6 A1.4 1.4 0 1 0 7 8.4 A1.4 1.4 0 1 0 7 5.6 Z'/></svg>");
+  -webkit-mask: var(--rv-knot) top left / 14px 14px no-repeat, var(--rv-knot) top right / 14px 14px no-repeat,
+    var(--rv-knot) bottom left / 14px 14px no-repeat, var(--rv-knot) bottom right / 14px 14px no-repeat;
+  mask: var(--rv-knot) top left / 14px 14px no-repeat, var(--rv-knot) top right / 14px 14px no-repeat,
+    var(--rv-knot) bottom left / 14px 14px no-repeat, var(--rv-knot) bottom right / 14px 14px no-repeat;
+}
+
+/* The project's one-line description under it, centred in the italic, as the plate's caption. */
+.md-typeset h1#rovellons-documentation + p {
+  max-width: 30em;
+  margin: 0 auto 1.6em;
+  font-size: 1.12em;
+  font-style: italic;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.md-typeset h1#rovellons-documentation + p em {
+  font-style: normal;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Footer: previous / next on the ground under a double rule, the meta line on the tint        */
+/* ------------------------------------------------------------------------------------------ */
+
+.md-footer {
+  box-shadow:
+    0 -1px 0 var(--rv-rule-strong),
+    0 -4px 0 var(--rv-ground),
+    0 -5px 0 var(--rv-rule);
+}
+
+.md-footer__link:hover,
+.md-footer__link:focus {
+  opacity: 1;
+  color: var(--rv-green);
+}
+
+.md-footer__direction {
+  color: var(--rv-ink-muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 1;
+}
+
+.md-footer__title {
+  font-size: 1rem;
+}
+
+.md-footer-meta {
+  border-top: 1px solid var(--rv-rule);
+}
+
+.md-copyright {
+  font-size: 0.68rem;
+}
+
+html .md-footer-meta.md-typeset a {
+  color: var(--rv-ink-muted);
+}
+
+html .md-footer-meta.md-typeset a:hover,
+html .md-footer-meta.md-typeset a:focus {
+  color: var(--rv-green);
+}
+
+/* Back to top: a framed button on the card, not a floating grey pill. */
+.md-top {
+  color: var(--rv-ink);
+  background-color: var(--rv-card);
+  border: 1px solid var(--rv-rule-strong);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.md-top:hover,
+.md-top:focus {
+  color: var(--rv-card);
+  background-color: var(--rv-green);
+}

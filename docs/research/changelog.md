@@ -2,6 +2,10 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 23 November — docs theme
+
+- **Changed: the home page title.** "Rovellons — documentation" is now "Rovellons documentation", without the spaced em dash (site redesign, adversarial review item P3-7). The site now shows the docs in the website's own look (`docs/stylesheets/extra.css`, `docs/overrides/`); no other text, finding, number or status changed `[INF]`.
+
 ## 20 November — public docs site
 
 - **Fixed: links to unpublished working documents.** The site published under `/docs` leaves out `docs/superpowers/` (design specs and plans are working documents, `exclude_docs` in `mkdocs.yml`). The 15 links to it in `architecture.md`, `research/changelog.md`, `adr/0022-cloud-hosting.md` and `adr/0023-live-operation.md` would have been dead on the site (MkDocs reported them at INFO level); each is now plain text naming the file, "not published". No finding, number or status changed `[INF]`.

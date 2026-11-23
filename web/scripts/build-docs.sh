@@ -24,3 +24,10 @@ done
 # OFL licences: the docs load them from assets/fonts/ instead of any font CDN.
 mkdir -p web/out/docs/assets/fonts
 cp web/src/fonts/*.woff2 web/src/fonts/OFL-*.txt web/out/docs/assets/fonts/
+
+# No font CDN anywhere in the published site (privacy: no third-party requests beyond the
+# basemap tiles): neither Next nor MkDocs may reference Google Fonts.
+if grep -rIl -e 'fonts.googleapis.com' -e 'fonts.gstatic.com' web/out; then
+  echo "error: the files above reference Google Fonts; fonts must be self-hosted" >&2
+  exit 1
+fi

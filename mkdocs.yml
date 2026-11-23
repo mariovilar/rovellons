@@ -1,14 +1,22 @@
 site_name: Rovellons
 site_description: Weekly, evidence-traced model of Lactarius sect. Deliciosi fruiting in Catalonia
-repo_url: ""  # TODO: set when the repository is created
 docs_dir: docs
 site_url: !ENV [MKDOCS_SITE_URL, ""]
 use_directory_urls: true
 exclude_docs: |
   superpowers/
   /requirements.txt
+  /overrides/
+# The site's botanical folio (docs/stylesheets/extra.css): self-hosted fonts (no Google Fonts),
+# the site's colour tokens, the etched mark, and a header with links back to the site
+# (docs/overrides/partials/). Instant navigation stays off (docs/javascripts/evidence.js).
 theme:
   name: material
+  custom_dir: docs/overrides
+  font: false
+  favicon: assets/mark.svg
+  icon:
+    logo: rovellons/mark
   features:
     - navigation.sections
     - navigation.top
@@ -18,14 +26,22 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
+extra_css:
+  - stylesheets/extra.css
+extra_javascript:
+  - javascripts/evidence.js
 plugins:
   - search
 markdown_extensions:
