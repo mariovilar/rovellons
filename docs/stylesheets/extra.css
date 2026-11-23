@@ -218,6 +218,10 @@ body {
   fill: none;
 }
 
+.rv-mark__ink {
+  stroke: currentColor;
+}
+
 .rv-mark__hatch {
   stroke: var(--rv-rule-strong);
 }

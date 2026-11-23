@@ -6,20 +6,48 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import ArchPlate from "@/ui/ArchPlate";
 import BrandMark from "@/ui/BrandMark";
+import { MARK, MARK_SMALL } from "@/ui/markPaths";
 import FolioFrame from "@/ui/FolioFrame";
+import ReadPage from "@/ui/ReadPage";
 
 afterEach(() => cleanup());
 
+const repo = (p: string) => readFileSync(path.resolve(__dirname, "../..", p), "utf8");
+/** The `d` of every <path> in an SVG file, in order. */
+const pathsOf = (svg: string) => [...svg.matchAll(/<path\b[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
+/** The centre of a path's bounding box (absolute M/L/C/Q coordinates only). */
+function centre(d: string): [number, number] {
+  const n = [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+  const xs = n.filter((_, i) => i % 2 === 0);
+  const ys = n.filter((_, i) => i % 2 === 1);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+
 describe("BrandMark", () => {
-  it("is an etching: zones drawn as strokes, never filled discs", () => {
+  it("is an etching: every line a stroke, nothing filled", () => {
     const { container } = render(<BrandMark />);
     const svg = container.querySelector("svg") as SVGElement;
     expect(svg.getAttribute("aria-hidden")).toBe("true");
-    const circles = [...svg.querySelectorAll("circle, ellipse, path")];
-    expect(circles.length).toBeGreaterThanOrEqual(5);
-    for (const c of svg.querySelectorAll("circle, ellipse")) {
-      expect(c.getAttribute("fill") ?? "none").toBe("none");
+    expect(svg.getAttribute("fill")).toBe("none");
+    const parts = [...svg.querySelectorAll("path, circle, ellipse")];
+    expect(parts.length).toBe(MARK.length);
+    for (const p of parts) {
+      expect(p.getAttribute("fill") ?? "none").toBe("none");
+      expect(p.getAttribute("stroke")).toBeTruthy();
     }
+  });
+
+  it("draws the zones in the theme's band colours, the margin and stem in the ink", () => {
+    const { container } = render(<BrandMark />);
+    const strokes = [...container.querySelectorAll("path")].map((p) => p.getAttribute("stroke"));
+    for (let k = 0; k < 5; k++) expect(strokes).toContain(`var(--mark-zone-${k})`);
+    expect(strokes.filter((s) => s === "currentColor").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("reads as a cap, not a target: the zones sink toward the hollow, not concentric", () => {
+    const zones = MARK.filter((p) => p.stroke.startsWith("zone")).map((p) => centre(p.d)[1]);
+    expect(zones).toHaveLength(5);
+    for (let k = 1; k < zones.length; k++) expect(zones[k]).toBeGreaterThan(zones[k - 1] + 0.1);
   });
 
   it("names itself when given a title", () => {
@@ -27,10 +55,13 @@ describe("BrandMark", () => {
     expect(screen.getByRole("img", { name: "Rovellons" })).toBeTruthy();
   });
 
-  it("ships the same etched cap as the favicon, without filled discs", () => {
-    const icon = readFileSync(path.resolve(__dirname, "../../src/app/icon.svg"), "utf8");
-    for (const m of icon.matchAll(/<(circle|ellipse)[^>]*>/g)) expect(m[0]).toMatch(/fill="none"/);
-    expect(icon.match(/<(circle|ellipse|path)\b/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  it("ships the same drawing as the favicon and the docs' logo and favicon", () => {
+    const icon = repo("src/app/icon.svg");
+    expect(pathsOf(icon)).toEqual(MARK_SMALL.map((p) => p.d));
+    expect(icon).not.toMatch(/<(circle|ellipse)\b/);
+    for (const m of icon.matchAll(/<path\b[^>]*>/g)) expect(m[0]).toMatch(/fill="none"/);
+    expect(repo("../docs/assets/mark.svg")).toBe(icon);
+    expect(pathsOf(repo("../docs/overrides/.icons/rovellons/mark.svg"))).toEqual(MARK.map((p) => p.d));
   });
 });
 
@@ -91,6 +122,18 @@ describe("cn", () => {
     const project = await import("@/lib/utils");
     const generated = await import("cn");
     expect(project.cn).toBe(generated.cn);
+  });
+});
+
+describe("ReadPage", () => {
+  it("sets its running text with pretty wrapping, so paragraphs end without a lone word", () => {
+    const { container } = render(
+      <ReadPage>
+        <p>text</p>
+      </ReadPage>,
+    );
+    const body = container.querySelector("p")!.parentElement!;
+    expect(body.className).toMatch(/\[&_:is\(p,li,dd,figcaption\)\]:text-pretty/);
   });
 });
 
