@@ -148,6 +148,43 @@
   color-scheme: dark;
 }
 
+/* Without JavaScript next-themes sets no attribute: the system's dark scheme still gets the
+   folio at night. A copy of the block above, value for value (tests/unit/tokens.test.ts checks
+   that the two blocks hold identical values). With JavaScript the attribute is set before the
+   first paint, so this block never decides. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --background: #201811;
+    --foreground: #ece4d2;
+    --card: #2a2119;
+    --card-foreground: #ece4d2;
+    --popover: #2a2119;
+    --popover-foreground: #ece4d2;
+    --primary: #7cbd89;
+    --primary-foreground: #201811;
+    --secondary: #33291f;
+    --secondary-foreground: #ece4d2;
+    --muted: #33291f;
+    --muted-foreground: #bdb3a3;
+    --accent: #2f3a2a;
+    --accent-foreground: #ece4d2;
+    --destructive: #e08a7d;
+    --border: #493d32;
+    --input: #807262;
+    --ring: #7cbd89;
+
+    --rule-strong: #807262;
+    --sage: #5f7a59;
+    --selection: #2f472f;
+    --mark-zone-0: #e2bd93;
+    --mark-zone-1: #dca377;
+    --mark-zone-2: #d18b67;
+    --mark-zone-3: #c0765e;
+    --mark-zone-4: #a96657;
+    color-scheme: dark;
+  }
+}
+
 /* shadcn's Tailwind 4 wiring: utilities read the variables above. */
 @theme inline {
   --color-background: var(--background);

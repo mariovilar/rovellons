@@ -5,8 +5,10 @@
   __md_* helpers and before Material's palette script in the header reads "__palette":
   - a stored choice becomes Material's own palette entry (mkdocs.yml: index 0 light "default",
     index 1 dark "slate"), so the page opens in it with no flash;
-  - with no choice, Material's remembered palette (it saves one on every load) is dropped, so
-    the docs follow the system, also live while open;
+  - with no choice, the system's scheme is written the same way, over the palette Material
+    saved on an earlier load: Material's inline script applies only a stored palette (the body
+    ships "default"), so a dark system opens dark with no flash and the docs follow the system,
+    also live while open (this listener is created before Material's and runs first);
   - using the docs toggle (a change on an input named "__palette", caught in the capture phase
     because Material's keyboard path may not bubble) stores the choice for the site.
   Tested by web/tests/unit/docs-theme-sync.test.ts.
@@ -26,16 +28,13 @@
       return null;
     }
   }
-  function forget() {
-    try {
-      localStorage.removeItem(__md_scope.pathname + ".__palette");
-    } catch (e) {}
+  var light = matchMedia("(prefers-color-scheme: light)");
+  function apply() {
+    __md_set("__palette", PALETTES[choice() || (light.matches ? "light" : "dark")]);
   }
-  var chosen = choice();
-  if (chosen) __md_set("__palette", PALETTES[chosen]);
-  else forget();
-  matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () {
-    if (!choice()) forget();
+  apply();
+  light.addEventListener("change", function () {
+    if (!choice()) apply();
   });
   document.addEventListener("change", function (event) {
     var input = event.target;

@@ -106,9 +106,22 @@ describe("grounds", () => {
 });
 
 describe("theme switch", () => {
-  it("switches the tokens on the theme attribute only, so a chosen light beats a dark system", () => {
-    expect(css).not.toMatch(/prefers-color-scheme/);
+  it("switches the tokens on the theme attribute, so a chosen light beats a dark system", () => {
     expect(css).toMatch(/:root\[data-theme="dark"\]\s*\{/);
+    // The media query only ever reaches a page without the attribute (no JavaScript).
+    const media = block("@media (prefers-color-scheme: dark)");
+    expect(media).toMatch(/^@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme\]\) \{/);
+    expect(css.match(/prefers-color-scheme/g)).toHaveLength(1);
+  });
+
+  it("keeps the no-JS dark block identical to the attribute's dark block", () => {
+    const noJs = colours(block("@media (prefers-color-scheme: dark)"));
+    const attr = colours(block(':root[data-theme="dark"] {'));
+    expect(Object.keys(attr).length).toBeGreaterThan(20);
+    expect(noJs).toEqual(attr);
+    const scheme = (text: string) => text.match(/color-scheme:\s*(\w+)/)?.[1];
+    expect(scheme(block("@media (prefers-color-scheme: dark)"))).toBe("dark");
+    expect(scheme(block(':root[data-theme="dark"] {'))).toBe("dark");
   });
 
   it("points Tailwind's dark variant at the same attribute", () => {

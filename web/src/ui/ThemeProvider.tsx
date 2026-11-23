@@ -23,8 +23,8 @@ function ThemeColor() {
  * Light/dark as shadcn sets it up for Next.js (next-themes). Its blocking inline script, first in
  * <body>, sets data-theme on <html> before anything is painted: the stored choice, else the
  * system's scheme (followed live). The toggle stores "light" or "dark" and never goes back to
- * "system", like the docs' Material toggle. Without JavaScript nothing is set and the light
- * tokens apply, as Material shows its first (light) scheme.
+ * "system", like the docs' Material toggle. Without JavaScript nothing is set and globals.css
+ * falls back to the system's scheme (its :root:not([data-theme]) block).
  */
 export default function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (

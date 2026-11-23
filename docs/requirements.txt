@@ -1,4 +1,8 @@
 # Documentation build (pinned: MkDocs 2.0 is not compatible with Material for MkDocs; see
 # https://squidfunk.github.io/mkdocs-material/blog/2026/02/18/mkdocs-2.0/)
 mkdocs>=1.6,<2
-mkdocs-material>=9.6,<10
+# Exact pin: docs/overrides/ forks Material 9.8.2's header and nav partials and the light/dark
+# sync (partials/theme-sync.html) relies on its internals (the "__palette" storage entry, the
+# __md_* helpers, the palette inputs' markup). Even a patch release regenerates those templates,
+# so upgrade on purpose: re-sync the forked partials, then rerun build:site and the e2e tests.
+mkdocs-material==9.8.2

@@ -9,7 +9,7 @@ import { useMounted } from "./useMounted";
  * The header's light/dark toggle. Like the docs' toggle, it shows the scheme it switches to
  * (moon in light, sun in dark) and its label names that action. The icon follows data-theme in
  * CSS, so it is right before hydration; the label needs the theme, unknown until mounted (the
- * static HTML says "to dark", the no-JS light page's action). Hidden without JavaScript
+ * static HTML says "to dark", the light default's action). Hidden without JavaScript
  * (SiteNav's noscript style), as Material hides its toggle.
  */
 export default function ThemeToggle({ className }: { className?: string }) {

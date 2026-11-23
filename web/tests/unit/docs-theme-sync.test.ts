@@ -14,6 +14,15 @@ const mkdocs = readFileSync(path.join(root, "mkdocs.yml"), "utf8");
 const script = partial.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
 // Material's __palette key: its storage scope (the docs' base URL) + ".__palette".
 const PALETTE_KEY = "/docs/.__palette";
+// Material's entries for mkdocs.yml's two schemes (index 0 light, index 1 dark).
+const LIGHT_ENTRY = {
+  index: 0,
+  color: { media: "(prefers-color-scheme: light)", scheme: "default", primary: "custom", accent: "custom" },
+};
+const DARK_ENTRY = {
+  index: 1,
+  color: { media: "(prefers-color-scheme: dark)", scheme: "slate", primary: "custom", accent: "custom" },
+};
 
 type Globals = typeof globalThis & {
   __md_scope: URL;
@@ -92,18 +101,29 @@ describe("docs theme sync (theme-sync.html)", () => {
     });
   });
 
-  it("without a stored choice, drops Material's remembered palette so the docs follow the system", () => {
-    localStorage.setItem(PALETTE_KEY, JSON.stringify({ index: 1, color: { scheme: "slate" } }));
+  // Material's inline header script applies only a stored palette (the body ships "default"):
+  // with nothing chosen, the system's scheme is written so a dark system opens dark, no flash.
+  it("without a stored choice, writes the system's scheme over Material's remembered palette (dark system)", () => {
+    systemLight = false;
+    localStorage.setItem(PALETTE_KEY, JSON.stringify(LIGHT_ENTRY));
     runPartial();
-    expect(localStorage.getItem(PALETTE_KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(PALETTE_KEY) as string)).toEqual(DARK_ENTRY);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+  });
+
+  it("without a stored choice, writes the system's scheme over Material's remembered palette (light system)", () => {
+    localStorage.setItem(PALETTE_KEY, JSON.stringify(DARK_ENTRY));
+    runPartial();
+    expect(JSON.parse(localStorage.getItem(PALETTE_KEY) as string)).toEqual(LIGHT_ENTRY);
   });
 
   it("follows a live system change while nothing is stored, and not after a choice", () => {
     runPartial();
-    localStorage.setItem(PALETTE_KEY, "{}"); // Material persists its palette on every load.
+    expect(JSON.parse(localStorage.getItem(PALETTE_KEY) as string)).toEqual(LIGHT_ENTRY);
     systemLight = false;
     for (const fn of lightListeners) fn();
-    expect(localStorage.getItem(PALETTE_KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(PALETTE_KEY) as string)).toEqual(DARK_ENTRY);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
 
     localStorage.setItem(THEME_STORAGE_KEY, "light");
     localStorage.setItem(PALETTE_KEY, "{}");

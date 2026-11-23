@@ -90,7 +90,7 @@ test.describe("light/dark shared by the site and the docs", () => {
   });
 
   test("with nothing chosen, both follow the system, even after a docs visit", async ({ page }) => {
-    await local(page);
+    const problems = await local(page);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/sobre");
     expect(await siteTheme(page)).toBe("dark");
@@ -103,6 +103,35 @@ test.describe("light/dark shared by the site and the docs", () => {
     await page.goto("/sobre");
     expect(await siteTheme(page)).toBe("light");
     expect(await stored(page)).toBeNull();
+    expect(problems).toEqual([]);
+  });
+
+  test("no flash in the docs on a dark system with nothing chosen", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await local(page);
+    // Without Material's bundle only the inline scripts can set the scheme; the body ships the
+    // light "default", so dark here means it is applied before anything is painted.
+    await page.route("**/docs/assets/javascripts/bundle.*.js", (route) => route.abort());
+    await page.goto("/docs/");
+    expect(await docsScheme(page)).toBe("slate");
+    expect(await docsGround(page)).toBe(DARK);
+    // Also on a later page (Material would have saved a palette on the first one).
+    await page.goto("/docs/model-card/");
+    expect(await docsScheme(page)).toBe("slate");
+    expect(await stored(page)).toBeNull();
+  });
+
+  test("without JavaScript the site keeps the system's dark scheme", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: "dark" });
+    const page = await context.newPage();
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort(),
+    );
+    await page.goto("/sobre");
+    expect(await page.locator("html").getAttribute("data-theme")).toBeNull();
+    // Computed style reads still work with page scripts disabled.
+    expect(await siteGround(page)).toBe(DARK);
+    await context.close();
   });
 
   test("no flash: the stored theme is applied before any bundle script runs", async ({ page }) => {
