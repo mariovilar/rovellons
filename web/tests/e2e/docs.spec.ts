@@ -126,8 +126,10 @@ async function register(page: Page) {
     const css = getComputedStyle(wrap);
     return {
       overflow: wrap.scrollWidth - wrap.clientWidth,
-      minCol: Math.min(...ths.map((th) => th.getBoundingClientRect().width)),
+      minCol: Math.min(...ths.slice(1).map((th) => th.getBoundingClientRect().width)),
       status: status.getBoundingClientRect().width,
+      first: ths[0].getBoundingClientRect().width,
+      thirdLeft: ths[2].getBoundingClientRect().left,
       cue: (css.backgroundImage.match(/linear-gradient/g) ?? []).length,
       attach: css.backgroundAttachment,
     };
@@ -141,7 +143,7 @@ test.describe("docs tables", () => {
     await page.goto("/docs/modeling/hypotheses/");
     const r = await register(page);
     expect(r.overflow, "register overflows its column").toBeLessThanOrEqual(1);
-    expect(r.minCol, "narrowest column").toBeGreaterThanOrEqual(64);
+    expect(r.minCol, "narrowest column after the ID").toBeGreaterThanOrEqual(64);
     expect(r.status, "status column").toBeGreaterThanOrEqual(120);
     expect(problems).toEqual([]);
   });
@@ -153,6 +155,9 @@ test.describe("docs tables", () => {
     const r = await register(page);
     expect(r.overflow, "the register is wider than a phone").toBeGreaterThan(1);
     expect(r.status, "status column").toBeGreaterThanOrEqual(120);
+    // The narrow ID column stays narrow, so the evidence column starts on screen.
+    expect(r.first, "ID column").toBeLessThanOrEqual(72);
+    expect(r.thirdLeft, "evidence column's left edge").toBeLessThan(390 - 60);
     // Scroll shadows: covers that scroll with the content over shades fixed to the edges.
     expect(r.cue).toBeGreaterThanOrEqual(4);
     expect(r.attach).toContain("local");

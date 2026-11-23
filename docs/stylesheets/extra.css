@@ -798,6 +798,13 @@ body {
   }
 }
 
+/* The first column is the docs' ID column (H1, ADR-0005, a variable name): it takes only what
+   its content needs, at every width, so the columns after it start on screen. A first column of
+   running text still gets its share of the width (cells wrap). */
+.md-typeset table:not([class]) th:first-child {
+  min-width: 0;
+}
+
 .md-typeset table:not([class]) {
   font-size: 0.78rem;
   line-height: 1.45;
