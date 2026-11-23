@@ -249,6 +249,15 @@ export default function Home() {
                     season={labelSeason}
                     thresholdsE4={state.manifest.band_thresholds_e4}
                     notesOpen={keyOpen}
+                    headingAside={
+                      <Legend
+                        part="toggle"
+                        notesId={keyNotesId}
+                        thresholdsE4={state.manifest.band_thresholds_e4}
+                        expanded={keyOpen}
+                        onExpandedChange={setKeyOpen}
+                      />
+                    }
                     plates={
                       <Legend
                         part="plates"

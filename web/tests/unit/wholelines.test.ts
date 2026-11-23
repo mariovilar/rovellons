@@ -1,9 +1,40 @@
 // The key's notes show whole lines only (finish review: a cut line once faded over the season
 // strip). wholeLinesHeight picks where the notes' viewport may end.
 import { describe, expect, it } from "vitest";
-import { wholeLinesHeight } from "@/ui/wholeLines";
+import { fitNotes, wholeLinesHeight } from "@/ui/wholeLines";
 
 const line = (top: number, h = 20) => ({ top, bottom: top + h });
+
+describe("fitNotes", () => {
+  /** A notes viewport holding a link, with a content height (jsdom has no layout). */
+  function viewport(content: number) {
+    const el = document.createElement("div");
+    el.innerHTML = '<p>No és la probabilitat de trobar-ne. <a href="/sobre">Com es calcula</a></p>';
+    Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => content });
+    document.body.append(el);
+    return el;
+  }
+
+  it("folds the notes out of reach, not just out of sight, when no line fits", () => {
+    const el = viewport(40);
+    expect(fitNotes(el, 0)).toBe(true);
+    expect(el.style.maxHeight).toBe("0px");
+    // Its link must not take the focus or be read inside a 0 px box.
+    expect(el.hasAttribute("inert")).toBe(true);
+    expect(el.getAttribute("aria-hidden")).toBe("true");
+    el.remove();
+  });
+
+  it("lets them back when they fit again", () => {
+    const el = viewport(40);
+    fitNotes(el, 0);
+    expect(fitNotes(el, 60)).toBe(false);
+    expect(el.style.maxHeight).toBe("");
+    expect(el.hasAttribute("inert")).toBe(false);
+    expect(el.hasAttribute("aria-hidden")).toBe(false);
+    el.remove();
+  });
+});
 
 describe("wholeLinesHeight", () => {
   it("ends the viewport under the last line that fits whole", () => {

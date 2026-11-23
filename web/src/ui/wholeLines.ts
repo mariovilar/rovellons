@@ -34,9 +34,27 @@ export function lineBoxes(el: HTMLElement): { top: number; bottom: number }[] {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.textContent?.trim()) continue;
     range.selectNodeContents(n);
-    for (const r of range.getClientRects()) add(r);
+    // (A DOM without layout, as in unit tests, has no line boxes.)
+    if (typeof range.getClientRects === "function") for (const r of range.getClientRects()) add(r);
   }
   // A list entry is one box: its swatch chip is taller than its text line.
   for (const atom of el.querySelectorAll("li, svg, button")) add(atom.getBoundingClientRect());
   return out;
+}
+
+/**
+ * Fits the notes' viewport `el` into `avail` px: unbounded when its content fits (returns false);
+ * otherwise (returns true) capped under the last whole line. Capped to nothing, it is also made
+ * `inert` and hidden from assistive technology, so its link and toggle never take the focus or
+ * get read inside a 0 px box (code review of the fix wave).
+ */
+export function fitNotes(el: HTMLElement, avail: number): boolean {
+  const over = el.scrollHeight > avail + 1;
+  const height = over ? wholeLinesHeight(lineBoxes(el), avail) : null;
+  el.style.maxHeight = height === null ? "" : `${height}px`;
+  const folded = height === 0;
+  el.toggleAttribute("inert", folded);
+  if (folded) el.setAttribute("aria-hidden", "true");
+  else el.removeAttribute("aria-hidden");
+  return over;
 }

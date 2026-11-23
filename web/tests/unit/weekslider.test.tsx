@@ -206,6 +206,19 @@ describe("WeekSlider", () => {
     expect(notes.compareDocumentPosition(slider()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("sets the heading's companion (the low-screen key toggle) beside the heading, before the plates", () => {
+    render(
+      <WeekSlider weeks={WEEKS} seasons={SEASONS} value="2025-11-17" onChange={() => {}} labelOf={(w) => week(w)} headingAside={<button type="button">aside</button>} plates={<p>plates</p>}>
+        <p>notes</p>
+      </WeekSlider>,
+    );
+    const aside = screen.getByRole("button", { name: "aside" });
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(aside.closest("[data-key-scroll]")).toBeNull();
+    expect(aside.parentElement).toBe(heading.parentElement);
+    expect(aside.compareDocumentPosition(screen.getByText("plates")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("draws the season profile under the slider when given the season file", () => {
     const season: Season = {
       schema_version: 1,

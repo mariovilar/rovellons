@@ -45,9 +45,10 @@ export interface LegendProps {
   /**
    * Which part to draw: the whole key (default), or, for the map page, the plates (the scale,
    * never scrolled away: title row and plates) and the notes (the entries and the share note,
-   * which scroll when the panel is capped).
+   * which scroll when the panel is capped), and the notes' toggle for low screens alone (pinned
+   * beside the week's heading: the notes can fold to nothing there, the toggle must not).
    */
-  part?: "all" | "plates" | "notes";
+  part?: "all" | "plates" | "notes" | "toggle";
   /** The notes list's id, shared by both parts so the toggle controls it (default: generated). */
   notesId?: string;
 }
@@ -69,12 +70,14 @@ export default function Legend({
   const ranges = bandRanges(thresholdsE4);
   const split = part !== "all";
 
-  const toggle = (className?: string) =>
+  // `edge`: the title row pulls the toggle into the week column's 4 px gutter; beside the heading
+  // it is compact. Either way it stays inside the column (which scrolls, never sideways).
+  const toggle = (className?: string, edge = "-mr-1 px-2") =>
     toggleable && (
       <Button
         variant="link"
         size="sm"
-        className={cn("-mr-2 h-9 px-2 text-sm side:short:h-7 low:h-7 md:hidden", className)}
+        className={cn("h-9 text-sm side:short:h-7 low:h-7 md:hidden", edge, className)}
         aria-label={ca.legend.toggle}
         aria-expanded={expanded}
         aria-controls={detailsId}
@@ -146,6 +149,18 @@ export default function Legend({
 
   const notes = (
     <>
+      {/* What the colour is (shown with the details on phones) and what it is not (always), first:
+          when the notes can show one line, it is this one. */}
+      <p data-key-share="" className="text-sm leading-snug">
+        <span className="font-display text-[1.0625rem] italic">
+          <span className={detail}>{ca.legend.unit} </span>
+          {ca.notProbability}
+        </span>{" "}
+        <Link href="/sobre" className="whitespace-nowrap text-primary underline">
+          {ca.legend.more}
+        </Link>
+      </p>
+
       <ul id={detailsId} className={cn("flex flex-col gap-1 text-sm leading-snug text-foreground", detail)}>
         <li className="flex items-center gap-2.5">
           <Chip>
@@ -160,17 +175,6 @@ export default function Legend({
           {ca.legend.noForest}
         </li>
       </ul>
-
-      {/* What the colour is (shown with the details on phones) and what it is not (always). */}
-      <p className="text-sm leading-snug">
-        <span className="font-display text-[1.0625rem] italic">
-          <span className={detail}>{ca.legend.unit} </span>
-          {ca.notProbability}
-        </span>{" "}
-        <Link href="/sobre" className="whitespace-nowrap text-primary underline">
-          {ca.legend.more}
-        </Link>
-      </p>
     </>
   );
 
@@ -183,12 +187,10 @@ export default function Legend({
     );
   }
   if (part === "notes") {
-    return (
-      <div className="flex flex-col gap-2.5 low:gap-1.5">
-        {toggleable && <div className="hidden justify-end low:flex">{toggle()}</div>}
-        {notes}
-      </div>
-    );
+    return <div className="flex flex-col gap-2.5 low:gap-1.5">{notes}</div>;
+  }
+  if (part === "toggle") {
+    return toggleable ? <span className="hidden shrink-0 low:inline-flex md:hidden">{toggle(undefined, "gap-0.5! px-1 text-[0.8125rem]! has-[>svg]:px-1! [&_svg]:size-3.5!")}</span> : null;
   }
   return (
     <div className="flex flex-col gap-2.5">

@@ -57,8 +57,13 @@ async function open(page: Page, path = "/"): Promise<void> {
 
 /** Viewport position of a cell centre in the initial view (Web Mercator, 512 px tiles). */
 async function cellPoint(page: Page, h3: string): Promise<{ x: number; y: number }> {
-  const box = await page.getByRole("region", { name: ca.map.label }).boundingBox();
-  if (!box) throw new Error("map has no box");
+  // MapLibre's container, measured as MapView measures it to fit the view: whole pixels
+  // (clientWidth/clientHeight), not the fractional box (at 360x640 the difference once moved the
+  // fitted view by about the width of a fixture cell).
+  const box = await page.locator(".maplibregl-map").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, width: el.clientWidth, height: el.clientHeight };
+  });
   // The first view fits Catalonia clear of the week panel (the same functions MapView uses);
   // only a floating panel (the page's `float` layout) covers the map.
   const floating = await page.evaluate((q) => window.matchMedia(q).matches, FLOAT_QUERY);
@@ -141,15 +146,14 @@ for (const vp of VIEWPORTS) {
       expect(x).toBeLessThan(vp.width);
       const panel = page.getByRole("complementary", { name: ca.panel.title });
       // deck.gl may not have drawn the layer on the very first frame: retry the click. On a
-      // phone the cell is 1-3 px wide at country zoom, about the size of this projection's
-      // rounding, so the retries walk the centre and the eight points 1 px around it.
-      const around = [[0, 0], [-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-      let attempt = 0;
+      // phone the fixture cell is 1-3 px wide at country zoom, beside other fixture cells, so
+      // the point must be exact (cellPoint measures the map as MapView does) and every try hits
+      // the same point: a try that opens a neighbour pans the map (the phone's cell sheet), and
+      // no later try could recover.
       await expect(async () => {
-        const [dx, dy] = around[attempt++ % around.length];
-        await page.mouse.click(x + dx, y + dy);
+        await page.mouse.click(x, y);
         await expect(panel).toBeVisible({ timeout: 1_000 });
-      }).toPass({ timeout: 20_000 });
+      }).toPass({ timeout: 15_000 });
       await expect(panel.getByText(CLICK_CELL.band, { exact: true })).toBeVisible();
       await expect(panel.getByRole("button", { name: ca.panel.close })).toBeVisible();
       expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
@@ -510,6 +514,64 @@ for (const vp of [
       await expect(page).toHaveURL(new RegExp(`[?&]w=${PREVIOUS_WEEK}`));
       await expect(page.locator("[data-week-label]")).not.toHaveAttribute("data-week-label", "loading");
       await expectNotesWholeLines(page);
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
+/**
+ * No focusable element of the week panel sits in a region clipped to nothing: outside an inert
+ * subtree, no element that takes the focus has a clipping ancestor whose content box is under
+ * 1 px tall or wide (code review of the fix wave: a folded notes area once kept its toggle and
+ * link in the Tab order at 0 px). An element merely scrolled out of a real scroll area is fine:
+ * the focus scrolls it into view.
+ */
+async function expectNoFocusableInZeroArea(page: Page): Promise<void> {
+  const hidden = await page.locator("[data-map-panel]").evaluate((panel) => {
+    const out: string[] = [];
+    for (const el of panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input, select, [tabindex]")) {
+      if (el.closest("[inert]") || el.getClientRects().length === 0) continue;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+        const h = a.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const w = a.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (h < 1 || w < 1) {
+          out.push(el.outerHTML.slice(0, 80));
+          break;
+        }
+      }
+    }
+    return out;
+  });
+  expect(hidden, "focusable elements clipped to nothing").toEqual([]);
+}
+
+// Low screens where the key's notes fold to nothing (code review of the fix wave): the notes'
+// toggle stays pinned beside the week's heading, on screen and uncovered; opened, the notes show
+// the share note whole; nothing focusable hides in a 0 px area.
+for (const vp of [
+  { width: 320, height: 568 },
+  { width: 568, height: 320 },
+]) {
+  test.describe(`key notes toggle ${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test("keeps the share note one tap away", async ({ page }) => {
+      const problems = watch(page);
+      await open(page);
+      await expect(page.locator("[data-week-label]")).not.toHaveAttribute("data-week-label", "loading");
+      await expectNoFocusableInZeroArea(page);
+      const toggle = page.getByRole("button", { name: ca.legend.toggle });
+      await expect(toggle).toHaveCount(1);
+      await expectReachable(page, "notes toggle", toggle);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      // The column scrolls the share note clear of the pinned controls.
+      await expect(async () => {
+        await expectWholeAtRest(page, "share note", page.locator("[data-key-share]"));
+      }).toPass({ timeout: 3_000 });
+      await expectNoFocusableInZeroArea(page);
       expect(problems).toEqual([]);
     });
   });

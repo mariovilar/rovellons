@@ -11,7 +11,7 @@ import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 import SeasonProfile from "./SeasonProfile";
-import { lineBoxes, wholeLinesHeight } from "./wholeLines";
+import { fitNotes } from "./wholeLines";
 
 // A drag shows its date at once but only reaches onChange after this pause (or on release), so
 // the map does not load and redraw every week the thumb passes over.
@@ -37,6 +37,8 @@ export interface WeekSliderProps {
   children?: React.ReactNode;
   /** Phones: the reader opened the key's notes; they then take their whole height and the column scrolls. */
   notesOpen?: boolean;
+  /** Beside the heading, pinned (on low screens, the key's notes toggle). */
+  headingAside?: React.ReactNode;
 }
 
 /** First and one-past-last index in `weeks` of the season holding weeks[at]. */
@@ -52,10 +54,10 @@ function seasonSpan(weeks: string[], at: number): [number, number] {
 /**
  * The key's notes viewport, in whole lines (wholeLines.ts). The notes' box gets the room the
  * pinned rows leave; when the notes need more, the viewport ends under the last line that fits
- * whole (height 0 when none does) and the result is true (the hairline under it takes 1 px). The
- * box's room is measured with the viewport unbounded, since a capped panel sizes it from its
- * content; the cap is then set on the element directly, not through React state, so the
- * measurement never feeds on itself.
+ * whole (height 0 when none does, and then inert) and the result is true (the hairline under it
+ * takes 1 px). The box's room is measured with the viewport unbounded, since a capped panel sizes
+ * it from its content; the cap is then set on the element directly, not through React state, so
+ * the measurement never feeds on itself.
  */
 function useWholeLines<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
@@ -66,10 +68,7 @@ function useWholeLines<T extends HTMLElement>(): [React.RefObject<T | null>, boo
     if (!el || !box) return;
     const check = () => {
       el.style.maxHeight = "";
-      const avail = box.clientHeight - 1;
-      const over = el.scrollHeight > avail + 1;
-      if (over) el.style.maxHeight = `${wholeLinesHeight(lineBoxes(el), avail)}px`;
-      setMore(over);
+      setMore(fitNotes(el, box.clientHeight - 1));
     };
     check();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
@@ -92,12 +91,34 @@ export default function WeekSlider({
   plates,
   children,
   notesOpen = false,
+  headingAside,
 }: WeekSliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   // The draft also lives in a ref, so a release right after a drag sees it before a re-render.
   const draftRef = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [notesRef, moreNotes] = useWholeLines<HTMLDivElement>();
+  const columnRef = useRef<HTMLElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+
+  // Opened on a phone, the notes take their whole height and the column scrolls: bring their
+  // first block (the share note) clear of the pinned controls, keeping as much above it as fits.
+  useEffect(() => {
+    if (!notesOpen) return;
+    const frame = requestAnimationFrame(() => {
+      const column = columnRef.current;
+      const notes = notesRef.current;
+      const first = notes?.querySelector("[data-key-share]") ?? notes?.firstElementChild;
+      const controls = controlsRef.current;
+      if (!column || !notes?.parentElement || !first || !controls) return;
+      // Lift a fold left from before the notes opened (the resize observer may not have run yet).
+      notes.style.maxHeight = "";
+      fitNotes(notes, notes.parentElement.clientHeight - 1);
+      const below = first.getBoundingClientRect().bottom - controls.getBoundingClientRect().top;
+      if (below > 0) column.scrollTop += below + 8;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [notesOpen, notesRef]);
   const onChangeRef = useRef(onChange);
 
   useEffect(() => {
@@ -171,14 +192,20 @@ export default function WeekSlider({
   // name stays the full label. If even the pinned rows do not fit, the column itself scrolls.
   return (
     <section
+      ref={columnRef}
       aria-label={ca.week.controls}
       // In the phone sheet with "a prop meu" results the whole sheet scrolls instead (page.tsx).
-      className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain low:gap-2 side:flex-1 side:short:gap-1 float:group-data-[nearby=open]/map:gap-2 nearby-sheet:overflow-visible"
+      // The 4 px gutter (-mx-1 px-1) holds the notes' own gutter, so the column never scrolls sideways.
+      className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 low:gap-2 side:flex-1 side:short:gap-1 float:group-data-[nearby=open]/map:gap-2 nearby-sheet:overflow-visible"
     >
-      {/* The week is the map page's heading (AR P2-10). */}
-      <h1 className="shrink-0 font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums side:short:text-[1.25rem] md:text-[1.5rem]">
-        {shownText}
-      </h1>
+      {/* The week is the map page's heading (AR P2-10), with its pinned companion on low screens:
+          the key's notes toggle, so the notes stay one tap away even when no line of them fits. */}
+      <div className="flex shrink-0 items-center justify-between gap-1">
+        <h1 className="min-w-0 font-display whitespace-nowrap text-[1.375rem] leading-tight font-medium lining-nums tabular-nums max-[23.4rem]:low:text-[1.25rem] side:short:text-[1.1875rem] md:text-[1.5rem]">
+          {shownText}
+        </h1>
+        {headingAside}
+      </div>
       <p
         data-week-label={entry?.label ?? "loading"}
         className="-mt-2 shrink-0 text-sm leading-snug text-muted-foreground low:-mt-1.5 side:short:mt-0"
@@ -228,7 +255,7 @@ export default function WeekSlider({
       {/* The scrubber and the week buttons stay pinned at the column's foot: if the rows above
           ever overflow (the column then scrolls), they scroll under them and the controls stay
           in view (Task 3 review, round 2). */}
-      <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-3 bg-card low:gap-2 side:short:gap-1 float:group-data-[nearby=open]/map:gap-2">
+      <div ref={controlsRef} className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-3 bg-card low:gap-2 side:short:gap-1 float:group-data-[nearby=open]/map:gap-2">
         {/* The scrubber: the season profile, then the dotted stage line with the selected week as
             a filled dot, then the month initials. The slider's touch area overlaps the profile, so a
             tap on a week's column picks that week. */}

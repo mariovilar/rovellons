@@ -91,11 +91,14 @@ describe("the share note's sentence", () => {
     );
   });
 
-  it("splits into plates and notes for the map page, the toggles sharing the notes' id", () => {
+  it("splits into plates, a low-screen toggle and notes for the map page, the toggles sharing the notes' id", () => {
     render(
       <>
         <div data-testid="plates">
           <Legend part="plates" notesId="key-notes" thresholdsE4={THRESHOLDS} expanded={false} onExpandedChange={() => {}} />
+        </div>
+        <div data-testid="toggle">
+          <Legend part="toggle" notesId="key-notes" thresholdsE4={THRESHOLDS} expanded={false} onExpandedChange={() => {}} />
         </div>
         <div data-testid="notes">
           <Legend part="notes" notesId="key-notes" thresholdsE4={THRESHOLDS} expanded={false} onExpandedChange={() => {}} />
@@ -110,11 +113,18 @@ describe("the share note's sentence", () => {
     expect(within(notes).getByText(ca.notProbability)).toBeTruthy();
     expect(within(notes).getByText(ca.legend.outside)).toBeTruthy();
     expect(within(notes).queryByRole("list", { name: ca.legend.title })).toBeNull();
-    // The title is drawn once; both toggles (one per layout) control the notes' list.
+    // The title is drawn once; both toggles (one per layout) control the notes' list. Neither sits
+    // in the notes, which can fold to nothing on low screens: the toggle stays one tap away.
     expect(screen.getAllByText(ca.legend.title)).toHaveLength(1);
     const toggles = screen.getAllByRole("button", { name: ca.legend.toggle });
     expect(toggles).toHaveLength(2);
     for (const t of toggles) expect(t.getAttribute("aria-controls")).toBe("key-notes");
+    expect(within(notes).queryByRole("button", { name: ca.legend.toggle })).toBeNull();
+    expect(within(screen.getByTestId("toggle")).getByRole("button", { name: ca.legend.toggle })).toBeTruthy();
     expect(document.getElementById("key-notes")?.closest("[data-testid='notes']")).toBeTruthy();
+    // The share note comes first in the notes, so it is the line that shows when one fits.
+    const share = within(notes).getByText(ca.notProbability, { exact: false }).closest("[data-key-share]");
+    expect(share).toBeTruthy();
+    expect(share!.compareDocumentPosition(document.getElementById("key-notes")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
