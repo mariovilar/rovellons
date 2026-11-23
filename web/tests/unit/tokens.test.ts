@@ -6,6 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { THEME_COLOR } from "@/app/theme";
 import { BASEMAP_SURFACE, PALETTE } from "@/map/palette";
+import { FLOAT_QUERY } from "@/map/view";
 import { NAV_QUERY } from "@/ui/SiteNav";
 import { contrast, oklch } from "./color";
 
@@ -139,6 +140,13 @@ describe("values kept in step outside the CSS", () => {
     const bp = theme.match(/--breakpoint-nav:\s*([0-9.]+rem)\s*;/)?.[1];
     expect(bp).toBeTruthy();
     expect(NAV_QUERY).toBe(`(min-width: ${bp})`);
+  });
+
+  it("lays out the floating panel at the `float` variant's media query", () => {
+    // mapPadding and the focus offset read FLOAT_QUERY; the page lays out with `float:`.
+    const q = css.match(/@custom-variant float \(@media ([^;]+)\);/)?.[1];
+    expect(q).toBeTruthy();
+    expect(FLOAT_QUERY).toBe(q);
   });
 
   it("makes the interface face Tailwind's default sans", () => {

@@ -3,6 +3,7 @@ import path from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import ArchPlate from "@/ui/ArchPlate";
 import BrandMark from "@/ui/BrandMark";
 import FolioFrame from "@/ui/FolioFrame";
@@ -73,6 +74,15 @@ describe("Button (shadcn, folio variants)", () => {
       expect(cls).not.toContain("focus-visible:outline-none");
       expect(cls).toContain("focus-visible:outline-hidden");
     }
+  });
+});
+
+describe("Skeleton", () => {
+  it("stops pulsing when the reader asks for reduced motion", () => {
+    const { container } = render(<Skeleton />);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.className).toMatch(/\banimate-pulse\b/);
+    expect(el.className).toMatch(/(^|\s)motion-reduce:animate-none(\s|$)/);
   });
 });
 

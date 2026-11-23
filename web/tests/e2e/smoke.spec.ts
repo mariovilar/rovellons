@@ -2,7 +2,7 @@
 // (web/fixtures/bundle: 6 cells, latest week 2026-08-17). Run: npm run build && npm run e2e.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { cellToLatLng } from "h3-js";
-import { initialView, MD_QUERY, mapPadding } from "../../src/map/view";
+import { FLOAT_QUERY, initialView, mapPadding } from "../../src/map/view";
 import { ca } from "../../src/strings/ca";
 
 const FIXTURE_CELLS = "6";
@@ -60,8 +60,8 @@ async function cellPoint(page: Page, h3: string): Promise<{ x: number; y: number
   const box = await page.getByRole("region", { name: ca.map.label }).boundingBox();
   if (!box) throw new Error("map has no box");
   // The first view fits Catalonia clear of the week panel (the same functions MapView uses);
-  // only a floating panel (from md) covers the map.
-  const floating = await page.evaluate((q) => window.matchMedia(q).matches, MD_QUERY);
+  // only a floating panel (the page's `float` layout) covers the map.
+  const floating = await page.evaluate((q) => window.matchMedia(q).matches, FLOAT_QUERY);
   const panel = floating ? await page.locator("[data-map-panel]").boundingBox() : null;
   const view = initialView(box.width, box.height, mapPadding(box.width, box.height, panel));
   const scale = 512 * 2 ** view.zoom;
