@@ -156,7 +156,8 @@ export default function WeekSlider({
   return (
     <section
       aria-label={ca.week.controls}
-      className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain low:gap-2 side:flex-1 side:short:gap-1"
+      // In the phone sheet with "a prop meu" results the whole sheet scrolls instead (page.tsx).
+      className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain low:gap-2 side:flex-1 side:short:gap-1 float:group-data-[nearby=open]/map:gap-2 nearby-sheet:overflow-visible"
     >
       {/* The week is the map page's heading (AR P2-10). */}
       <h1 className="shrink-0 font-display text-[1.375rem] leading-tight font-medium lining-nums tabular-nums side:short:text-[1.25rem] md:text-[1.5rem]">
@@ -209,7 +210,7 @@ export default function WeekSlider({
       {/* The scrubber and the week buttons stay pinned at the column's foot: if the rows above
           ever overflow (the column then scrolls), they scroll under them and the controls stay
           in view (Task 3 review, round 2). */}
-      <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-3 bg-card low:gap-2 side:short:gap-1">
+      <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-3 bg-card low:gap-2 side:short:gap-1 float:group-data-[nearby=open]/map:gap-2">
         {/* The scrubber: the season profile, then the dotted stage line with the selected week as
             a filled dot, then the month initials. The slider's touch area overlaps the profile, so a
             tap on a week's column picks that week. */}

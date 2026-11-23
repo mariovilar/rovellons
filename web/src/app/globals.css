@@ -35,6 +35,16 @@
     @slot;
   }
 }
+/* The sheet layout while "a prop meu" lists results (the map page's <main data-nearby="open">):
+   the results join the bottom sheet above the week controls and the sheet scrolls as one, so
+   the map strip stays clear (finish review). `:is` outranks the plain `sheet:` utilities. */
+@custom-variant nearby-sheet {
+  @media (max-width: 47.99rem) and (min-height: 45.01rem), (max-width: 32.99rem) {
+    &:is([data-nearby="open"] *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * The botanical folio ("foli botànic"), as shadcn/ui semantic tokens. Light: plate cream

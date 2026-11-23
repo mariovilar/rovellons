@@ -150,12 +150,16 @@ export default function Home() {
   //   "a prop meu" overlays the map beside it, so two boxes never share a short column. The
   //   column is 45% of the width, at least 18rem (a 568 px landscape phone needs it for a full
   //   row of key plates) and at most 26rem.
+  // Sheet with "a prop meu" results (`nearby-sheet`): the column wrapper becomes the bottom sheet
+  // and scrolls, the results first and the week panel under them; the buttons' slip stays over
+  // the map's top-left corner (placed against <main>), so the map strip keeps the ranked cells in
+  // view (finish review: the results once covered almost the whole strip on phones).
   return (
     <main
       data-cell={selectedCell === null ? undefined : "open"}
       data-nearby={nearbyCells.length > 0 ? "open" : undefined}
       className={cn(
-        "group/map grid h-[calc(100dvh-var(--header-h))] grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden",
+        "group/map relative grid h-[calc(100dvh-var(--header-h))] grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden",
         "float:grid-rows-[minmax(0,1fr)] side:grid-cols-[min(26rem,max(45%,18rem))_minmax(0,1fr)] side:grid-rows-[minmax(0,1fr)]",
       )}
     >
@@ -176,16 +180,26 @@ export default function Home() {
           cap that always leaves the "a prop meu" buttons room (while its results are open, the
           key's notes step aside); "a prop meu" takes the rest and scrolls. Inside the panel only
           the key's notes scroll (WeekSlider). */}
-      <div className="contents float:pointer-events-none float:relative float:z-20 float:col-start-1 float:row-start-1 float:m-4 float:flex float:min-h-0 float:w-[26rem] float:flex-col float:gap-3 float:justify-self-start">
+      <div
+        className={cn(
+          "contents float:pointer-events-none float:relative float:z-20 float:col-start-1 float:row-start-1 float:m-4 float:flex float:min-h-0 float:w-[26rem] float:flex-col float:gap-3 float:justify-self-start",
+          // Sheet with results: one scrolling sheet under the map, topped by the engraved double
+          // rule, at most 58% of the screen (one whole result card fits at rest from 320x568).
+          "nearby-sheet:z-20 nearby-sheet:col-start-1 nearby-sheet:row-start-2 nearby-sheet:flex nearby-sheet:max-h-[58dvh] nearby-sheet:min-h-0 nearby-sheet:flex-col",
+          "nearby-sheet:overflow-y-auto nearby-sheet:overscroll-contain nearby-sheet:border-t nearby-sheet:border-rule-strong nearby-sheet:bg-card",
+          "nearby-sheet:shadow-[inset_0_3px_0_var(--card),inset_0_4px_0_var(--border)]",
+        )}
+      >
         {state.kind === "ready" && (
           // Phones and side: hidden (not unmounted) while the cell panel is open (it would cover
           // it in the map column). Docked (sheet, side): over the map, ending above the two-line
           // attribution strip. Float: in flow (static) in the column, filling what the panel
-          // leaves.
+          // leaves. Sheet with results: in flow at the top of the sheet.
           <div
             className={cn(
               "pointer-events-none relative z-20 col-start-1 row-start-1 mb-9 min-h-0 side:col-start-2 float:mb-0",
               "float:z-auto float:flex float:flex-1 float:basis-0 float:flex-col float:[&>div]:static float:[&>div]:min-h-0",
+              "nearby-sheet:static nearby-sheet:mb-0 nearby-sheet:shrink-0",
               selectedCell !== null && "max-md:hidden side:hidden",
             )}
           >
@@ -213,6 +227,8 @@ export default function Home() {
             // screen so the map keeps the rest.
             "sheet:max-h-[55dvh] sheet:border-t sheet:border-rule-strong sheet:bg-card",
             "sheet:shadow-[inset_0_3px_0_var(--card),inset_0_4px_0_var(--border)]",
+            // Sheet with results: under them in the one scrolling sheet, set off by a hairline.
+            "nearby-sheet:max-h-none nearby-sheet:shrink-0 nearby-sheet:border-border nearby-sheet:bg-transparent nearby-sheet:shadow-none",
             // Side: a full-height left column, the engraved double rule on its right edge.
             "side:row-start-1 side:border-r side:border-rule-strong side:bg-card",
             "side:shadow-[inset_-3px_0_0_var(--card),inset_-4px_0_0_var(--border)]",

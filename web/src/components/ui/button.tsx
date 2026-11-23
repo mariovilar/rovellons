@@ -44,11 +44,12 @@ const buttonVariants = cva(
         //   hidden by the caller, the accessible name stays);
         // - overlay: the buttons over the map ("a prop meu"), 44 px, compact (36 px, 13 px text,
         //   no icon) on short screens and phones under 375 px so both fit one row;
-        // - icon-overlay: a close button on those slips.
+        // - icon-overlay: a close button on those slips (36 px when short, floating with a mouse,
+        //   and on phones under 375 px).
         step: "h-11 gap-1.5 px-2.5 text-sm has-[>svg]:px-2.5 float:h-9 side:size-11 side:px-0 side:has-[>svg]:px-0 side:short:size-9 max-[23.4rem]:size-11 max-[23.4rem]:px-0 max-[23.4rem]:has-[>svg]:px-0",
         overlay:
           "h-11 px-5 has-[>svg]:px-4 short:h-9 short:gap-1 short:px-2 short:text-[0.8125rem] short:has-[>svg]:px-2 short:[&_svg]:hidden max-[23.4rem]:h-9 max-[23.4rem]:px-3 max-[23.4rem]:text-sm max-[23.4rem]:has-[>svg]:px-3 max-[23.4rem]:[&_svg]:hidden",
-        "icon-overlay": "size-11 short:size-9",
+        "icon-overlay": "size-11 short:size-9 float:size-9 max-[23.4rem]:size-9",
       },
     },
     defaultVariants: {

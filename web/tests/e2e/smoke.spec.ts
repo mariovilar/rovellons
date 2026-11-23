@@ -293,12 +293,13 @@ async function expectPlatesWhole(page: Page): Promise<void> {
 }
 
 // The key's plates are the map's scale (AR P1-4): readable whole at rest in every layout, and not
-// given up to "a prop meu" when its results are open.
+// given up to "a prop meu" when its results are open. Floating (1280x800), the results also keep
+// one whole card in view at rest (finish review: the slip once showed about one cut card).
 for (const vp of [
-  { width: 1024, height: 560, results: true },
-  { width: 1280, height: 620, results: false },
-  { width: 320, height: 568, results: false },
-  { width: 1280, height: 800, results: true },
+  { width: 1024, height: 560, results: true, wholeCard: false },
+  { width: 1280, height: 620, results: false, wholeCard: false },
+  { width: 320, height: 568, results: false, wholeCard: false },
+  { width: 1280, height: 800, results: true, wholeCard: true },
 ]) {
   test.describe(`key plates ${vp.width}x${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, geolocation: PRADES, permissions: ["geolocation"] });
@@ -313,6 +314,7 @@ for (const vp of [
         const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
         await expect(cards.first()).toBeVisible();
         await expectPlatesWhole(page);
+        if (vp.wholeCard) await expectWholeAtRest(page, "first result card", cards.first());
         // The results keep room for a card: its centre can be brought into view, uncovered.
         const first = cards.first().getByRole("button");
         await first.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -373,6 +375,85 @@ test.describe("phone 390x844, cell open", () => {
     expect(problems).toEqual([]);
   });
 });
+
+/**
+ * The locator is whole on screen without scrolling: its box lies inside the viewport, and points
+ * just inside its top, middle and bottom edges are not covered by another element.
+ */
+async function expectWholeAtRest(page: Page, name: string, locator: Locator): Promise<void> {
+  const vp = page.viewportSize();
+  if (!vp) throw new Error("no viewport");
+  const r = await locator.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const x = b.left + b.width / 2;
+    const hit = (y: number) => {
+      const top = document.elementFromPoint(x, y);
+      return !!top && (el === top || el.contains(top));
+    };
+    return { top: b.top, bottom: b.bottom, hits: [hit(b.top + 3), hit(b.top + b.height / 2), hit(b.bottom - 3)] };
+  });
+  expect(r.top, `${name} top in view`).toBeGreaterThanOrEqual(-0.5);
+  expect(r.bottom, `${name} bottom in view`).toBeLessThanOrEqual(vp.height + 0.5);
+  expect(r.hits, `${name} uncovered at its top, middle and bottom`).toEqual([true, true, true]);
+}
+
+/** The share of the map's box that no other element covers, sampled on a 20 px grid. */
+async function mapUncovered(page: Page): Promise<{ share: number; height: number }> {
+  return page.getByRole("region", { name: ca.map.label }).evaluate((map) => {
+    const b = map.getBoundingClientRect();
+    let seen = 0;
+    let free = 0;
+    for (let y = b.top + 10; y < Math.min(b.bottom, innerHeight); y += 20) {
+      for (let x = b.left + 10; x < Math.min(b.right, innerWidth); x += 20) {
+        seen++;
+        const top = document.elementFromPoint(x, y);
+        // The basemap's attribution is part of the map.
+        if (top && map.contains(top)) free++;
+      }
+    }
+    return { share: seen ? free / seen : 0, height: b.height };
+  });
+}
+
+// Phones with "a prop meu" results (finish review): the results move into the bottom sheet, above
+// the week controls, and the sheet scrolls. The map keeps most of its strip uncovered, at least
+// a third of the page below the header, and one whole result card reads at rest; the week
+// controls are a scroll away in the same sheet.
+for (const vp of [
+  { width: 390, height: 844 },
+  { width: 375, height: 667 },
+  { width: 320, height: 568 },
+]) {
+  test.describe(`phone ${vp.width}x${vp.height}, a prop meu`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, geolocation: PRADES, permissions: ["geolocation"] });
+
+    test("keeps the map in view and one whole result card at rest", async ({ page }) => {
+      const problems = watch(page);
+      await open(page);
+      await page.getByRole("button", { name: ca.nearby.button, exact: true }).click();
+      const cards = page.getByRole("list", { name: ca.nearby.results }).getByRole("listitem");
+      await expect(cards.first()).toBeVisible();
+      await expectWholeAtRest(page, "first result card", cards.first());
+      const header = await page.locator("header").first().boundingBox();
+      if (!header) throw new Error("no header");
+      const below = vp.height - (header.y + header.height);
+      const map = await mapUncovered(page);
+      expect(map.share, "share of the map strip uncovered").toBeGreaterThanOrEqual(0.45);
+      expect(map.height / below, "map strip, share of the page below the header").toBeGreaterThanOrEqual(1 / 3);
+      await expectReachable(page, "a prop meu", page.getByRole("button", { name: ca.nearby.button, exact: true }));
+      await expectReachable(page, "close a prop meu", page.getByRole("button", { name: ca.nearby.close }));
+      // The week controls follow the results in the same sheet: scrolled to, they are uncovered.
+      const slider = page.getByRole("slider", { name: ca.week.slider });
+      await slider.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+      await expectReachable(page, "slider", slider);
+      const prev = page.getByRole("button", { name: ca.week.prevLabel });
+      await prev.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+      await expectReachable(page, "previous week", prev);
+      expect(await scrollWidth(page)).toBeLessThanOrEqual(vp.width);
+      expect(problems).toEqual([]);
+    });
+  });
+}
 
 /** The week panel's pinned rows, top to bottom: none overlaps the next, each uncovered. */
 async function expectPinnedRowsApart(page: Page): Promise<void> {

@@ -91,9 +91,21 @@ export default function Legend({
   // The title row. On low screens (split key) its title steps out of sight (it still names the
   // plates' list for assistive technology) and the phone toggle moves to the notes, so the
   // plates sit right under the week's label (Task 3 review: the plates must always show).
+  // So does a floating panel while "a prop meu" lists results above it, giving the results room
+  // for a whole card (finish review); the plates and their ranges stay whole.
   const titleRow = (
-    <div className={cn("flex min-h-9 items-center justify-between gap-2", split && "low:min-h-0")}>
-      <p className={cn("smallcaps font-display whitespace-nowrap text-foreground", split && "low:sr-only")}>
+    <div
+      className={cn(
+        "flex min-h-9 items-center justify-between gap-2",
+        split && "low:min-h-0 float:group-data-[nearby=open]/map:min-h-0",
+      )}
+    >
+      <p
+        className={cn(
+          "smallcaps font-display whitespace-nowrap text-foreground",
+          split && "low:sr-only float:group-data-[nearby=open]/map:sr-only",
+        )}
+      >
         {ca.legend.title}
       </p>
       {toggle(split ? "low:hidden" : undefined)}
@@ -105,12 +117,13 @@ export default function Legend({
       {ca.bands.map((name, band) => (
         <li key={name} className="min-w-0">
           <ArchPlate
-            // Lower arches where the height is scarce: phones, short screens, the side column, and
+            // Lower arches where the height is scarce: phones, short screens, the side column, a
+            // floating panel under "a prop meu" results (as the side column), and
             // lowest on low phones and in the low side column, so the plates fit whole with the
             // week controls [INF: computed, measured in Chromium].
             className="h-auto low:[&>figcaption]:mt-1"
             windowClassName="bg-basemap"
-            bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%] side:px-[28%] side:pt-[18%] side:pb-[8%] low:px-[34%] low:pt-[10%] low:pb-[6%] side:low:px-[34%] side:low:pt-[10%] side:low:pb-[6%]"
+            bodyClassName="px-[20%] pt-[40%] pb-[14%] max-md:px-[26%] max-md:pt-[30%] max-md:pb-[12%] short:px-[32%] short:pt-[14%] short:pb-[8%] side:px-[28%] side:pt-[18%] side:pb-[8%] low:px-[34%] low:pt-[10%] low:pb-[6%] side:low:px-[34%] side:low:pt-[10%] side:low:pb-[6%] float:group-data-[nearby=open]/map:px-[28%] float:group-data-[nearby=open]/map:pt-[18%] float:group-data-[nearby=open]/map:pb-[8%]"
             label={name}
             // Two lines kept for every name, so the ranges under "molt baix" and "molt alt" (which
             // wrap) line up with the others. Upright phones from 380 px, and low screens below md
@@ -163,7 +176,7 @@ export default function Legend({
 
   if (part === "plates") {
     return (
-      <div className="flex flex-col gap-2.5 low:gap-0">
+      <div className="flex flex-col gap-2.5 low:gap-0 float:group-data-[nearby=open]/map:gap-0">
         {titleRow}
         {plates}
       </div>
