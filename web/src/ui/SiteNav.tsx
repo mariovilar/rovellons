@@ -149,8 +149,10 @@ export default function SiteNav() {
           </nav>
 
           {/* The light/dark toggle sits in the row at every width: after the links on wide
-              screens, before the menu button on narrow ones (both fit at 320 px: see NAV_QUERY). */}
-          <div className="ml-auto flex items-center nav:ml-0 nav:-mr-1.5">
+              screens, before the menu button on narrow ones (both fit at 320 px: see NAV_QUERY).
+              Wide: 24 px from the last link's text to the icon (its 12 px padding and the button's
+              12 px inset), as in the docs header. */}
+          <div className="ml-auto flex items-center nav:-ml-4 nav:-mr-1.5">
             <ThemeToggle />
 
             {/* Below the breakpoint: a shadcn Sheet (Radix Dialog) brings the focus trap, Escape,
