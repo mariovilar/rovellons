@@ -323,6 +323,33 @@ for (const vp of [
   });
 }
 
+// Mid-height phones (Task 3 review, round 2): a 390x844 iPhone in Safari leaves about 664 px of
+// viewport. The week controls stay pinned in the sheet, on screen and uncovered, and the plates
+// stay whole, at rest.
+for (const vp of [
+  { width: 390, height: 664 },
+  { width: 375, height: 667 },
+  { width: 412, height: 732 },
+]) {
+  test.describe(`phone ${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test("keeps the week controls in view and the plates whole", async ({ page }) => {
+      const problems = watch(page);
+      await open(page);
+      await expectReachable(page, "week heading", page.getByRole("heading", { level: 1 }));
+      await expectReachable(page, "slider", page.getByRole("slider", { name: ca.week.slider }));
+      await expectReachable(page, "previous week", page.getByRole("button", { name: ca.week.prevLabel }));
+      await expectReachable(page, "season", page.getByRole("combobox", { name: ca.week.season }));
+      // The latest week: "next" is disabled (no pointer events), so it is checked for its box only.
+      const next = await page.getByRole("button", { name: ca.week.nextLabel }).boundingBox();
+      expect(next && next.y + next.height, "next week inside the viewport").toBeLessThanOrEqual(vp.height + 0.5);
+      await expectPlatesWhole(page);
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
 test.describe("phone 390x844, cell open", () => {
   test.use({ viewport: { width: 390, height: 844 }, geolocation: PRADES, permissions: ["geolocation"] });
 

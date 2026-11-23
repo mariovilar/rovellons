@@ -206,84 +206,89 @@ export default function WeekSlider({
           />
         </div>
       )}
-      {/* The scrubber: the season profile, then the dotted stage line with the selected week as
-          a filled dot, then the month initials. The slider's touch area overlaps the profile, so a
-          tap on a week's column picks that week. */}
-      <div className="relative flex min-w-0 shrink-0 flex-col">
-        <div aria-hidden={profileSeason ? undefined : true} style={{ paddingInline: THUMB_INSET_PX }}>
-          {profileSeason && thresholdsE4 ? (
-            <SeasonProfile
-              season={profileSeason}
-              thresholdsE4={thresholdsE4}
-              selected={shown - start}
-              className="h-6 sheet:h-7 low:h-4 sheet:low:h-4"
-            />
-          ) : (
-            <div className="h-6 sheet:h-7 low:h-4 sheet:low:h-4" />
-          )}
-        </div>
-        <Slider
-          className="-mt-3 h-11 low:-mt-2.5 low:h-9 side:short:h-8"
-          min={0}
-          // A one-week season keeps a two-step range (Radix divides by max - min); the slider is
-          // then disabled, so the empty step cannot be chosen.
-          max={Math.max(steps - 1, 1)}
-          step={1}
-          disabled={steps <= 1}
-          value={[shown - start]}
-          onValueChange={([i]) => drag(start + i)}
-          onValueCommit={([i]) => release(start + i)}
-          thumbProps={{ "aria-label": ca.week.slider, "aria-valuetext": shownText }}
-        />
-        <div
-          aria-hidden="true"
-          className="relative -mt-2.5 h-4 text-xs leading-4 text-muted-foreground low:hidden float:group-data-[nearby=open]/map:hidden"
-          style={{ marginInline: THUMB_INSET_PX }}
-        >
-          {months.map((m) => (
-            <span key={m.at} className="absolute -translate-x-1/2" style={{ left: `${pos(m.at)}%` }}>
-              {m.label}
-            </span>
-          ))}
-        </div>
-      </div>
-      {/* The controls last, nearest the thumb on phones. */}
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          variant="outline"
-          size="step"
-          aria-label={ca.week.prevLabel}
-          disabled={shown <= 0}
-          onClick={() => commit(weeks[shown - 1])}
-        >
-          <ChevronLeftIcon data-icon="inline-start" />
-          <span className="side:hidden max-[23.4rem]:hidden">{ca.week.prev}</span>
-        </Button>
-        <Button
-          variant="outline"
-          size="step"
-          aria-label={ca.week.nextLabel}
-          disabled={shown >= last}
-          onClick={() => commit(weeks[shown + 1])}
-        >
-          <span className="side:hidden max-[23.4rem]:hidden">{ca.week.next}</span>
-          <ChevronRightIcon data-icon="inline-end" />
-        </Button>
-        <label className="ml-auto flex items-center">
-          <span className="sr-only">{ca.week.season}</span>
-          <NativeSelect
-            size="step"
-            className="lining-nums tabular-nums"
-            value={shownSeason}
-            onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
+      {/* The scrubber and the week buttons stay pinned at the column's foot: if the rows above
+          ever overflow (the column then scrolls), they scroll under them and the controls stay
+          in view (Task 3 review, round 2). */}
+      <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-3 bg-card low:gap-2 side:short:gap-1">
+        {/* The scrubber: the season profile, then the dotted stage line with the selected week as
+            a filled dot, then the month initials. The slider's touch area overlaps the profile, so a
+            tap on a week's column picks that week. */}
+        <div className="relative flex min-w-0 shrink-0 flex-col">
+          <div aria-hidden={profileSeason ? undefined : true} style={{ paddingInline: THUMB_INSET_PX }}>
+            {profileSeason && thresholdsE4 ? (
+              <SeasonProfile
+                season={profileSeason}
+                thresholdsE4={thresholdsE4}
+                selected={shown - start}
+                className="h-6 sheet:h-7 low:h-4 sheet:low:h-4"
+              />
+            ) : (
+              <div className="h-6 sheet:h-7 low:h-4 sheet:low:h-4" />
+            )}
+          </div>
+          <Slider
+            className="-mt-3 h-11 low:-mt-2.5 low:h-9 side:short:h-8"
+            min={0}
+            // A one-week season keeps a two-step range (Radix divides by max - min); the slider is
+            // then disabled, so the empty step cannot be chosen.
+            max={Math.max(steps - 1, 1)}
+            step={1}
+            disabled={steps <= 1}
+            value={[shown - start]}
+            onValueChange={([i]) => drag(start + i)}
+            onValueCommit={([i]) => release(start + i)}
+            thumbProps={{ "aria-label": ca.week.slider, "aria-valuetext": shownText }}
+          />
+          <div
+            aria-hidden="true"
+            className="relative -mt-2.5 h-4 text-xs leading-4 text-muted-foreground low:hidden float:group-data-[nearby=open]/map:hidden"
+            style={{ marginInline: THUMB_INSET_PX }}
           >
-            {seasons.map((s) => (
-              <NativeSelectOption key={s} value={s}>
-                {ca.week.seasonSpan(s)}
-              </NativeSelectOption>
+            {months.map((m) => (
+              <span key={m.at} className="absolute -translate-x-1/2" style={{ left: `${pos(m.at)}%` }}>
+                {m.label}
+              </span>
             ))}
-          </NativeSelect>
-        </label>
+          </div>
+        </div>
+        {/* The controls last, nearest the thumb on phones. */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="step"
+            aria-label={ca.week.prevLabel}
+            disabled={shown <= 0}
+            onClick={() => commit(weeks[shown - 1])}
+          >
+            <ChevronLeftIcon data-icon="inline-start" />
+            <span className="side:hidden max-[23.4rem]:hidden">{ca.week.prev}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="step"
+            aria-label={ca.week.nextLabel}
+            disabled={shown >= last}
+            onClick={() => commit(weeks[shown + 1])}
+          >
+            <span className="side:hidden max-[23.4rem]:hidden">{ca.week.next}</span>
+            <ChevronRightIcon data-icon="inline-end" />
+          </Button>
+          <label className="ml-auto flex items-center">
+            <span className="sr-only">{ca.week.season}</span>
+            <NativeSelect
+              size="step"
+              className="lining-nums tabular-nums"
+              value={shownSeason}
+              onChange={(e) => commit(seasonJump(shownWeek, Number(e.target.value), weeks))}
+            >
+              {seasons.map((s) => (
+                <NativeSelectOption key={s} value={s}>
+                  {ca.week.seasonSpan(s)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+        </div>
       </div>
     </section>
   );

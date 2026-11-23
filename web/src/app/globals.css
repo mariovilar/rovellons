@@ -9,7 +9,14 @@
 @custom-variant short (@media (max-height: 30rem));
 /* Low viewports (small phones, laptop windows): the key's title joins its notes and the plates
    and the season strip are drawn lower, so the plates always fit with the week controls. */
-@custom-variant low (@media (max-height: 40rem));
+/* Also phones and narrow windows up to 50rem tall (a 390x844 phone in Safari is about 664 px of
+   viewport), where the full-height plates would push the week controls out of the sheet (Task 3
+   review, round 2). Block form: the one-line form drops a query list's second query. */
+@custom-variant low {
+  @media (max-height: 40rem), (max-width: 47.99rem) and (max-height: 50rem) {
+    @slot;
+  }
+}
 /*
  * The map page's three layouts, mutually exclusive (src/app/page.tsx; src/map/view.ts
  * FLOAT_QUERY must match `float`):
