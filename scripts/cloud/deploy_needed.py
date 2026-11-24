@@ -24,11 +24,12 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 DEPLOYABLE = ("published", "no-change")
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     print(f"deploy_needed: {message}", file=sys.stderr)
     raise SystemExit(1)
 

@@ -76,3 +76,32 @@ def test_refuses_blocked_log(tmp_path, capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "blocked" in captured.err
+
+
+def refusal(capsys, *args: str) -> str:
+    """stderr of a refused run, which must exit non-zero and print nothing on stdout."""
+    with pytest.raises(SystemExit) as exc:
+        module.main(list(args))
+    assert exc.value.code not in (0, None)
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    return captured.err
+
+
+@pytest.mark.parametrize("bundle_hash", ["", None])
+def test_refuses_published_log_without_hash(tmp_path, capsys, bundle_hash):
+    run_log = write_run_log(tmp_path, status="published", bundle_hash=bundle_hash)
+    deployed = tmp_path / "deployed.json"
+    err = refusal(capsys, "--run-log", str(run_log), "--deployed", str(deployed), "--force")
+    assert "no bundle_hash" in err
+
+
+@pytest.mark.parametrize(
+    ("content", "message"), [("{not json", "cannot read"), ("[]", "not hold a JSON object")]
+)
+def test_refuses_bad_deployed_file(tmp_path, capsys, content, message):
+    run_log = write_run_log(tmp_path)
+    deployed = tmp_path / "deployed.json"
+    deployed.write_text(content)
+    err = refusal(capsys, "--run-log", str(run_log), "--deployed", str(deployed))
+    assert message in err

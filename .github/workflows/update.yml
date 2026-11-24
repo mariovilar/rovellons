@@ -190,7 +190,8 @@ jobs:
           fi
 
       # A static upload of web/out to production. The CLI reads VERCEL_TOKEN, VERCEL_ORG_ID and
-      # VERCEL_PROJECT_ID from the environment and prints the deployment URL on stdout.
+      # VERCEL_PROJECT_ID from the environment and prints the deployment URL on stdout, or a JSON
+      # document in its non-interactive mode (vercel.com/docs/cli/deploy): both are accepted.
       - name: Deploy to Vercel
         id: deploy
         if: steps.decide.outputs.needed == 'true'
@@ -200,14 +201,16 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TELEMETRY_DISABLED: "1"
         run: |
-          url=$(npx --yes vercel@66.6.0 deploy web/out --prod --yes | tail -n 1)
-          case $url in
-            https://*) ;;
-            *)
-              echo "::error::vercel deploy printed no deployment URL"
-              exit 1
-              ;;
-          esac
+          out=$(npx --yes vercel@66.6.0 deploy web/out --prod --yes)
+          url=$(tail -n 1 <<< "$out")
+          if [[ $url != https://* ]]; then
+            url=$(jq -er '.url' <<< "$out" 2> /dev/null) || url=""
+            if [[ -n $url && $url != https://* ]]; then url="https://$url"; fi
+          fi
+          if [[ $url != https://* ]]; then
+            echo "::error::vercel deploy printed no deployment URL"
+            exit 1
+          fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Record the deploy

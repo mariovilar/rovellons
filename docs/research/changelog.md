@@ -2,6 +2,12 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 24 November — Vercel setup
+
+- **Fixed: "uploaded as a prebuilt deployment"** in the [cloud setup checklist](../operations/cloud-setup.md) §2. The `update` workflow uploads the built folder `web/out` with `vercel deploy web/out --prod`, not a `--prebuilt` deployment; the checklist now says so and asks for the Build Command override left empty, which makes Vercel skip the build ([Vercel docs](https://vercel.com/docs/builds/configure-a-build#skip-build-step)) `[INST]`.
+- **Added: the project's Root Directory must stay empty**, and disconnecting Git is now asked for together with the repository's `vercel.json`, not as an alternative. Vercel reads `vercel.json` from the Root Directory and applies that setting to command-line deploys too ([Vercel docs](https://vercel.com/docs/builds/configure-a-build#root-directory)) `[INST]`; a `web` Root Directory would have let pushes deploy a site without data `[INF]`.
+- **Decided: clean URLs** (owner, 2026-11-24). `web/public/vercel.json` sets `"cleanUrls": true`, so `/sobre` is served from `sobre.html`; `trailingSlash` stays unset, so `/docs/<page>/` is served without a redirect ([Vercel docs](https://vercel.com/docs/project-configuration/vercel-json)) `[INST]`. Recorded in `web/README.md` (Hosting).
+
 ## 23 November — docs theme
 
 - **Changed: the home page title.** "Rovellons — documentation" is now "Rovellons documentation", without the spaced em dash (site redesign, adversarial review item P3-7). The site now shows the docs in the website's own look (`docs/stylesheets/extra.css`, `docs/overrides/`); no other text, finding, number or status changed `[INF]`.
