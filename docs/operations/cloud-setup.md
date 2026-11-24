@@ -1,0 +1,81 @@
+# Cloud setup checklist
+
+This checklist sets up the accounts and secrets that let the forecast run in the cloud. GitHub Actions runs the pipeline on a schedule and on demand, and keeps its state in a private Cloudflare R2 bucket. The site is deployed to Vercel on the Hobby plan (non-commercial). Nothing runs on a local machine after setup. Design and decisions: `docs/superpowers/specs/2026-11-13-cloud-forecast-design.md` (§5.2 where state lives, §5.5 automation) and [ADR-0023](../adr/0023-live-operation.md) (write-once live forecasts).
+
+Never paste a secret value into a chat, an issue, a commit or a log. Store each value only in the GitHub secret named below.
+
+## 1. Cloudflare
+
+- [ ] Create a Cloudflare account, or sign in to an existing one.
+- [ ] Create an R2 bucket. Any name works; it becomes the secret `R2_BUCKET`.
+- [ ] Keep public access off for the bucket (no `r2.dev` subdomain, no custom public domain).
+- [ ] In the bucket's **Settings**, find **Bucket lock rules** (look for the words "bucket lock"). Add a rule on the prefix `state/forecast/live/` with indefinite retention. This keeps the live forecasts write-once.
+- [ ] Create two R2 API tokens (look for **Manage API tokens** in the R2 section):
+    - [ ] a token with read and write access, scoped to this bucket only. Its Access Key ID and Secret Access Key become `R2_RW_ACCESS_KEY_ID` and `R2_RW_SECRET_ACCESS_KEY`;
+    - [ ] a token with read access only, scoped to this bucket only. Keep its two values for the owner's DuckDB (see "Read-only key" below).
+- [ ] Note the account ID (shown in the R2 section of the dashboard). It becomes `R2_ACCOUNT_ID`. The S3 endpoint is `https://<account id>.r2.cloudflarestorage.com`.
+
+Cloudflare shows a token's secret access key once. Copy it into the secret store at once.
+
+## 2. Vercel (Hobby)
+
+- [ ] Create a Vercel account on the Hobby plan.
+- [ ] Create a project, with the framework preset **Other** and **no build command**. The site is built in GitHub Actions and uploaded as a prebuilt deployment.
+- [ ] Turn off Git deployments, so that a push never deploys a site without data. Either disconnect the Git repository (project **Settings → Git**), or set an **Ignored Build Step** that always skips the build.
+- [ ] Create an access token (in the account's token settings, look for **Tokens**). It becomes `VERCEL_TOKEN`.
+- [ ] Note the organisation (team) ID and the project ID, shown in the project's **Settings → General**. For a Hobby account the organisation ID is the account's own ID. They become `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+
+## 3. Copernicus Climate Data Store (CDS)
+
+- [ ] Create an ECMWF account on the new Climate Data Store (`cds.climate.copernicus.eu`), or sign in to one.
+- [ ] Open the ERA5-Land dataset's download page and accept its licence under **Terms of use**.
+- [ ] Open the CDS profile page and copy the personal access token. It becomes `CDSAPI_KEY`.
+- [ ] The API URL is `https://cds.climate.copernicus.eu/api`. It becomes `CDSAPI_URL`.
+
+## 4. Earth Data Hub
+
+- [ ] Sign in to the Earth Data Hub (ECMWF) with an account.
+- [ ] Create an API key in the account settings (look for **API keys**). It becomes `EDH_API_KEY`.
+
+## 5. GBIF
+
+- [ ] Use the existing GBIF account. Its user name becomes `GBIF_USER`, its password `GBIF_PWD`, and the e-mail address registered with it `GBIF_EMAIL`.
+
+## 6. GitHub secrets
+
+- [ ] In the repository, open **Settings → Secrets and variables → Actions** and add each of the thirteen secrets below, with exactly these names.
+
+The six data-source names (`GBIF_*`, `CDSAPI_*`, `EDH_API_KEY`) are the variables the pipeline reads from the environment (source: `pipeline/src/rovellons/update.py`, `CREDENTIAL_VARS`).
+
+| Secret name | Where the value comes from |
+|---|---|
+| `R2_ACCOUNT_ID` | Cloudflare dashboard, R2 section: the account ID (step 1) |
+| `R2_BUCKET` | The name of the R2 bucket you created (step 1) |
+| `R2_RW_ACCESS_KEY_ID` | The Access Key ID of the read-write R2 token (step 1) |
+| `R2_RW_SECRET_ACCESS_KEY` | The Secret Access Key of the read-write R2 token, shown once (step 1) |
+| `GBIF_USER` | Your GBIF user name (step 5) |
+| `GBIF_PWD` | Your GBIF password (step 5) |
+| `GBIF_EMAIL` | The e-mail address registered with GBIF (step 5) |
+| `CDSAPI_URL` | `https://cds.climate.copernicus.eu/api` (step 3) |
+| `CDSAPI_KEY` | The personal access token on the CDS profile page (step 3) |
+| `EDH_API_KEY` | The Earth Data Hub API key (step 4) |
+| `VERCEL_TOKEN` | The Vercel access token (step 2) |
+| `VERCEL_ORG_ID` | The Vercel organisation (team) ID (step 2) |
+| `VERCEL_PROJECT_ID` | The Vercel project ID (step 2) |
+
+## 7. Email notifications
+
+- [ ] Keep GitHub's **Actions: failed workflows** e-mail notification on (**Settings → Notifications** of the GitHub account). A failed run is then reported by e-mail.
+
+## Read-only key
+
+The read-only R2 key (`R2_RO_ACCESS_KEY_ID`, `R2_RO_SECRET_ACCESS_KEY`) is for the owner's DuckDB only. It is never stored in GitHub, so it has no secret entry in the table above.
+
+## After setup
+
+The controller checks the result, without reading any value:
+
+- [ ] `gh secret list` shows exactly the thirteen names above.
+- [ ] A workflow-dispatched run of `aws s3 ls s3://$R2_BUCKET --endpoint-url https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` succeeds. An empty listing is fine.
+
+Only after both checks does the first cloud workflow get written.

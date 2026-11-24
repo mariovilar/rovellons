@@ -92,6 +92,8 @@ nav:
       - Weekly table: data/weekly-table.md
       - EMF-CREAF packages: data/emf-creaf-tools.md
       - Access requests: data/access-requests.md
+  - Operations:
+      - Cloud setup: operations/cloud-setup.md
   - Architecture: architecture.md
   - Model card: model-card.md
   - Decisions (ADR):
