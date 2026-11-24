@@ -23,9 +23,12 @@
 #   AWS_CLI                    the AWS CLI executable, default "aws" (tests: fake_aws.sh)
 #
 # `down` leaves the sentinel $ROVELLONS_DATA/.state-down-ok (the prefix) as its last action, and
-# removes it when it starts; `up` refuses (exit 4) without it, so a partial `down` can never be
-# followed by an `up --delete` that wipes the bucket. Workflows must call `up` only after `down`
-# and `update` have succeeded. The sentinel is a dot file at the data root, never uploaded.
+# removes it when it starts. `up --prefix state` refuses (exit 4) without it, so a partial `down`
+# can never be followed by an `up --delete` that wipes the bucket. Workflows must call `up` to
+# `state` only after `down` and `update` have succeeded. On a `rebuild/<id>` prefix `up` needs no
+# `down` (a rebuild starts from a fresh root), because there `--delete` can only remove regenerable
+# rebuild outputs; if a sentinel is present, it must name the same prefix (else exit 4).
+# The sentinel is a dot file at the data root, never uploaded.
 #
 # Every sync excludes dot files and dot directories and *.part files, in both directions: the store
 # and the bundle write their temporary files under dot names, and the model writes *.part files.
@@ -181,8 +184,12 @@ cmd_down() {
 cmd_up() {
     local p
     read_paths
-    [ -f "$SENTINEL" ] && [ "$(cat "$SENTINEL")" = "$PREFIX" ] ||
-        die "refusing to upload: no successful 'down' of prefix $PREFIX since the data root was last used" 4
+    if [ -f "$SENTINEL" ]; then
+        [ "$(cat "$SENTINEL")" = "$PREFIX" ] ||
+            die "refusing to upload: the last 'down' was of another prefix than $PREFIX" 4
+    elif [ "$PREFIX" = state ]; then
+        die "refusing to upload: no successful 'down' of prefix state since the data root was last used" 4
+    fi
     for p in "${PATHS[@]}"; do
         case $p in
             */)

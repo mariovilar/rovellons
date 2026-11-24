@@ -359,6 +359,22 @@ test_up_requires_a_successful_down() {
     assert_eq "$stray" "" "sentinel uploaded"
 }
 
+test_up_to_a_rebuild_prefix_needs_no_down() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    # a fresh rebuild root: no sentinel, no prior down
+    run_state up --prefix rebuild/20261120T010203Z
+    assert_eq "$RC" 0 "up to a rebuild prefix without a down ($ERR)"
+    assert_file "$(remote rebuild/20261120T010203Z/raw/boundary/a.bin)"
+    assert_eq "$(find "$FAKE_S3_ROOT/objects/bkt/state" 2>/dev/null)" "" "state/ touched"
+    assert_not_contains "$(cat "$FAKE_S3_LOG")" "bkt/state" "a call under state/"
+
+    # a sentinel that names another prefix still refuses
+    mark_down state
+    run_state up --prefix rebuild/20261120T010203Z
+    assert_eq "$RC" 4 "up to a rebuild prefix with a sentinel naming state"
+}
+
 test_down_then_up() {
     setup
     make_root "$ROVELLONS_DATA"
