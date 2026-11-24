@@ -26,7 +26,7 @@ Cloudflare shows a token's secret access key once. Copy it into the secret store
 - [ ] Create a Vercel account on the Hobby plan.
 - [ ] Create a project for the site. Choose the framework preset **Other** if the form offers it, and leave the build command empty. The site is built in GitHub Actions and uploaded as a prebuilt deployment ([docs](https://vercel.com/docs/git/external-pipelines)). If the dashboard insists on importing a repository or template, the command-line route below creates the project without one.
 - [ ] Turn off Git deployments, so that a push never deploys a site without data. Use one of these:
-    - [ ] preferred: the repository's `vercel.json` setting `"git": { "deploymentEnabled": false }`, which Vercel recommends for external pipelines ([docs](https://vercel.com/docs/git/external-pipelines#turn-off-automatic-git-deployments)). The controller adds this file with the workflow;
+    - [ ] preferred: the repository's `vercel.json` setting `"git": { "deploymentEnabled": false }`, which Vercel recommends for external pipelines ([docs](https://vercel.com/docs/git/external-pipelines#turn-off-automatic-git-deployments)). This file is added together with the workflow;
     - [ ] or, in the project's **Settings → Build and Deployment**, the Ignored Build Step set to the preset that does not build anything. A cancelled build still counts toward the Hobby quota.
     - [ ] or disconnect the Git repository under the project's **Settings → Git** ([docs](https://vercel.com/docs/project-configuration/project-settings)).
 - [ ] Create an access token. Open the account's **Tokens** page ([docs](https://vercel.com/account/tokens)). It becomes `VERCEL_TOKEN`. A token can be limited to one project if the form offers it.
@@ -80,7 +80,7 @@ The read-only R2 key (`R2_RO_ACCESS_KEY_ID`, `R2_RO_SECRET_ACCESS_KEY`) is for t
 
 ## After setup
 
-The controller checks the result, without reading any value:
+The result is checked without reading any value:
 
 - [ ] `gh secret list` shows exactly the thirteen names above.
 - [ ] A workflow-dispatched run of `aws s3 ls s3://$R2_BUCKET --endpoint-url https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` succeeds. An empty listing is fine.
