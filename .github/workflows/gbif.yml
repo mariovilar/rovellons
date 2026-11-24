@@ -55,6 +55,7 @@ jobs:
           GBIF_USER: ${{ secrets.GBIF_USER }}
           GBIF_PWD: ${{ secrets.GBIF_PWD }}
           GBIF_EMAIL: ${{ secrets.GBIF_EMAIL }}
+          PYTHONUNBUFFERED: "1"
         run: uv run --project pipeline rovellons ingest gbif deliciosi
 
       - name: Ingest GBIF fungi
@@ -63,6 +64,7 @@ jobs:
           GBIF_USER: ${{ secrets.GBIF_USER }}
           GBIF_PWD: ${{ secrets.GBIF_PWD }}
           GBIF_EMAIL: ${{ secrets.GBIF_EMAIL }}
+          PYTHONUNBUFFERED: "1"
         run: uv run --project pipeline rovellons ingest gbif fungi
 
       # Reached only when both ingests succeeded (no `if: always()`).
