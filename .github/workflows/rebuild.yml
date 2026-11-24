@@ -1,0 +1,178 @@
+# Cloud rebuild (ADR-0022, decision 7; ADR-0023, decision 12): rebuild the whole forecast state from
+# public sources into a fresh data root, keeping the published live files byte-identical, and
+# upload it under rebuild/<run_id>/ in the private R2 bucket. It never touches state/: the
+# `promote` workflow copies a checked rebuild to state/ (and only that one does).
+#
+# The published live archive is pulled first (state.sh pull-archive) and `rovellons rebuild
+# --live-from` copies it in, so a refit that changes nothing in the published weeks writes only
+# the weeks they lack. Those extra weeks stay under rebuild/<run_id>/forecast/live/: `promote`
+# never writes the live prefix of state/.
+#
+# Exit codes of `rovellons rebuild`: 0 ok; 3 the refit misses the frozen reference (the run is
+# still uploaded so it can be inspected; `promote` refuses it unless the differences were accepted
+# with --accept-differences); 2 the final update is blocked; 1 any other failure (the freeze
+# guard, the live archive check, a step error). Exit 1 and 2 upload nothing but the run log.
+#
+# If this single job exceeds 360 minutes or the runner's memory, split it into three jobs that
+# pass data through rebuild/<run_id>/ (ADR-0022; the measured time is recorded there, plan 4,
+# Task 8): (a) the ingests, the week table, elevation and folds; (b) a matrix over periods of
+# the XEMA rain build, `rain_arms.build_xema(chunk_days=...)` per period with `prm.st` days of
+# context; (c) merge, fit, compare, AOA, the newest GBIF download and `update --full`.
+name: rebuild
+
+on:
+  workflow_dispatch:
+    inputs:
+      accept_differences:
+        description: "Accept a refit that differs from the frozen reference (rovellons rebuild --accept-differences)"
+        type: boolean
+        default: false
+      chunk_days:
+        description: "Days per interpolation chunk of the rain step"
+        type: string
+        default: "1500"
+
+permissions:
+  contents: read
+
+# One writer of the R2 state at a time; a second run waits instead of cancelling the first.
+concurrency:
+  group: rovellons-state
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+
+      # uv.toml allows only uv-managed Pythons; pipeline/.python-version pins the version.
+      - name: Install dependencies
+        run: uv sync --project pipeline --locked
+
+      # D/live/week=*.parquet and D/manifest.json, the layout of `rebuild --live-from`.
+      - name: Pull the published live archive
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+        run: scripts/cloud/state.sh pull-archive "$RUNNER_TEMP/archive"
+
+      - name: Write the CDS credentials
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: |
+          umask 077
+          printf 'url: %s\nkey: %s\n' "$CDSAPI_URL" "$CDSAPI_KEY" > "$HOME/.cdsapirc"
+          chmod 600 "$HOME/.cdsapirc"
+
+      # The step ends with exit 0 for the rebuild exit codes 0 and 3 (both are uploaded) and with
+      # the rebuild's own code otherwise. Exit 3 fails the job in the last step, after the upload.
+      # The credentials are also set here so that the pipeline can redact them from its logs.
+      - name: Rebuild the state
+        id: rebuild
+        env:
+          GBIF_USER: ${{ secrets.GBIF_USER }}
+          GBIF_PWD: ${{ secrets.GBIF_PWD }}
+          GBIF_EMAIL: ${{ secrets.GBIF_EMAIL }}
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+          EDH_API_KEY: ${{ secrets.EDH_API_KEY }}
+          PYTHONUNBUFFERED: "1"
+          ACCEPT: ${{ inputs.accept_differences }}
+          CHUNK_DAYS: ${{ inputs.chunk_days }}
+        run: |
+          if [[ ! $CHUNK_DAYS =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::chunk_days must be a positive integer"
+            exit 1
+          fi
+          args=(--root "$RUNNER_TEMP/rb" --chunk-days "$CHUNK_DAYS" --live-from "$RUNNER_TEMP/archive")
+          if [ "$ACCEPT" = true ]; then args+=(--accept-differences); fi
+          rc=0
+          uv run --project pipeline rovellons rebuild "${args[@]}" || rc=$?
+          log=$(find "$RUNNER_TEMP/rb/forecast/runs" -maxdepth 1 -type f -name 'rebuild-*.json' 2> /dev/null | sort | tail -n 1)
+          {
+            echo "rc=$rc"
+            echo "log=$log"
+          } >> "$GITHUB_OUTPUT"
+          case $rc in
+            0 | 3) ;;
+            *) exit "$rc" ;;
+          esac
+
+      # Same layout as state/. `up` to a rebuild prefix needs no prior `down` (state.sh).
+      - name: Sync the rebuild up
+        if: steps.rebuild.outputs.rc == '0' || steps.rebuild.outputs.rc == '3'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+          PREFIX: rebuild/${{ github.run_id }}
+        run: |
+          export ROVELLONS_DATA="$RUNNER_TEMP/rb"
+          scripts/cloud/state.sh up --prefix "$PREFIX"
+          scripts/cloud/state.sh push-live --prefix "$PREFIX"
+
+      - name: Write the job summary
+        if: always()
+        env:
+          RC: ${{ steps.rebuild.outputs.rc }}
+          LOG: ${{ steps.rebuild.outputs.log }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          {
+            echo "## rovellons rebuild"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| prefix | rebuild/$RUN_ID |"
+            echo "| exit code | ${RC:-not run} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
+            echo "| run log | none |" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          jq -r '
+            def show: if . == null then "n/a" else tostring end;
+            "| status | \(.status) |",
+            "| failed step | \(.failed_step // "none") |",
+            "| accepted_differences | \(.accepted_differences) |",
+            "| compare ok | \(.comparison.ok | show) |",
+            "| reference_max_abs | \(.comparison.reference_max_abs | show) |",
+            "| clim_tmax_max_abs | \(.comparison.clim_tmax_max_abs | show) |",
+            "| stations_equal | \(.comparison.stations_equal | show) |",
+            "| live weeks copied | \((.live_copied // []) | length) |",
+            "",
+            "| Step | Seconds | Peak RSS so far (MB) |",
+            "|---|---:|---:|",
+            (.steps[] | "| \(.step) | \(.seconds) | \((.peak_rss_bytes_so_far / 1000000) | round) |")
+          ' "$LOG" >> "$GITHUB_STEP_SUMMARY"
+
+      # The refit that misses the reference was uploaded above for inspection; the run is red.
+      - name: Fail a refit that misses the reference
+        if: steps.rebuild.outputs.rc == '3'
+        run: |
+          echo "::error::the refit does not reproduce the frozen reference; see the summary (promote refuses this rebuild unless the differences were accepted)"
+          exit 1
+
+      # Any outcome but a clean exit 0 keeps the log (exit 1 and 2 upload nothing else).
+      - name: Upload the rebuild log
+        if: always() && steps.rebuild.outputs.log != '' && steps.rebuild.outputs.rc != '0'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rebuild-log-${{ github.run_id }}
+          path: ${{ steps.rebuild.outputs.log }}

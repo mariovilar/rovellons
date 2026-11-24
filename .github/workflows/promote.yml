@@ -1,0 +1,136 @@
+# Promote a cloud rebuild (ADR-0022, decision 7): copy rebuild/<run_id>/{raw,processed,
+# forecast/hindcast,forecast/model} to state/ inside the bucket, then dispatch `update` with
+# force_deploy so the new state is predicted and deployed.
+#
+# It refuses a rebuild whose newest run log (forecast/runs/rebuild-*.json) is not status "ok" with
+# comparison.ok true or accepted_differences true. It NEVER writes state/forecast/live/ (the
+# write-once published archive, protected by the bucket lock; the extra live weeks of a rebuild
+# stay under rebuild/<run_id>/) and never state/deployed.json: a guard aborts before any copy if a
+# destination would be one of them. forecast/bundle and forecast/runs of the state are left as
+# they are; `update` regenerates the bundle.
+#
+# The copy is `aws s3 cp --recursive` (server side, always overwrites), not `sync`: sync skips a
+# key whose size is equal and whose source is not newer, and a rebuilt file can have the same size
+# as the stored one with other bytes. There is no delete: state/raw/gbif also holds the weekly
+# GBIF downloads (with their DOIs) that the rebuild root does not have, and a rebuild prefix that
+# misses a file must never remove it from state/ [INF].
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run_id of the rebuild workflow run to promote (the rebuild/<run_id>/ prefix)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: write # to dispatch the update workflow
+
+# One writer of the R2 state at a time; a second run waits instead of cancelling the first. The
+# update run dispatched at the end queues behind this one on the same group.
+concurrency:
+  group: rovellons-state
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Check the run_id
+        run: |
+          if [[ ! $RUN_ID =~ ^[A-Za-z0-9_]+$ ]]; then
+            echo "::error::run_id must match ^[A-Za-z0-9_]+\$"
+            exit 1
+          fi
+
+      - name: Fetch the rebuild log
+        run: |
+          mkdir -p "$RUNNER_TEMP/runs"
+          endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          aws s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/forecast/runs/" "$RUNNER_TEMP/runs/" \
+            --recursive --exclude '*' --include 'rebuild-*.json' \
+            --endpoint-url "$endpoint" --region auto --only-show-errors
+          log=$(find "$RUNNER_TEMP/runs" -maxdepth 1 -type f -name 'rebuild-*.json' | sort | tail -n 1)
+          if [ -z "$log" ]; then
+            echo "::error::rebuild/$RUN_ID/forecast/runs/ holds no rebuild log"
+            exit 1
+          fi
+          echo "LOG=$log" >> "$GITHUB_ENV"
+
+      # status "ok" means every step ran, including the final `update --full`; a refit that missed
+      # the reference (status "mismatch") is not promotable, nor is a failed or blocked run.
+      - name: Refuse an unchecked rebuild
+        run: |
+          if ! jq -e '.status == "ok" and (.comparison.ok == true or .accepted_differences == true)' "$LOG" > /dev/null; then
+            echo "::error::rebuild $RUN_ID is not promotable: need status ok and comparison.ok or accepted_differences"
+            jq '{status, failed_step, reason, accepted_differences, comparison: (.comparison | del(.largest_differences))}' "$LOG"
+            exit 1
+          fi
+
+      - name: Copy the rebuild to state
+        run: |
+          endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          subpaths=(raw processed forecast/hindcast forecast/model)
+          # The guard runs before any copy: no destination may reach the live archive or deployed.json.
+          for p in "${subpaths[@]}"; do
+            dest=state/$p
+            case $dest/ in
+              state/forecast/live/* | state/deployed.json/*)
+                echo "::error::refusing to write $dest"
+                exit 1
+                ;;
+              *) ;;
+            esac
+          done
+          for p in "${subpaths[@]}"; do
+            n=$(aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "rebuild/$RUN_ID/$p/" \
+              --max-keys 1 --query KeyCount --output text --endpoint-url "$endpoint" --region auto)
+            if [ "$n" -lt 1 ]; then
+              echo "::error::rebuild/$RUN_ID/$p/ is empty; nothing was copied"
+              exit 1
+            fi
+          done
+          for p in "${subpaths[@]}"; do
+            echo "copy rebuild/$RUN_ID/$p/ -> state/$p/"
+            aws s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/$p/" "s3://$R2_BUCKET/state/$p/" \
+              --recursive --exclude '.*' --exclude '*/.*' --exclude '*.part' \
+              --endpoint-url "$endpoint" --region auto --only-show-errors
+          done
+
+      # The dispatched run queues behind this one on the rovellons-state concurrency group, so it
+      # starts after this job ends. GITHUB_TOKEN may dispatch workflows (actions: write).
+      - name: Dispatch the forced update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run update.yml --repo "$REPO" --ref "$REF" -f force_deploy=true
+
+      - name: Write the job summary
+        run: |
+          {
+            echo "## rovellons promote"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| run_id | $RUN_ID |"
+            echo "| rebuild log | $(basename "$LOG") |"
+            echo "| status | $(jq -r .status "$LOG") |"
+            echo "| compare ok | $(jq -r '.comparison.ok' "$LOG") |"
+            echo "| accepted_differences | $(jq -r .accepted_differences "$LOG") |"
+            echo "| copied | raw/, processed/, forecast/hindcast/, forecast/model/ |"
+            echo "| not touched | forecast/live/, deployed.json, forecast/bundle/, forecast/runs/ |"
+            echo "| next | update dispatched with force_deploy=true |"
+          } >> "$GITHUB_STEP_SUMMARY"
