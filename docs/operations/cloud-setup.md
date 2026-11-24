@@ -2,40 +2,47 @@
 
 This checklist sets up the accounts and secrets that let the forecast run in the cloud. GitHub Actions runs the pipeline on a schedule and on demand, and keeps its state in a private Cloudflare R2 bucket. The site is deployed to Vercel on the Hobby plan (non-commercial). Nothing runs on a local machine after setup. Design and decisions: `docs/superpowers/specs/2026-11-13-cloud-forecast-design.md` (§5.2 where state lives, §5.5 automation) and [ADR-0023](../adr/0023-live-operation.md) (write-once live forecasts).
 
+Provider steps cite the providers' own documentation [GUIDE]. Provider user interfaces move, so where a menu path is not certain the step says what to look for.
+
 Never paste a secret value into a chat, an issue, a commit or a log. Store each value only in the GitHub secret named below.
 
 ## 1. Cloudflare
 
 - [ ] Create a Cloudflare account, or sign in to an existing one.
 - [ ] Create an R2 bucket. Any name works; it becomes the secret `R2_BUCKET`.
-- [ ] Keep public access off for the bucket (no `r2.dev` subdomain, no custom public domain).
-- [ ] In the bucket's **Settings**, find **Bucket lock rules** (look for the words "bucket lock"). Add a rule on the prefix `state/forecast/live/` with indefinite retention. This keeps the live forecasts write-once.
-- [ ] Create two R2 API tokens (look for **Manage API tokens** in the R2 section):
-    - [ ] a token with read and write access, scoped to this bucket only. Its Access Key ID and Secret Access Key become `R2_RW_ACCESS_KEY_ID` and `R2_RW_SECRET_ACCESS_KEY`;
-    - [ ] a token with read access only, scoped to this bucket only. Keep its two values for the owner's DuckDB (see "Read-only key" below).
-- [ ] Note the account ID (shown in the R2 section of the dashboard). It becomes `R2_ACCOUNT_ID`. The S3 endpoint is `https://<account id>.r2.cloudflarestorage.com`.
+    - [ ] Leave the jurisdiction at its default (none). A bucket in an EU jurisdiction gets a different S3 endpoint (`<account id>.eu.r2.cloudflarestorage.com`), and the check under "After setup" would fail with the endpoint given there.
+- [ ] Keep public access off for the bucket: no `r2.dev` subdomain and no custom public domain (see the bucket's public-access settings, [docs](https://developers.cloudflare.com/r2/buckets/public-buckets/)). Buckets are private by default.
+- [ ] Before adding a lock rule, check the prefix `state/forecast/live/` twice. A bucket lock rule cannot be removed in a hurry: while any rule exists, the bucket cannot be emptied or deleted, so a mistyped prefix is a clean-up problem.
+- [ ] In the bucket's **Settings**, find the card titled **Bucket lock rules** (look for "bucket lock"). Add a rule with the name of your choice, the prefix `state/forecast/live/`, and retention set to indefinite. This keeps the live forecasts write-once ([docs](https://developers.cloudflare.com/r2/buckets/bucket-locks/)).
+- [ ] Create two R2 API tokens. Open the R2 overview, then **Manage** next to **API Tokens** ([docs](https://developers.cloudflare.com/r2/api/tokens/)). If the form offers an account-owned token, prefer it over a user token: an account token keeps working if the person who made it leaves the account.
+    - [ ] A token with the permission **Object Read & Write**, scoped to this bucket. Its Access Key ID and Secret Access Key become `R2_RW_ACCESS_KEY_ID` and `R2_RW_SECRET_ACCESS_KEY`;
+    - [ ] A token with the permission **Object Read only**, scoped to this bucket. Keep its two values for the owner's DuckDB (see "Read-only key" below). Do not use the permission named Admin.
+- [ ] Note the account ID. Press Cmd/Ctrl+K and choose **Copy account ID**, or find it under **Workers & Pages**, **Account Details** ([docs](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)). It becomes `R2_ACCOUNT_ID`. With the bucket in the default jurisdiction, the S3 endpoint is `https://<account id>.r2.cloudflarestorage.com`.
 
 Cloudflare shows a token's secret access key once. Copy it into the secret store at once.
 
 ## 2. Vercel (Hobby)
 
 - [ ] Create a Vercel account on the Hobby plan.
-- [ ] Create a project, with the framework preset **Other** and **no build command**. The site is built in GitHub Actions and uploaded as a prebuilt deployment.
-- [ ] Turn off Git deployments, so that a push never deploys a site without data. Either disconnect the Git repository (project **Settings → Git**), or set an **Ignored Build Step** that always skips the build.
-- [ ] Create an access token (in the account's token settings, look for **Tokens**). It becomes `VERCEL_TOKEN`.
-- [ ] Note the organisation (team) ID and the project ID, shown in the project's **Settings → General**. For a Hobby account the organisation ID is the account's own ID. They become `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+- [ ] Create a project for the site. Choose the framework preset **Other** if the form offers it, and leave the build command empty. The site is built in GitHub Actions and uploaded as a prebuilt deployment ([docs](https://vercel.com/docs/git/external-pipelines)). If the dashboard insists on importing a repository or template, the command-line route below creates the project without one.
+- [ ] Turn off Git deployments, so that a push never deploys a site without data. Use one of these:
+    - [ ] preferred: the repository's `vercel.json` setting `"git": { "deploymentEnabled": false }`, which Vercel recommends for external pipelines ([docs](https://vercel.com/docs/git/external-pipelines#turn-off-automatic-git-deployments)). The controller adds this file with the workflow;
+    - [ ] or, in the project's **Settings → Build and Deployment**, the Ignored Build Step set to the preset that does not build anything. A cancelled build still counts toward the Hobby quota.
+    - [ ] or disconnect the Git repository under the project's **Settings → Git** ([docs](https://vercel.com/docs/project-configuration/project-settings)).
+- [ ] Create an access token. Open the account's **Tokens** page ([docs](https://vercel.com/account/tokens)). It becomes `VERCEL_TOKEN`. A token can be limited to one project if the form offers it.
+- [ ] Note the organisation ID and the project ID. The project ID is shown under the project's **Settings → General**, as "Project ID". The organisation ID is not a project setting. The reliable route is to run `vercel link` in an empty local directory, sign in, pick the project, and read `orgId` and `projectId` from the file `.vercel/project.json` ([docs](https://vercel.com/docs/cli/project-linking)). Delete that directory afterwards. They become `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. The organisation ID of a team is also in the team's **Settings → General** (look for "Team ID").
 
 ## 3. Copernicus Climate Data Store (CDS)
 
 - [ ] Create an ECMWF account on the new Climate Data Store (`cds.climate.copernicus.eu`), or sign in to one.
-- [ ] Open the ERA5-Land dataset's download page and accept its licence under **Terms of use**.
-- [ ] Open the CDS profile page and copy the personal access token. It becomes `CDSAPI_KEY`.
+- [ ] Open the ERA5-Land dataset's download page and accept its licence under **Terms of use**, at the bottom of the download form ([docs](https://cds.climate.copernicus.eu/how-to-api)). Terms are accepted per dataset, by hand.
+- [ ] Log in and find the page that shows your personal access token (see the same how-to-API page for the key). Copy the token. It becomes `CDSAPI_KEY`.
 - [ ] The API URL is `https://cds.climate.copernicus.eu/api`. It becomes `CDSAPI_URL`.
 
 ## 4. Earth Data Hub
 
-- [ ] Sign in to the Earth Data Hub (ECMWF) with an account.
-- [ ] Create an API key in the account settings (look for **API keys**). It becomes `EDH_API_KEY`.
+- [ ] Sign in to the Earth Data Hub with a Destination Earth (DestinE) account. The login page redirects to the DestinE identity service, so an ECMWF or CDS account alone does not work ([docs](https://earthdatahub.destine.eu/getting-started)).
+- [ ] Open the page of personal access tokens, `https://earthdatahub.destine.eu/quota-api-keys` (section "Personal access tokens"). Create a token there. It becomes `EDH_API_KEY`.
 
 ## 5. GBIF
 
@@ -43,13 +50,13 @@ Cloudflare shows a token's secret access key once. Copy it into the secret store
 
 ## 6. GitHub secrets
 
-- [ ] In the repository, open **Settings → Secrets and variables → Actions** and add each of the thirteen secrets below, with exactly these names.
+- [ ] In the repository, open **Settings → Secrets and variables → Actions** and add each of the thirteen secrets below, with exactly these names ([docs](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions)).
 
 The six data-source names (`GBIF_*`, `CDSAPI_*`, `EDH_API_KEY`) are the variables the pipeline reads from the environment (source: `pipeline/src/rovellons/update.py`, `CREDENTIAL_VARS`).
 
 | Secret name | Where the value comes from |
 |---|---|
-| `R2_ACCOUNT_ID` | Cloudflare dashboard, R2 section: the account ID (step 1) |
+| `R2_ACCOUNT_ID` | Cloudflare account ID (step 1) |
 | `R2_BUCKET` | The name of the R2 bucket you created (step 1) |
 | `R2_RW_ACCESS_KEY_ID` | The Access Key ID of the read-write R2 token (step 1) |
 | `R2_RW_SECRET_ACCESS_KEY` | The Secret Access Key of the read-write R2 token, shown once (step 1) |
@@ -57,15 +64,15 @@ The six data-source names (`GBIF_*`, `CDSAPI_*`, `EDH_API_KEY`) are the variable
 | `GBIF_PWD` | Your GBIF password (step 5) |
 | `GBIF_EMAIL` | The e-mail address registered with GBIF (step 5) |
 | `CDSAPI_URL` | `https://cds.climate.copernicus.eu/api` (step 3) |
-| `CDSAPI_KEY` | The personal access token on the CDS profile page (step 3) |
-| `EDH_API_KEY` | The Earth Data Hub API key (step 4) |
+| `CDSAPI_KEY` | The personal access token of the CDS (step 3) |
+| `EDH_API_KEY` | The Earth Data Hub personal access token (step 4) |
 | `VERCEL_TOKEN` | The Vercel access token (step 2) |
-| `VERCEL_ORG_ID` | The Vercel organisation (team) ID (step 2) |
+| `VERCEL_ORG_ID` | The Vercel organisation ID (step 2) |
 | `VERCEL_PROJECT_ID` | The Vercel project ID (step 2) |
 
 ## 7. Email notifications
 
-- [ ] Keep GitHub's **Actions: failed workflows** e-mail notification on (**Settings → Notifications** of the GitHub account). A failed run is then reported by e-mail.
+- [ ] Keep GitHub's failed-workflow e-mail on. Look in your GitHub notification settings (from the inbox, **Manage notifications**, then **Notification settings**) for the Actions option that sends e-mail only for failed workflow runs. The exact label may differ. Scheduled runs notify the person who last edited the schedule or re-enabled the workflow, so that person must be the owner ([docs](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/notifications-for-workflow-runs)).
 
 ## Read-only key
 
