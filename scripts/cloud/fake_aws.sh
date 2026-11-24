@@ -14,6 +14,11 @@
 # $FAKE_S3_LOG (default: none). Exclude patterns are shell globs matched against the path relative
 # to the sync source, where * also matches / (as in the AWS CLI); with --delete, excluded
 # destination files are left alone (as in the AWS CLI).
+#
+# Difference from the real CLI: the fake copies a file when the bytes differ (cmp), while the real
+# `s3 sync` decides by size and modification time. A test that passes here therefore does not show
+# that a same-size file with an older mtime is synced by the real CLI.
+# Set FAKE_S3_FAIL_ON=TEXT to make every call whose arguments contain TEXT fail with exit 1.
 
 set -euo pipefail
 
@@ -25,6 +30,16 @@ die() {
 }
 
 [ -z "${FAKE_S3_LOG:-}" ] || echo "$*" >>"$FAKE_S3_LOG"
+
+# Failure injection: when FAKE_S3_FAIL_ON is set and the call's arguments contain it, fail
+# (exit 1) before doing anything.
+case "$*" in
+    *"${FAKE_S3_FAIL_ON:-$'\x01'}"*)
+        echo "fake_aws: injected failure (FAKE_S3_FAIL_ON)" >&2
+        exit 1
+        ;;
+    *) ;;
+esac
 
 [ "$#" -ge 2 ] || die "usage: fake_aws.sh s3 sync|cp ... | s3api head-object ..."
 service=$1

@@ -113,6 +113,11 @@ make_root() {
     put "$root/forecast/runs/20261101T000000Z.json" "run"
 }
 
+# mark_down [PREFIX]: the sentinel a successful `down` leaves, for tests that call `up` directly
+mark_down() {
+    printf '%s' "${1:-state}" >"$ROVELLONS_DATA/.state-down-ok"
+}
+
 remote() { # key -> path of the object in the fake store
     printf '%s/objects/bkt/%s' "$FAKE_S3_ROOT" "$1"
 }
@@ -125,6 +130,7 @@ LIVE_B=week=2026-01-12.parquet
 test_down_up_round_trip() {
     setup
     make_root "$ROVELLONS_DATA"
+    mark_down
     run_state up
     assert_eq "$RC" 0 "up exit code ($ERR)"
     assert_file "$(remote state/raw/era5land/edh_t2m_daily.nc)"
@@ -132,11 +138,18 @@ test_down_up_round_trip() {
     assert_file "$(remote state/raw/boundary/sub/b.bin)"
     assert_file "$(remote state/forecast/bundle/manifest.json)"
 
-    # a second data root gets the same files back
+    # a live file pushed with push-live comes back with down
+    put "$ROVELLONS_DATA/forecast/live/$LIVE_A" "live a"
+    run_state push-live
+    assert_eq "$RC" 0 "push-live ($ERR)"
+
+    # a second data root gets the same files back, live files included
     local copy=$T/data2
     ROVELLONS_DATA=$copy run_state down
     assert_eq "$RC" 0 "down exit code ($ERR)"
-    diff -r "$ROVELLONS_DATA" "$copy" >"$T/diff" || fail "down did not reproduce the root: $(cat "$T/diff")"
+    assert_same "$copy/forecast/live/$LIVE_A" "$ROVELLONS_DATA/forecast/live/$LIVE_A"
+    diff -r -x .state-down-ok "$ROVELLONS_DATA" "$copy" >"$T/diff" ||
+        fail "down did not reproduce the root: $(cat "$T/diff")"
 
     # every call carries the endpoint and the region
     [ -s "$FAKE_S3_LOG" ] || fail "the fake logged no call"
@@ -157,6 +170,7 @@ test_up_skips_live() {
     setup
     make_root "$ROVELLONS_DATA"
     put "$ROVELLONS_DATA/forecast/live/$LIVE_A" "live a"
+    mark_down
     run_state up
     assert_eq "$RC" 0 "up exit code ($ERR)"
     assert_no_file "$(remote state/forecast/live/$LIVE_A)"
@@ -226,6 +240,7 @@ test_pull_archive_layout() {
     make_root "$ROVELLONS_DATA"
     put "$ROVELLONS_DATA/forecast/live/$LIVE_A" "live a"
     put "$ROVELLONS_DATA/forecast/live/$LIVE_B" "live b"
+    mark_down
     run_state up
     assert_eq "$RC" 0 "up ($ERR)"
     run_state push-live
@@ -255,6 +270,7 @@ test_sync_excludes_dot_files() {
     put "$ROVELLONS_DATA/forecast/model/.hidden" "tmp"
     put "$ROVELLONS_DATA/forecast/model/aoa.npz.part" "part"
     put "$ROVELLONS_DATA/raw/xema/.cache/y" "tmp"
+    mark_down
     run_state up
     assert_eq "$RC" 0 "up ($ERR)"
     local stray
@@ -268,7 +284,7 @@ test_sync_excludes_dot_files() {
     local copy=$T/data2
     ROVELLONS_DATA=$copy run_state down
     assert_eq "$RC" 0 "down ($ERR)"
-    stray=$(find "$copy" -name '.*' -o -name '*.part')
+    stray=$(find "$copy" \( -name '.*' -o -name '*.part' \) ! -name .state-down-ok)
     assert_eq "$stray" "" "dot or .part files downloaded"
     assert_file "$copy/forecast/hindcast/week=2025-01-06.parquet"
 }
@@ -301,13 +317,74 @@ test_prefix_validation() {
 
     setup
     make_root "$ROVELLONS_DATA"
+    mark_down rebuild/20261120T010203Z
     run_state up --prefix rebuild/20261120T010203Z
     assert_eq "$RC" 0 "up under a rebuild prefix ($ERR)"
     assert_file "$(remote rebuild/20261120T010203Z/raw/boundary/a.bin)"
     assert_no_file "$(remote state/raw/boundary/a.bin)"
+    mark_down state
     run_state up --prefix state
     assert_eq "$RC" 0 "up under the state prefix ($ERR)"
     assert_file "$(remote state/raw/boundary/a.bin)"
+}
+
+test_up_requires_a_successful_down() {
+    setup
+    make_root "$ROVELLONS_DATA"
+
+    # no prior down
+    run_state up
+    assert_eq "$RC" 4 "up without a prior down"
+    assert_contains "$ERR" "down" "message"
+    assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made"
+
+    # a down whose last sync failed leaves no sentinel, and removes an older one
+    mark_down
+    FAKE_S3_FAIL_ON="/forecast/" run_state down
+    [ "$RC" -ne 0 ] || fail "down succeeded although a sync failed"
+    assert_no_file "$ROVELLONS_DATA/.state-down-ok"
+    run_state up
+    assert_eq "$RC" 4 "up after a failed down"
+
+    # the sentinel names the prefix: a down of state does not allow an up of a rebuild
+    mark_down state
+    run_state up --prefix rebuild/abc
+    assert_eq "$RC" 4 "up under another prefix than the down"
+
+    # a normal down then up; the sentinel itself never reaches the bucket
+    run_state up
+    assert_eq "$RC" 0 "up after a down of the same prefix ($ERR)"
+    local stray
+    stray=$(find "$FAKE_S3_ROOT/objects" -name '.state-down-ok')
+    assert_eq "$stray" "" "sentinel uploaded"
+}
+
+test_down_then_up() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    mark_down
+    run_state up
+    assert_eq "$RC" 0 "seed up ($ERR)"
+    local copy=$T/data2
+    ROVELLONS_DATA=$copy run_state down
+    assert_eq "$RC" 0 "down ($ERR)"
+    assert_eq "$(cat "$copy/.state-down-ok")" "state" "sentinel content"
+    ROVELLONS_DATA=$copy run_state up
+    assert_eq "$RC" 0 "up after down ($ERR)"
+    local stray
+    stray=$(find "$FAKE_S3_ROOT/objects" -name '.state-down-ok')
+    assert_eq "$stray" "" "sentinel uploaded"
+}
+
+test_data_root_with_glob_characters() {
+    local bad
+    for bad in 'a[b' 'a?b' 'a*b'; do
+        setup
+        ROVELLONS_DATA=$T/$bad run_state down
+        assert_eq "$RC" 2 "exit code for ROVELLONS_DATA '$bad'"
+        assert_contains "$ERR" "ROVELLONS_DATA" "message for '$bad'"
+        assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made for '$bad'"
+    done
 }
 
 test_usage_errors() {

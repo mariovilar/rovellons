@@ -22,10 +22,16 @@
 #   ROVELLONS_DATA             data root, default "data"
 #   AWS_CLI                    the AWS CLI executable, default "aws" (tests: fake_aws.sh)
 #
+# `down` leaves the sentinel $ROVELLONS_DATA/.state-down-ok (the prefix) as its last action, and
+# removes it when it starts; `up` refuses (exit 4) without it, so a partial `down` can never be
+# followed by an `up --delete` that wipes the bucket. Workflows must call `up` only after `down`
+# and `update` have succeeded. The sentinel is a dot file at the data root, never uploaded.
+#
 # Every sync excludes dot files and dot directories and *.part files, in both directions: the store
 # and the bundle write their temporary files under dot names, and the model writes *.part files.
 # A stray copy in the bucket could not be removed under the lock of the live prefix
-# (ADR-0022, decision 2). Exit codes: 2 usage or environment error, 3 live file differs.
+# (ADR-0022, decision 2). Exit codes: 2 usage or environment error (ROVELLONS_DATA must not
+# contain [, ? or *), 3 live file differs, 4 `up` without a successful `down`.
 #
 # See ADR-0022 (cloud hosting, decisions 2 and 7) and ADR-0023 (live operation, decisions 10, 12).
 # The state paths are in paths.txt next to this script.
@@ -95,6 +101,11 @@ for var in R2_ACCOUNT_ID R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
 done
 
 DATA=${ROVELLONS_DATA:-data}
+case $DATA in
+    *[\[\?\*]*) die "ROVELLONS_DATA must not contain [, ? or *" 2 ;;
+    *) ;;
+esac
+SENTINEL=$DATA/.state-down-ok
 ENDPOINT=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
 BASE=s3://$R2_BUCKET/$PREFIX
 EXCLUDE_DOT=(--exclude '.*' --exclude '*/.*' --exclude '*.part')
@@ -151,6 +162,7 @@ read_paths() {
 cmd_down() {
     local p
     read_paths
+    rm -f "$SENTINEL"
     for p in "${PATHS[@]}"; do
         mkdir -p "$(dirname "$DATA/$p")"
         case $p in
@@ -163,11 +175,14 @@ cmd_down() {
     mkdir -p "$DATA/forecast"
     r2 s3 sync "$BASE/forecast/" "$DATA/forecast/" "${EXCLUDE_DOT[@]}" ||
         die "sync down failed: forecast/"
+    printf '%s' "$PREFIX" >"$SENTINEL"
 }
 
 cmd_up() {
     local p
     read_paths
+    [ -f "$SENTINEL" ] && [ "$(cat "$SENTINEL")" = "$PREFIX" ] ||
+        die "refusing to upload: no successful 'down' of prefix $PREFIX since the data root was last used" 4
     for p in "${PATHS[@]}"; do
         case $p in
             */)
