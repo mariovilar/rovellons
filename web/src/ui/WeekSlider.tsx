@@ -201,7 +201,7 @@ export default function WeekSlider({
       {/* The week is the map page's heading (AR P2-10), with its pinned companion on low screens:
           the key's notes toggle, so the notes stay one tap away even when no line of them fits. */}
       <div className="flex shrink-0 items-center justify-between gap-1">
-        <h1 className="min-w-0 font-display whitespace-nowrap text-[1.375rem] leading-tight font-medium lining-nums tabular-nums max-[23.4rem]:low:text-[1.25rem] side:short:text-[1.1875rem] md:text-[1.5rem]">
+        <h1 className="min-w-0 font-display text-balance text-[1.375rem] leading-tight font-medium lining-nums tabular-nums max-[23.4rem]:low:text-[1.25rem] side:short:text-[1.1875rem] md:text-[1.5rem]">
           {shownText}
         </h1>
         {headingAside}

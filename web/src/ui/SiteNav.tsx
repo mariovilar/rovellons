@@ -171,7 +171,6 @@ export default function SiteNav() {
               </SheetTrigger>
               <SheetContent
                 side="top"
-                showCloseButton={false}
                 className="inset-0 h-dvh gap-0 border-0 p-0 shadow-none"
                 onOpenAutoFocus={(e) => {
                   e.preventDefault();
