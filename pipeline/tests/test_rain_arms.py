@@ -77,20 +77,19 @@ def xema_root(frozen_dir, monkeypatch):
     """5 stations, 120 days of rain, 10 frozen cells, in a synthetic data root and frozen dir."""
     import h3
 
-    from rovellons import frozen, paths, terrain
+    from rovellons import frozen, paths
 
     rng = np.random.default_rng(3)
     names = [f"S{i}" for i in range(N_STATIONS)]
-    st = pl.DataFrame(
+    # The XEMA inventory only: a rebuild root has no raw/aemet/stations.json (ADR-0022).
+    pl.DataFrame(
         {
-            "network": ["xema"] * N_STATIONS,
-            "station": names,
-            "lat": 41.62 + 0.03 * np.arange(N_STATIONS),
-            "lon": 1.75 + 0.02 * np.arange(N_STATIONS),
-            "altitude_m": 300.0 + 120.0 * np.arange(N_STATIONS),
+            "codi_estacio": names,
+            "latitud": (41.62 + 0.03 * np.arange(N_STATIONS)).tolist(),
+            "longitud": (1.75 + 0.02 * np.arange(N_STATIONS)).tolist(),
+            "altitud": (300.0 + 120.0 * np.arange(N_STATIONS)).tolist(),
         }
-    )
-    monkeypatch.setattr(terrain, "stations", lambda: st)
+    ).write_parquet(paths.raw("xema") / "stations.parquet")
     rows = []
     for n in range(1, 121):
         for s in names:
@@ -129,6 +128,49 @@ def xema_root(frozen_dir, monkeypatch):
     )
     monkeypatch.setattr(rain_arms, "FROZEN_END", _day(50))
     return names
+
+
+def test_listed_inputs_need_no_aemet_inventory(xema_root):
+    """A rebuild root has no raw/aemet/stations.json; the listed XEMA inputs do not read it."""
+    from rovellons import paths
+
+    assert not (paths.raw("aemet") / "stations.json").exists()
+    days, P, st = rain_arms._listed_inputs(xema_root[:3], (START, _day(120)))
+    assert st["station"].to_list() == xema_root[:3]
+    assert set(st["network"]) == {"xema"}
+    assert P.shape == (len(days), 3)
+
+
+def test_stations_keep_the_xema_rows_then_the_aemet_rows(xema_root):
+    """``terrain.stations`` is unchanged: the XEMA rows, then the Catalan AEMET ones."""
+    import json
+
+    from rovellons import paths, terrain
+
+    inventory = [
+        {"provincia": "GIRONA", "indicativo": "A1", "latitud": "414500N", "longitud": "024900E",
+         "altitud": "120"},
+        {"provincia": "MADRID", "indicativo": "M1", "latitud": "402500N", "longitud": "034100W",
+         "altitud": "650"},
+    ]  # fmt: skip
+    (paths.raw("aemet") / "stations.json").write_text(json.dumps(inventory), encoding="utf-8")
+    out = terrain.stations()
+    assert out.columns == ["network", "station", "lat", "lon", "altitude_m"]
+    assert out["network"].to_list() == ["xema"] * N_STATIONS + ["aemet"]
+    assert out["station"].to_list() == [*xema_root, "A1"]
+    aemet_row = out.filter(pl.col("network") == "aemet").row(0)
+    assert aemet_row[:2] == ("aemet", "A1")
+    assert aemet_row[2:] == pytest.approx((41.75, 2 + 49 / 60, 120.0))
+    assert terrain.xema_stations().equals(out.filter(pl.col("network") == "xema"))
+    assert out.schema == pl.Schema(
+        {
+            "network": pl.String,
+            "station": pl.String,
+            "lat": pl.Float64,
+            "lon": pl.Float64,
+            "altitude_m": pl.Float64,
+        }
+    )
 
 
 def _rain() -> np.ndarray:

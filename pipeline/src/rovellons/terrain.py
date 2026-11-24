@@ -150,19 +150,27 @@ def dms(value: str) -> float:
     return sign * (deg + minutes / 60 + seconds / 3600)
 
 
-def stations() -> pl.DataFrame:
-    """XEMA and Catalan AEMET stations: network, id, lat, lon and recorded altitude (m)."""
-    import json
+def xema_stations() -> pl.DataFrame:
+    """XEMA stations only (no AEMET inventory needed): network, id, lat, lon, altitude (m).
 
-    from rovellons.ingest import aemet
-
-    xema = pl.read_parquet(paths.raw("xema") / "stations.parquet").select(
+    The rebuild and update paths use this one: a fresh rebuild root has no
+    ``raw/aemet/stations.json`` (ADR-0022)."""
+    return pl.read_parquet(paths.raw("xema") / "stations.parquet").select(
         pl.lit("xema").alias("network"),
         pl.col("codi_estacio").alias("station"),
         pl.col("latitud").cast(pl.Float64).alias("lat"),
         pl.col("longitud").cast(pl.Float64).alias("lon"),
         pl.col("altitud").cast(pl.Float64).alias("altitude_m"),
     )
+
+
+def stations() -> pl.DataFrame:
+    """XEMA and Catalan AEMET stations: network, id, lat, lon and recorded altitude (m)."""
+    import json
+
+    from rovellons.ingest import aemet
+
+    xema = xema_stations()
     inventory = json.loads((paths.raw("aemet") / "stations.json").read_text(encoding="utf-8"))
     rows = [s for s in inventory if s["provincia"] in aemet.PROVINCES]
     aemet_df = pl.DataFrame(

@@ -297,7 +297,7 @@ def _listed_inputs(
     """Days, rain and metadata of exactly the XEMA stations ``names`` (their order of
     ``terrain.stations``), whatever their number of valid days. ``rain`` (``station``, ``date``,
     ``p_mm``) defaults to the daily mirror."""
-    st = terrain.stations().filter(pl.col("network") == "xema")
+    st = terrain.xema_stations()
     st = st.filter(pl.col("station").is_in(names))
     absent = set(names) - set(st["station"])
     if absent:

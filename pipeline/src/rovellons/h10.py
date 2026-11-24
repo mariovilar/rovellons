@@ -26,7 +26,7 @@ def xema_stations(period: tuple[date, date] = PERIOD) -> tuple[pl.DataFrame, pl.
     """XEMA daily rain in the period, and the stations with ≥ ``MIN_DAYS`` valid days."""
     obs = stations.xema_daily().filter(pl.col("date").is_between(*period))
     keep = obs.group_by("station").len().filter(pl.col("len") >= MIN_DAYS).select("station")
-    st = terrain.stations().filter(pl.col("network") == "xema").join(keep, on="station")
+    st = terrain.xema_stations().join(keep, on="station")
     return obs.join(keep, on="station"), st
 
 
