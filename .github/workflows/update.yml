@@ -1,0 +1,260 @@
+# Daily forecast update (ADR-0022, decisions 4-6; ADR-0023): sync the state down from the private
+# R2 bucket, run `rovellons update`, sync the state back up, and deploy the static site to Vercel
+# production when the bundle differs from the last successful deploy (state/deployed.json).
+#
+# A blocked or failed update syncs nothing up and deploys nothing: the job fails, the run log is
+# uploaded as an artifact, and GitHub's failed-workflow email is the alert. A deploy that fails
+# after the sync is retried by the next run, because the deploy decision compares bundle hashes
+# with state/deployed.json, not the run's status (scripts/cloud/deploy_needed.py).
+name: update
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Re-predict every season (rovellons update --full)"
+        type: boolean
+        default: false
+      force_deploy:
+        description: "Deploy even when the bundle equals the last deployed one"
+        type: boolean
+        default: false
+      simulate_failure:
+        description: "Fail on purpose after the state sync, before any deploy"
+        type: choice
+        options:
+          - none
+          - after-update
+        default: none
+
+permissions:
+  contents: read
+
+# One writer of the R2 state at a time; a second run waits instead of cancelling the first.
+concurrency:
+  group: rovellons-state
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      ROVELLONS_DATA: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            pipeline/uv.lock
+            docs/requirements.txt
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # uv.toml allows only uv-managed Pythons; pipeline/.python-version pins the version.
+      - name: Install dependencies
+        run: uv sync --project pipeline --locked
+
+      # `down` leaves the sentinel that `up --prefix state` requires (scripts/cloud/state.sh).
+      # No remote deployed.json (first deploy) leaves no local file.
+      - name: Sync the state down
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+        run: |
+          scripts/cloud/state.sh down
+          scripts/cloud/state.sh pull-deployed
+
+      - name: Write the CDS credentials
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: |
+          umask 077
+          printf 'url: %s\nkey: %s\n' "$CDSAPI_URL" "$CDSAPI_KEY" > "$HOME/.cdsapirc"
+          chmod 600 "$HOME/.cdsapirc"
+
+      # Exit 2 is a blocked run, any other non-zero exit a failed one; both write a run log. The
+      # step reads this run's log (the newest forecast/runs/<run_id>.json, never a rebuild-* log)
+      # into its outputs before it fails, so the summary and the artifact upload can use it.
+      # The CDS variables are also set here so that update._scrub can redact them.
+      - name: Update the forecast
+        id: update
+        env:
+          GBIF_USER: ${{ secrets.GBIF_USER }}
+          GBIF_PWD: ${{ secrets.GBIF_PWD }}
+          GBIF_EMAIL: ${{ secrets.GBIF_EMAIL }}
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+          EDH_API_KEY: ${{ secrets.EDH_API_KEY }}
+          FULL: ${{ inputs.full }}
+        run: |
+          newest_log() {
+            local dir=$ROVELLONS_DATA/forecast/runs
+            [ -d "$dir" ] || return 0
+            find "$dir" -maxdepth 1 -type f -name '[0-9]*T[0-9]*Z.json' | sort | tail -n 1
+          }
+          before=$(newest_log)
+          args=()
+          if [ "$FULL" = true ]; then args+=(--full); fi
+          rc=0
+          uv run --project pipeline rovellons update "${args[@]}" || rc=$?
+          log=$(newest_log)
+          if [ -z "$log" ] || [ "$log" = "$before" ]; then
+            echo "::error::rovellons update (exit $rc) wrote no run log"
+            exit 1
+          fi
+          status=$(jq -er .status "$log")
+          {
+            echo "run_log=$log"
+            echo "run_id=$(jq -er .run_id "$log")"
+            echo "status=$status"
+            echo "bundle_hash=$(jq -r '.bundle_hash // ""' "$log")"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::rovellons update exited $rc (status $status)"
+            exit "$rc"
+          fi
+          case $status in
+            published | no-change) ;;
+            *)
+              echo "::error::rovellons update exited 0 with status $status"
+              exit 1
+              ;;
+          esac
+
+      # Only after a successful update (the default success() condition plus the status). A live
+      # file that differs from the bucket stops here (exit 3) before `up`.
+      - name: Sync the state up
+        if: steps.update.outputs.status == 'published' || steps.update.outputs.status == 'no-change'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+        run: |
+          scripts/cloud/state.sh push-live
+          scripts/cloud/state.sh up
+
+      # Tests that a failure after the sync deploys nothing (plan 4, Task 8).
+      - name: Simulate a failure
+        if: inputs.simulate_failure == 'after-update'
+        run: |
+          echo "::error::simulated failure after the state sync (simulate_failure=after-update)"
+          exit 1
+
+      - name: Decide whether to deploy
+        id: decide
+        env:
+          RUN_LOG: ${{ steps.update.outputs.run_log }}
+          FORCE: ${{ inputs.force_deploy }}
+        run: |
+          args=(--run-log "$RUN_LOG" --deployed "$ROVELLONS_DATA/deployed.json")
+          if [ "$FORCE" = true ]; then args+=(--force); fi
+          needed=$(./scripts/cloud/deploy_needed.py "${args[@]}")
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+      - name: Build the site
+        if: steps.decide.outputs.needed == 'true'
+        working-directory: web
+        env:
+          BUNDLE_DIR: ${{ env.ROVELLONS_DATA }}/forecast/bundle
+        run: |
+          npm ci
+          npm run build:site
+
+      # Vercel Hobby takes up to 100 MB per CLI upload (ADR-0022); fail well before that.
+      - name: Check the site size
+        if: steps.decide.outputs.needed == 'true'
+        run: |
+          size=$(du -sb web/out | cut -f1)
+          echo "web/out: $size bytes (limit 90000000)"
+          if [ "$size" -gt 90000000 ]; then
+            echo "::error::web/out is $size bytes, above the 90,000,000-byte limit"
+            exit 1
+          fi
+
+      # A static upload of web/out to production. The CLI reads VERCEL_TOKEN, VERCEL_ORG_ID and
+      # VERCEL_PROJECT_ID from the environment and prints the deployment URL on stdout.
+      - name: Deploy to Vercel
+        id: deploy
+        if: steps.decide.outputs.needed == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TELEMETRY_DISABLED: "1"
+        run: |
+          url=$(npx --yes vercel@66.6.0 deploy web/out --prod --yes | tail -n 1)
+          case $url in
+            https://*) ;;
+            *)
+              echo "::error::vercel deploy printed no deployment URL"
+              exit 1
+              ;;
+          esac
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Record the deploy
+        if: steps.decide.outputs.needed == 'true'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+          BUNDLE_HASH: ${{ steps.update.outputs.bundle_hash }}
+          VERCEL_URL: ${{ steps.deploy.outputs.url }}
+          RUN_ID: ${{ steps.update.outputs.run_id }}
+        run: |
+          jq -n \
+            --arg bundle_hash "$BUNDLE_HASH" \
+            --arg vercel_url "$VERCEL_URL" \
+            --arg deployed_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg run_id "$RUN_ID" \
+            '{bundle_hash: $bundle_hash, vercel_url: $vercel_url,
+              deployed_at: $deployed_at, run_id: $run_id}' \
+            > "$ROVELLONS_DATA/deployed.json"
+          scripts/cloud/state.sh put-deployed
+
+      - name: Write the job summary
+        if: always()
+        env:
+          RUN_ID: ${{ steps.update.outputs.run_id }}
+          STATUS: ${{ steps.update.outputs.status }}
+          BUNDLE_HASH: ${{ steps.update.outputs.bundle_hash }}
+          NEEDED: ${{ steps.decide.outputs.needed }}
+          VERCEL_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          {
+            echo "## rovellons update"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| run_id | ${RUN_ID:-none} |"
+            echo "| status | ${STATUS:-none} |"
+            echo "| bundle_hash | ${BUNDLE_HASH:-none} |"
+            echo "| deploy needed | ${NEEDED:-not decided} |"
+            echo "| deployed URL | ${VERCEL_URL:-none} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the run log
+        if: failure() && steps.update.outputs.run_log != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: run-log-${{ steps.update.outputs.run_id }}
+          path: ${{ steps.update.outputs.run_log }}
