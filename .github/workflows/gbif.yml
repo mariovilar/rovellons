@@ -1,0 +1,89 @@
+# Weekly GBIF refresh (ADR-0022, decisions 2 and 4): request the two GBIF downloads (with DOIs),
+# wait for them, and sync raw/gbif/ back to the private R2 bucket. Only raw/gbif and raw/boundary
+# are fetched from the state, and only raw/gbif is uploaded (scripts/cloud/state.sh --only); the
+# partial `down` sentinel makes a full `up` impossible, so a partial root can never wipe the bucket.
+# `up` runs only when both ingests succeeded; a failed run uploads nothing.
+name: gbif
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One writer of the R2 state at a time; a second run waits instead of cancelling the first.
+concurrency:
+  group: rovellons-state
+  cancel-in-progress: false
+
+jobs:
+  gbif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    env:
+      ROVELLONS_DATA: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+
+      # uv.toml allows only uv-managed Pythons; pipeline/.python-version pins the version.
+      - name: Install dependencies
+        run: uv sync --project pipeline --locked
+
+      - name: Sync the needed state down
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+        run: scripts/cloud/state.sh down --only raw/gbif,raw/boundary
+
+      - name: Ingest GBIF deliciosi
+        timeout-minutes: 120
+        env:
+          GBIF_USER: ${{ secrets.GBIF_USER }}
+          GBIF_PWD: ${{ secrets.GBIF_PWD }}
+          GBIF_EMAIL: ${{ secrets.GBIF_EMAIL }}
+        run: uv run --project pipeline rovellons ingest gbif deliciosi
+
+      - name: Ingest GBIF fungi
+        timeout-minutes: 120
+        env:
+          GBIF_USER: ${{ secrets.GBIF_USER }}
+          GBIF_PWD: ${{ secrets.GBIF_PWD }}
+          GBIF_EMAIL: ${{ secrets.GBIF_EMAIL }}
+        run: uv run --project pipeline rovellons ingest gbif fungi
+
+      # Reached only when both ingests succeeded (no `if: always()`).
+      - name: Sync raw/gbif up
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+        run: scripts/cloud/state.sh up --only raw/gbif
+
+      # The keys are public GBIF download ids; the DOI is in each download's latest.json.
+      - name: Summarize the new downloads
+        run: |
+          {
+            echo "## GBIF downloads"
+            echo
+            echo "| Query | Download key | DOI |"
+            echo "|---|---|---|"
+            for q in deliciosi fungi; do
+              f=$ROVELLONS_DATA/raw/gbif/$q/latest.json
+              echo "| $q | $(jq -er .key "$f") | $(jq -r '.doi // "none"' "$f") |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
