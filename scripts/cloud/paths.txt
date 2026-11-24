@@ -12,10 +12,10 @@ raw/era5land/edh_t2m_daily.nc
 raw/era5land/edh_tp_daily.nc
 raw/era5land/cds_tail.nc
 
-# Observations: GBIF downloads, XEMA stations, and the station inventory (terrain.stations)
+# Observations: GBIF downloads and XEMA stations (their metadata is raw/xema/stations.parquet;
+# the AEMET inventory is not needed: terrain.xema_stations reads only the XEMA file)
 raw/gbif/
 raw/xema/
-raw/aemet/stations.json
 
 # Derived tables and the XEMA rain interpolation. update rebuilds the week table, its manifest and
 # the cell points itself (h3r7_week.parquet differs byte for byte after a rebuild), and fails
