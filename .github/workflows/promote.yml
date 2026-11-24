@@ -128,7 +128,7 @@ jobs:
             fi
             # shellcheck disable=SC2016 # the backticks are JMESPath literals, not command substitution
             big=$(r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "rebuild/$RUN_ID/$p/" \
-              --query 'length(Contents[?Size >= `5368709120`] || `[]`)' --output text)
+              --query 'length(Contents[?Size >= `5368709120`] || `[]`)' --output json)
             if [ "$big" != 0 ]; then
               echo "::error::rebuild/$RUN_ID/$p/ holds $big object(s) of 5 GB or more (CopyObject limit)"
               exit 1

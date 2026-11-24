@@ -84,7 +84,8 @@ jobs:
 
       # Only exit 0 goes on to the upload. The exit code and the log path reach GITHUB_OUTPUT in
       # every case (a SIGKILL or OOM leaves no log: the code, e.g. 137, is the evidence); the step
-      # then fails with the rebuild's own code. The credentials are also set here so that the pipeline can redact them from its logs.
+      # then fails with the rebuild's own code. The credentials are also set here so that the
+      # pipeline can redact them from its logs.
       - name: Rebuild the state
         id: rebuild
         env:
