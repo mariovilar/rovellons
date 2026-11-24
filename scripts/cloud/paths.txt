@@ -1,0 +1,30 @@
+# State paths synced between the data root and R2, relative to ROVELLONS_DATA (scripts/cloud/state.sh).
+# One path per line; a trailing slash marks a directory (synced), otherwise a file (copied).
+# forecast/ is synced too, by state.sh itself (forecast/live/ is write-once, see push-live).
+# `rovellons update --no-fetch` needs the paths below; verified in plan 4, Task 2, Step 4
+# (a run without each path; raw/dem and processed/station_elevation.parquet are not needed).
+
+# Boundary: forest mask of the cell grid (update fails without it)
+raw/boundary/
+
+# Weather inputs: ERA5-Land daily series (Earth Data Hub) and the CDS tail (update blocks without it)
+raw/era5land/edh_t2m_daily.nc
+raw/era5land/edh_tp_daily.nc
+raw/era5land/cds_tail.nc
+
+# Observations: GBIF downloads, XEMA stations, and the station inventory (terrain.stations)
+raw/gbif/
+raw/xema/
+raw/aemet/stations.json
+
+# Derived tables and the XEMA rain interpolation. update rebuilds the week table, its manifest and
+# the cell points itself (h3r7_week.parquet differs byte for byte after a rebuild), and fails
+# without h3r7_elevation.parquet and rain_xema.nc. The folds are listed in frozen.INPUT_FILES
+# (hashed with the week table and the rain file) and kept as state.
+processed/h3r7_week.parquet
+processed/h3r7_week.manifest.json
+processed/h3r7_cell_point.parquet
+processed/h3r7_elevation.parquet
+processed/h3r7_folds.parquet
+processed/h3r7_folds.manifest.json
+processed/rain_xema.nc
