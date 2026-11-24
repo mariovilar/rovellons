@@ -6,14 +6,28 @@
 # comparison.ok true or accepted_differences true. It NEVER writes state/forecast/live/ (the
 # write-once published archive, protected by the bucket lock; the extra live weeks of a rebuild
 # stay under rebuild/<run_id>/) and never state/deployed.json: a guard aborts before any copy if a
-# destination would be one of them. forecast/bundle and forecast/runs of the state are left as
-# they are; `update` regenerates the bundle.
+# destination would be one of them or a parent prefix of the live archive. forecast/bundle and
+# forecast/runs of the state are left as they are; `update` regenerates the bundle.
 #
 # The copy is `aws s3 cp --recursive` (server side, always overwrites), not `sync`: sync skips a
 # key whose size is equal and whose source is not newer, and a rebuilt file can have the same size
 # as the stored one with other bytes. There is no delete: state/raw/gbif also holds the weekly
 # GBIF downloads (with their DOIs) that the rebuild root does not have, and a rebuild prefix that
 # misses a file must never remove it from state/ [INF].
+#
+# R2 compatibility (Cloudflare R2 S3 API table [INST]): R2 has no GetObjectTagging, which the AWS
+# CLI v2 calls on the source of every multipart copy (objects >= multipart_threshold, 8 MB by
+# default). The threshold is raised to 5 GB so each object is one CopyObject, whose limit is 5 GB;
+# a source object of 5 GB or more stops the run before any copy.
+#
+# Two details of the order: raw/gbif/*/latest.json is not copied (gbif.yml owns it, and a rebuild
+# older than the last weekly refresh would roll the site's presences back); the model's
+# store_provenance.json is deleted first and copied last, so a promote that dies halfway leaves a
+# state whose hindcast is recomputed in full by the next update instead of an inconsistent one.
+#
+# Concurrency [INF]: GitHub keeps one running and one pending run per group, so a run that joins
+# the queue replaces an older pending one. The update dispatched at the end replaces any pending
+# run, and a daily update cron arriving during a long rebuild replaces a pending weekly gbif run.
 name: promote
 
 on:
@@ -42,10 +56,6 @@ jobs:
       run:
         shell: bash
     env:
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
       RUN_ID: ${{ inputs.run_id }}
     steps:
       - name: Check the run_id
@@ -56,6 +66,11 @@ jobs:
           fi
 
       - name: Fetch the rebuild log
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
         run: |
           mkdir -p "$RUNNER_TEMP/runs"
           endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
@@ -80,41 +95,72 @@ jobs:
           fi
 
       - name: Copy the rebuild to state
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
         run: |
           endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          r2() { aws "$@" --endpoint-url "$endpoint" --region auto; }
           subpaths=(raw processed forecast/hindcast forecast/model)
-          # The guard runs before any copy: no destination may reach the live archive or deployed.json.
-          for p in "${subpaths[@]}"; do
-            dest=state/$p
-            case $dest/ in
-              state/forecast/live/* | state/deployed.json/*)
-                echo "::error::refusing to write $dest"
+          provenance=forecast/model/store_provenance.json
+
+          # No destination may reach the live archive, deployed.json or a parent prefix of the
+          # live archive (state/, state/forecast/). Checked before anything is copied.
+          for p in "${subpaths[@]}" "$provenance"; do
+            case state/$p/ in
+              state// | state/forecast/ | state/forecast/live/* | state/deployed.json/*)
+                echo "::error::refusing to write state/$p"
                 exit 1
                 ;;
               *) ;;
             esac
           done
+
+          # Every source is non-empty and every object is below the 5 GB CopyObject limit.
           for p in "${subpaths[@]}"; do
-            n=$(aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "rebuild/$RUN_ID/$p/" \
-              --max-keys 1 --query KeyCount --output text --endpoint-url "$endpoint" --region auto)
+            n=$(r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "rebuild/$RUN_ID/$p/" \
+              --max-keys 1 --query KeyCount --output text)
             if [ "$n" -lt 1 ]; then
               echo "::error::rebuild/$RUN_ID/$p/ is empty; nothing was copied"
               exit 1
             fi
-          done
-          for p in "${subpaths[@]}"; do
-            echo "copy rebuild/$RUN_ID/$p/ -> state/$p/"
-            aws s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/$p/" "s3://$R2_BUCKET/state/$p/" \
-              --recursive --exclude '.*' --exclude '*/.*' --exclude '*.part' \
-              --endpoint-url "$endpoint" --region auto --only-show-errors
+            # shellcheck disable=SC2016 # the backticks are JMESPath literals, not command substitution
+            big=$(r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "rebuild/$RUN_ID/$p/" \
+              --query 'length(Contents[?Size >= `5368709120`] || `[]`)' --output text)
+            if [ "$big" != 0 ]; then
+              echo "::error::rebuild/$RUN_ID/$p/ holds $big object(s) of 5 GB or more (CopyObject limit)"
+              exit 1
+            fi
           done
 
+          # One CopyObject per object: no multipart copy, hence no GetObjectTagging (not on R2).
+          aws configure set default.s3.multipart_threshold 5GB
+
+          r2 s3 rm "s3://$R2_BUCKET/state/$provenance" --only-show-errors
+          for p in "${subpaths[@]}"; do
+            excludes=(--exclude '.*' --exclude '*/.*' --exclude '*.part')
+            case $p in
+              raw) excludes+=(--exclude 'gbif/*/latest.json') ;; # gbif.yml owns latest.json
+              forecast/model) excludes+=(--exclude 'store_provenance.json') ;; # copied last
+              *) ;;
+            esac
+            echo "copy rebuild/$RUN_ID/$p/ -> state/$p/"
+            r2 s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/$p/" "s3://$R2_BUCKET/state/$p/" \
+              --recursive "${excludes[@]}" --only-show-errors
+          done
+          echo "copy $provenance (last)"
+          r2 s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/$provenance" "s3://$R2_BUCKET/state/$provenance" \
+            --only-show-errors
+
       # The dispatched run queues behind this one on the rovellons-state concurrency group, so it
-      # starts after this job ends. GITHUB_TOKEN may dispatch workflows (actions: write).
+      # starts after this job ends. GITHUB_TOKEN may dispatch workflows (actions: write). The
+      # default branch is pinned, so a promote started from another branch never deploys from it.
       - name: Dispatch the forced update
         env:
           GH_TOKEN: ${{ github.token }}
-          REF: ${{ github.ref_name }}
+          REF: ${{ github.event.repository.default_branch }}
           REPO: ${{ github.repository }}
         run: gh workflow run update.yml --repo "$REPO" --ref "$REF" -f force_deploy=true
 
@@ -130,7 +176,7 @@ jobs:
             echo "| status | $(jq -r .status "$LOG") |"
             echo "| compare ok | $(jq -r '.comparison.ok' "$LOG") |"
             echo "| accepted_differences | $(jq -r .accepted_differences "$LOG") |"
-            echo "| copied | raw/, processed/, forecast/hindcast/, forecast/model/ |"
+            echo "| copied | raw/ (not gbif/*/latest.json), processed/, forecast/hindcast/, forecast/model/ |"
             echo "| not touched | forecast/live/, deployed.json, forecast/bundle/, forecast/runs/ |"
             echo "| next | update dispatched with force_deploy=true |"
           } >> "$GITHUB_STEP_SUMMARY"

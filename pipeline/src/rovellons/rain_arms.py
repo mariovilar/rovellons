@@ -295,8 +295,8 @@ def _listed_inputs(
     names: list[str], period: tuple[date, date], rain: pl.DataFrame | None = None
 ) -> tuple[list, np.ndarray, pl.DataFrame]:
     """Days, rain and metadata of exactly the XEMA stations ``names`` (their order of
-    ``terrain.stations``), whatever their number of valid days. ``rain`` (``station``, ``date``,
-    ``p_mm``) defaults to the daily mirror."""
+    ``terrain.xema_stations``), whatever their number of valid days. ``rain`` (``station``,
+    ``date``, ``p_mm``) defaults to the daily mirror."""
     st = terrain.xema_stations()
     st = st.filter(pl.col("station").is_in(names))
     absent = set(names) - set(st["station"])

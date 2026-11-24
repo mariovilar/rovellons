@@ -8,10 +8,13 @@
 # the weeks they lack. Those extra weeks stay under rebuild/<run_id>/forecast/live/: `promote`
 # never writes the live prefix of state/.
 #
-# Exit codes of `rovellons rebuild`: 0 ok; 3 the refit misses the frozen reference (the run is
-# still uploaded so it can be inspected; `promote` refuses it unless the differences were accepted
-# with --accept-differences); 2 the final update is blocked; 1 any other failure (the freeze
-# guard, the live archive check, a step error). Exit 1 and 2 upload nothing but the run log.
+# Exit codes of `rovellons rebuild`: 0 ok; 3 the refit misses the frozen reference; 2 the final
+# update is blocked; 1 any other failure (the freeze guard, the live archive check, a step
+# error). Only exit 0 syncs the rebuild to R2. Any other exit uploads nothing but the run log, as
+# a workflow artifact, and fails the job: after exit 3 the run stops at the refit, so
+# raw/era5land/cds_tail.nc (written by the final update) does not exist and `state.sh up` could
+# not upload a complete state. Inspect the log, then rerun with accept_differences if the
+# differences are acceptable (`promote` refuses a rebuild that is not status ok).
 #
 # If this single job exceeds 360 minutes or the runner's memory, split it into three jobs that
 # pass data through rebuild/<run_id>/ (ADR-0022; the measured time is recorded there, plan 4,
@@ -79,9 +82,9 @@ jobs:
           printf 'url: %s\nkey: %s\n' "$CDSAPI_URL" "$CDSAPI_KEY" > "$HOME/.cdsapirc"
           chmod 600 "$HOME/.cdsapirc"
 
-      # The step ends with exit 0 for the rebuild exit codes 0 and 3 (both are uploaded) and with
-      # the rebuild's own code otherwise. Exit 3 fails the job in the last step, after the upload.
-      # The credentials are also set here so that the pipeline can redact them from its logs.
+      # Only exit 0 goes on to the upload. The exit code and the log path reach GITHUB_OUTPUT in
+      # every case (a SIGKILL or OOM leaves no log: the code, e.g. 137, is the evidence); the step
+      # then fails with the rebuild's own code. The credentials are also set here so that the pipeline can redact them from its logs.
       - name: Rebuild the state
         id: rebuild
         env:
@@ -103,19 +106,19 @@ jobs:
           if [ "$ACCEPT" = true ]; then args+=(--accept-differences); fi
           rc=0
           uv run --project pipeline rovellons rebuild "${args[@]}" || rc=$?
-          log=$(find "$RUNNER_TEMP/rb/forecast/runs" -maxdepth 1 -type f -name 'rebuild-*.json' 2> /dev/null | sort | tail -n 1)
+          log=""
+          if [ -d "$RUNNER_TEMP/rb/forecast/runs" ]; then
+            log=$(find "$RUNNER_TEMP/rb/forecast/runs" -maxdepth 1 -type f -name 'rebuild-*.json' | sort | tail -n 1)
+          fi
           {
             echo "rc=$rc"
             echo "log=$log"
           } >> "$GITHUB_OUTPUT"
-          case $rc in
-            0 | 3) ;;
-            *) exit "$rc" ;;
-          esac
+          exit "$rc"
 
       # Same layout as state/. `up` to a rebuild prefix needs no prior `down` (state.sh).
       - name: Sync the rebuild up
-        if: steps.rebuild.outputs.rc == '0' || steps.rebuild.outputs.rc == '3'
+        if: steps.rebuild.outputs.rc == '0'
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
@@ -141,7 +144,16 @@ jobs:
             echo "|---|---|"
             echo "| prefix | rebuild/$RUN_ID |"
             echo "| exit code | ${RC:-not run} |"
+            echo "| free disk after the run | $(df -h --output=avail "$RUNNER_TEMP" | tail -n 1 | tr -d ' ') |"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RC" = 3 ]; then
+            echo "The refit misses the frozen reference and nothing was uploaded to R2. Inspect the" \
+              "run-log artifact, then rerun with accept_differences if the differences are acceptable." \
+              >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$RC" ] && [ "$RC" != 0 ] && [ -z "$LOG" ]; then
+            echo "The rebuild ended with exit code $RC and wrote no run log (e.g. 137: killed, out of memory)." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
             echo "| run log | none |" >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -162,14 +174,8 @@ jobs:
             (.steps[] | "| \(.step) | \(.seconds) | \((.peak_rss_bytes_so_far / 1000000) | round) |")
           ' "$LOG" >> "$GITHUB_STEP_SUMMARY"
 
-      # The refit that misses the reference was uploaded above for inspection; the run is red.
-      - name: Fail a refit that misses the reference
-        if: steps.rebuild.outputs.rc == '3'
-        run: |
-          echo "::error::the refit does not reproduce the frozen reference; see the summary (promote refuses this rebuild unless the differences were accepted)"
-          exit 1
-
-      # Any outcome but a clean exit 0 keeps the log (exit 1 and 2 upload nothing else).
+      # Any exit but 0 (1, 2 or 3) keeps only the run log. No sidecar exists then: it is written
+      # after the comparison is accepted, and a refit that misses the reference never gets there.
       - name: Upload the rebuild log
         if: always() && steps.rebuild.outputs.log != '' && steps.rebuild.outputs.rc != '0'
         uses: actions/upload-artifact@v7.0.2
