@@ -392,6 +392,124 @@ test_down_then_up() {
     assert_eq "$stray" "" "sentinel uploaded"
 }
 
+test_down_only_syncs_selected_paths() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    mark_down
+    run_state up
+    assert_eq "$RC" 0 "seed up ($ERR)"
+
+    local copy=$T/data2
+    : >"$FAKE_S3_LOG"
+    ROVELLONS_DATA=$copy run_state down --only raw/gbif,raw/boundary
+    assert_eq "$RC" 0 "down --only ($ERR)"
+    assert_file "$copy/raw/gbif/a.bin"
+    assert_file "$copy/raw/boundary/sub/b.bin"
+    assert_no_file "$copy/raw/xema"
+    assert_no_file "$copy/raw/era5land"
+    assert_no_file "$copy/forecast"
+    assert_not_contains "$(cat "$FAKE_S3_LOG")" "forecast" "a call for forecast/"
+    assert_eq "$(cat "$copy/.state-down-ok")" "state only=raw/boundary/,raw/gbif/" "sentinel"
+
+    # an entry with or without the trailing slash, in any order, gives the same sentinel
+    ROVELLONS_DATA=$copy run_state down --only raw/gbif/,raw/boundary
+    assert_eq "$RC" 0 "down --only with a slash ($ERR)"
+    assert_eq "$(cat "$copy/.state-down-ok")" "state only=raw/boundary/,raw/gbif/" "sentinel"
+}
+
+test_only_rejects_unknown_entries() {
+    local bad
+    for bad in raw/nope raw/gbif,forecast/ forecast raw/gbif/sub "" raw/gbif,,raw/boundary; do
+        setup
+        make_root "$ROVELLONS_DATA"
+        run_state down --only "$bad"
+        assert_eq "$RC" 2 "down --only '$bad'"
+        mark_down
+        run_state up --only "$bad"
+        assert_eq "$RC" 2 "up --only '$bad'"
+        assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made for '$bad'"
+    done
+    setup
+    run_state push-live --only raw/gbif
+    assert_eq "$RC" 2 "--only on push-live"
+}
+
+test_up_only_after_a_partial_down() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    mark_down
+    run_state up
+    assert_eq "$RC" 0 "seed up ($ERR)"
+
+    local copy=$T/data2
+    ROVELLONS_DATA=$copy run_state down --only raw/gbif,raw/boundary
+    assert_eq "$RC" 0 "down --only ($ERR)"
+    put "$copy/raw/gbif/new.bin" "new download"
+    rm "$copy/raw/gbif/a.bin"
+    rm -rf "$copy/raw/xema"
+    : >"$FAKE_S3_LOG"
+    ROVELLONS_DATA=$copy run_state up --only raw/gbif
+    assert_eq "$RC" 0 "up --only of a subset ($ERR)"
+    assert_file "$(remote state/raw/gbif/new.bin)"
+    assert_no_file "$(remote state/raw/gbif/a.bin)"
+
+    # every other remote path, forecast/ included, is untouched
+    assert_file "$(remote state/raw/xema/a.bin)"
+    assert_file "$(remote state/raw/boundary/a.bin)"
+    assert_file "$(remote state/raw/era5land/cds_tail.nc)"
+    assert_file "$(remote state/forecast/model/m2_model.pkl)"
+    assert_file "$(remote state/forecast/runs/20261101T000000Z.json)"
+    assert_not_contains "$(cat "$FAKE_S3_LOG")" "forecast" "a call for forecast/"
+    assert_not_contains "$(cat "$FAKE_S3_LOG")" "xema" "a call for xema"
+
+    # the same list as the down also passes
+    ROVELLONS_DATA=$copy run_state up --only raw/boundary,raw/gbif
+    assert_eq "$RC" 0 "up --only of the same list ($ERR)"
+}
+
+test_up_after_a_partial_down_is_refused() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    mark_down
+    run_state up
+    assert_eq "$RC" 0 "seed up ($ERR)"
+
+    local copy=$T/data2
+    ROVELLONS_DATA=$copy run_state down --only raw/gbif
+    assert_eq "$RC" 0 "down --only ($ERR)"
+    : >"$FAKE_S3_LOG"
+    ROVELLONS_DATA=$copy run_state up
+    assert_eq "$RC" 4 "full up after a partial down"
+    assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made"
+    assert_file "$(remote state/raw/xema/a.bin)"
+}
+
+test_up_only_not_covered_by_the_down_is_refused() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    mark_down
+    run_state up
+    assert_eq "$RC" 0 "seed up ($ERR)"
+
+    local copy=$T/data2
+    ROVELLONS_DATA=$copy run_state down --only raw/gbif
+    assert_eq "$RC" 0 "down --only ($ERR)"
+    : >"$FAKE_S3_LOG"
+    ROVELLONS_DATA=$copy run_state up --only raw/gbif,raw/xema
+    assert_eq "$RC" 4 "up --only with an entry the down did not fetch"
+    ROVELLONS_DATA=$copy run_state up --only raw/xema
+    assert_eq "$RC" 4 "up --only of another path"
+    assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made"
+
+    # a full down covers any list; no down at all covers none
+    ROVELLONS_DATA=$copy run_state down
+    ROVELLONS_DATA=$copy run_state up --only raw/xema
+    assert_eq "$RC" 0 "up --only after a full down ($ERR)"
+    rm -f "$copy/.state-down-ok"
+    ROVELLONS_DATA=$copy run_state up --only raw/xema
+    assert_eq "$RC" 4 "up --only without a down"
+}
+
 test_data_root_with_glob_characters() {
     local bad
     for bad in 'a[b' 'a?b' 'a*b'; do

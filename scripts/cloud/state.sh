@@ -2,7 +2,10 @@
 # Sync the pipeline's state between the data root and a private Cloudflare R2 bucket (S3 API).
 #
 # Usage:
-#   scripts/cloud/state.sh <command> [DIR] [--prefix state|rebuild/<id>]
+#   scripts/cloud/state.sh <command> [DIR] [--prefix state|rebuild/<id>] [--only P1,P2]
+#
+#   --only P1,P2    (down and up) sync only these paths of paths.txt, not forecast/; an entry is a
+#                   line of paths.txt (a directory may omit its trailing slash), else exit 2
 #
 #   down            bucket -> data root: every path of paths.txt, plus forecast/
 #   up              data root -> bucket, with --delete: paths.txt and forecast/, except
@@ -29,6 +32,12 @@
 # `down` (a rebuild starts from a fresh root), because there `--delete` can only remove regenerable
 # rebuild outputs; if a sentinel is present, it must name the same prefix (else exit 4).
 # The sentinel is a dot file at the data root, never uploaded.
+# With --only, `down` writes "<prefix> only=<sorted comma list of paths.txt lines>" instead of
+# "<prefix>". `up` without --only then refuses (exit 4): a partial down never allows a full
+# `--delete` sync. `up --only L` needs a full-down sentinel, or a partial one whose list contains
+# every entry of L (exit 4 otherwise); on a rebuild prefix the sentinel stays optional, but if
+# present it obeys the same rules. `up --only` leaves every other remote path, forecast/ too,
+# untouched.
 #
 # Every sync excludes dot files and dot directories and *.part files, in both directions: the store
 # and the bundle write their temporary files under dot names, and the model writes *.part files.
@@ -62,11 +71,19 @@ shift
 
 PREFIX=state
 ARG_DIR=""
+ONLY=""
+HAVE_ONLY=0
 while [ "$#" -gt 0 ]; do
     case $1 in
         --prefix)
             [ "$#" -ge 2 ] || die "--prefix needs a value" 2
             PREFIX=$2
+            shift 2
+            ;;
+        --only)
+            [ "$#" -ge 2 ] || die "--only needs a value" 2
+            ONLY=$2
+            HAVE_ONLY=1
             shift 2
             ;;
         -*) die "unknown option: $1" 2 ;;
@@ -87,6 +104,13 @@ case $COMMAND in
         ;;
     *) usage ;;
 esac
+
+if [ "$HAVE_ONLY" -eq 1 ]; then
+    case $COMMAND in
+        down | up) ;;
+        *) die "--only is only for down and up" 2 ;;
+    esac
+fi
 
 if [ "$PREFIX" != state ]; then
     case $PREFIX in
@@ -160,13 +184,78 @@ read_paths() {
     done <"$PATHS_FILE"
 }
 
+# select_paths: with --only, SELECTED is the sorted list of the named paths.txt lines (an entry
+# may omit the trailing slash of a directory) and ONLY_LIST is "a,b"; without it, SELECTED is all
+# of PATHS, ONLY_LIST is empty and FULL is 1. Any entry not in paths.txt ends the script (exit 2).
+SELECTED=()
+ONLY_LIST=""
+FULL=1
+select_paths() {
+    local entry p found sorted
+    read_paths
+    if [ "$HAVE_ONLY" -eq 0 ]; then
+        SELECTED=("${PATHS[@]}")
+        return
+    fi
+    FULL=0
+    [ -n "$ONLY" ] || die "--only needs at least one path" 2
+    case ,$ONLY, in
+        *,,*) die "--only has an empty entry" 2 ;;
+        *) ;;
+    esac
+    local entries=() chosen=""
+    IFS=, read -r -a entries <<<"$ONLY"
+    for entry in "${entries[@]}"; do
+        found=""
+        for p in "${PATHS[@]}"; do
+            if [ "$entry" = "$p" ] || [ "$entry/" = "$p" ]; then found=$p; fi
+        done
+        [ -n "$found" ] || die "--only entry is not a line of paths.txt: $entry" 2
+        chosen="$chosen$found"$'\n'
+    done
+    sorted=$(printf '%s' "$chosen" | LC_ALL=C sort -u)
+    while IFS= read -r p; do
+        SELECTED+=("$p")
+        ONLY_LIST=${ONLY_LIST:+$ONLY_LIST,}$p
+    done <<<"$sorted"
+}
+
+# check_sentinel: the rules of `up` (see the header)
+check_sentinel() {
+    local content s_prefix s_only="" p covered
+    if [ ! -f "$SENTINEL" ]; then
+        [ "$PREFIX" != state ] ||
+            die "refusing to upload: no successful 'down' of prefix state since the data root was last used" 4
+        return
+    fi
+    content=$(cat "$SENTINEL")
+    s_prefix=${content%% only=*}
+    case $content in
+        *" only="*) s_only=${content#* only=} ;;
+        *) ;;
+    esac
+    [ "$s_prefix" = "$PREFIX" ] ||
+        die "refusing to upload: the last 'down' was of another prefix than $PREFIX" 4
+    [ -n "$s_only" ] || return 0 # the last down was a full one
+    [ "$FULL" -eq 0 ] ||
+        die "refusing to upload: the last 'down' was partial (only=$s_only); use --only" 4
+    for p in "${SELECTED[@]}"; do
+        case ",$s_only," in
+            *",$p,"*) covered=1 ;;
+            *) covered=0 ;;
+        esac
+        [ "$covered" -eq 1 ] ||
+            die "refusing to upload: $p was not fetched by the last 'down' (only=$s_only)" 4
+    done
+}
+
 # ---------------------------------------------------------------- commands
 
 cmd_down() {
     local p
-    read_paths
+    select_paths
     rm -f "$SENTINEL"
-    for p in "${PATHS[@]}"; do
+    for p in "${SELECTED[@]}"; do
         mkdir -p "$(dirname "$DATA/$p")"
         case $p in
             */)
@@ -175,22 +264,21 @@ cmd_down() {
             *) r2 s3 cp "$BASE/$p" "$DATA/$p" || die "download failed: $p" ;;
         esac
     done
-    mkdir -p "$DATA/forecast"
-    r2 s3 sync "$BASE/forecast/" "$DATA/forecast/" "${EXCLUDE_DOT[@]}" ||
-        die "sync down failed: forecast/"
-    printf '%s' "$PREFIX" >"$SENTINEL"
+    if [ "$FULL" -eq 1 ]; then
+        mkdir -p "$DATA/forecast"
+        r2 s3 sync "$BASE/forecast/" "$DATA/forecast/" "${EXCLUDE_DOT[@]}" ||
+            die "sync down failed: forecast/"
+        printf '%s' "$PREFIX" >"$SENTINEL"
+    else
+        printf '%s only=%s' "$PREFIX" "$ONLY_LIST" >"$SENTINEL"
+    fi
 }
 
 cmd_up() {
     local p
-    read_paths
-    if [ -f "$SENTINEL" ]; then
-        [ "$(cat "$SENTINEL")" = "$PREFIX" ] ||
-            die "refusing to upload: the last 'down' was of another prefix than $PREFIX" 4
-    elif [ "$PREFIX" = state ]; then
-        die "refusing to upload: no successful 'down' of prefix state since the data root was last used" 4
-    fi
-    for p in "${PATHS[@]}"; do
+    select_paths
+    check_sentinel
+    for p in "${SELECTED[@]}"; do
         case $p in
             */)
                 [ -d "$DATA/$p" ] || die "missing local directory: $DATA/$p"
@@ -203,6 +291,7 @@ cmd_up() {
                 ;;
         esac
     done
+    [ "$FULL" -eq 1 ] || return 0
     [ -d "$DATA/forecast" ] || die "missing local directory: $DATA/forecast"
     r2 s3 sync "$DATA/forecast/" "$BASE/forecast/" --delete --exclude 'live/*' \
         "${EXCLUDE_DOT[@]}" || die "sync up failed: forecast/"
