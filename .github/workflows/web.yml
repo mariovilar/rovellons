@@ -8,6 +8,8 @@ on:
       - "docs/**"
       - "scripts/web/**"
       - "mkdocs.yml"
+      - "uv.toml"
+      - ".python-version"
       - ".github/workflows/web.yml"
   pull_request:
     paths:
@@ -16,6 +18,8 @@ on:
       - "docs/**"
       - "scripts/web/**"
       - "mkdocs.yml"
+      - "uv.toml"
+      - ".python-version"
       - ".github/workflows/web.yml"
 
 permissions:
@@ -41,7 +45,10 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
-          cache-dependency-glob: pipeline/uv.lock
+          cache-dependency-glob: docs/requirements.txt
+
+      - name: Script tests
+        run: uv run --no-project --with pytest pytest scripts/web
 
       - name: Install dependencies
         working-directory: web
@@ -63,13 +70,15 @@ jobs:
         working-directory: web
         run: npm run build:site
 
-      # Local e2e may hang under SwiftShader software WebGL; Playwright retries (web/playwright.config.ts).
       - name: Install Playwright browser
         working-directory: web
         run: npx playwright install --with-deps chromium
 
+      # The runner has no GPU either: it renders WebGL with SwiftShader, so the local e2e hang
+      # described in web/playwright.config.ts can happen here too; Playwright retries cover it.
       - name: End-to-end tests
         working-directory: web
+        timeout-minutes: 15
         run: npm run e2e
 
       - name: Upload Playwright traces
@@ -79,6 +88,3 @@ jobs:
           name: web-test-results
           path: web/test-results/
           if-no-files-found: ignore
-
-      - name: Script tests
-        run: uv run --no-project --with pytest pytest scripts/web
