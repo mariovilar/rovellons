@@ -2,6 +2,11 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 26 November — cloud accounts
+
+- **Changed: an R2 bucket in the EU jurisdiction is now supported.** The [cloud setup checklist](../operations/cloud-setup.md) §1 asked for a bucket without a jurisdiction, because the scripts built only the endpoint `<account>.r2.cloudflarestorage.com`. The owner's bucket is in the EU jurisdiction, whose endpoint is `<account>.eu.r2.cloudflarestorage.com` ([Cloudflare docs](https://developers.cloudflare.com/r2/reference/data-location/)) `[INST]`; both keys got `AccessDenied` through the other one `[INF]`. The repository variable `R2_JURISDICTION` (`eu` or unset) now selects the endpoint in `scripts/cloud/state.sh` and the `promote` workflow.
+- **Changed: the Vercel steps** of the checklist §2. The project is created from the command line without a Git repository, and the token is limited to the project, never the full account (owner, 2026-11-26); project-scoped tokens act only on their project ([Vercel changelog](https://vercel.com/changelog/project-scoped-tokens)) `[INST]`. The IDs come from the REST API instead of `vercel link`.
+
 ## 24 November — Vercel setup
 
 - **Fixed: "uploaded as a prebuilt deployment"** in the [cloud setup checklist](../operations/cloud-setup.md) §2. The `update` workflow uploads the built folder `web/out` with `vercel deploy web/out --prod`, not a `--prebuilt` deployment; the checklist now says so and asks for the Build Command override left empty, which makes Vercel skip the build ([Vercel docs](https://vercel.com/docs/builds/configure-a-build#skip-build-step)) `[INST]`.
