@@ -72,6 +72,7 @@ setup() {
     export AWS_CLI=$FAKE
     export R2_ACCOUNT_ID=acct123
     export R2_BUCKET=bkt
+    unset R2_JURISDICTION
     export AWS_ACCESS_KEY_ID=$SECRET_KEY_ID
     export AWS_SECRET_ACCESS_KEY=$SECRET_KEY
     mkdir -p "$ROVELLONS_DATA" "$FAKE_S3_ROOT/objects/bkt"
@@ -301,6 +302,29 @@ test_missing_environment() {
         assert_not_contains "$ERR$OUT" "$SECRET_KEY" "secret in output"
         assert_not_contains "$ERR$OUT" "$SECRET_KEY_ID" "key id in output"
         assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made with $var unset"
+    done
+}
+
+test_eu_jurisdiction_endpoint() {
+    setup
+    make_root "$ROVELLONS_DATA"
+    R2_JURISDICTION=eu run_state up --prefix rebuild/eu1
+    assert_eq "$RC" 0 "up with R2_JURISDICTION=eu ($ERR)"
+    [ -s "$FAKE_S3_LOG" ] || fail "the fake logged no call"
+    while IFS= read -r line; do
+        assert_contains "$line" "--endpoint-url https://acct123.eu.r2.cloudflarestorage.com" "eu endpoint in: $line"
+    done <"$FAKE_S3_LOG"
+}
+
+test_unknown_jurisdiction_is_refused() {
+    local bad
+    for bad in EU fedramp "eu " x.eu; do
+        setup
+        make_root "$ROVELLONS_DATA"
+        R2_JURISDICTION=$bad run_state up --prefix rebuild/j1
+        assert_eq "$RC" 2 "exit code for R2_JURISDICTION='$bad'"
+        assert_contains "$ERR" "R2_JURISDICTION" "message names the variable"
+        assert_eq "$(cat "$FAKE_S3_LOG")" "" "no call made with R2_JURISDICTION='$bad'"
     done
 }
 

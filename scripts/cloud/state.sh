@@ -21,6 +21,8 @@
 #
 # Environment:
 #   R2_ACCOUNT_ID, R2_BUCKET   Cloudflare account and bucket (endpoint https://<id>.r2.cloudflarestorage.com)
+#   R2_JURISDICTION            optional; "eu" for a bucket in the EU jurisdiction (endpoint
+#                              https://<id>.eu.r2.cloudflarestorage.com); empty or unset for none
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the R2 key pair (read by the AWS CLI; never printed)
 #   ROVELLONS_DATA             data root, default "data"
 #   AWS_CLI                    the AWS CLI executable, default "aws" (tests: fake_aws.sh)
@@ -133,7 +135,11 @@ case $DATA in
     *) ;;
 esac
 SENTINEL=$DATA/.state-down-ok
-ENDPOINT=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+case ${R2_JURISDICTION:-} in
+    '') ENDPOINT=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com ;;
+    eu) ENDPOINT=https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com ;;
+    *) die "R2_JURISDICTION must be empty or eu" 2 ;;
+esac
 BASE=s3://$R2_BUCKET/$PREFIX
 EXCLUDE_DOT=(--exclude '.*' --exclude '*/.*' --exclude '*.part')
 

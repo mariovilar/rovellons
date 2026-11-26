@@ -68,12 +68,17 @@ jobs:
       - name: Fetch the rebuild log
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_JURISDICTION: ${{ vars.R2_JURISDICTION }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
         run: |
           mkdir -p "$RUNNER_TEMP/runs"
-          endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          case ${R2_JURISDICTION:-} in
+            '') endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com ;;
+            eu) endpoint=https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com ;;
+            *) echo "::error::R2_JURISDICTION must be empty or eu"; exit 1 ;;
+          esac
           aws s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/forecast/runs/" "$RUNNER_TEMP/runs/" \
             --recursive --exclude '*' --include 'rebuild-*.json' \
             --endpoint-url "$endpoint" --region auto --only-show-errors
@@ -97,11 +102,16 @@ jobs:
       - name: Copy the rebuild to state
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_JURISDICTION: ${{ vars.R2_JURISDICTION }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
         run: |
-          endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          case ${R2_JURISDICTION:-} in
+            '') endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com ;;
+            eu) endpoint=https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com ;;
+            *) echo "::error::R2_JURISDICTION must be empty or eu"; exit 1 ;;
+          esac
           r2() { aws "$@" --endpoint-url "$endpoint" --region auto; }
           subpaths=(raw processed forecast/hindcast forecast/model)
           provenance=forecast/model/store_provenance.json

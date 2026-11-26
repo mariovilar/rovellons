@@ -10,21 +10,22 @@ Never paste a secret value into a chat, an issue, a commit or a log. Store each 
 
 - [ ] Create a Cloudflare account, or sign in to an existing one.
 - [ ] Create an R2 bucket. Any name works; it becomes the secret `R2_BUCKET`.
-    - [ ] Leave the jurisdiction at its default (none). A bucket in an EU jurisdiction gets a different S3 endpoint (`<account id>.eu.r2.cloudflarestorage.com`), and the check under "After setup" would fail with the endpoint given there.
+    - [ ] Choose the jurisdiction: none (the default) or EU ([docs](https://developers.cloudflare.com/r2/reference/data-location/)). Both work. An EU bucket keeps the data in the EU and has its own S3 endpoint, `<account id>.eu.r2.cloudflarestorage.com`; for it, set the repository variable `R2_JURISDICTION` to `eu` (step 6). The project's bucket is in the EU jurisdiction (owner, 2026-11-26).
 - [ ] Keep public access off for the bucket: no `r2.dev` subdomain and no custom public domain (see the bucket's public-access settings, [docs](https://developers.cloudflare.com/r2/buckets/public-buckets/)). Buckets are private by default.
 - [ ] Before adding a lock rule, check the prefix `state/forecast/live/` twice. A bucket lock rule cannot be removed in a hurry: while any rule exists, the bucket cannot be emptied or deleted, so a mistyped prefix is a clean-up problem.
 - [ ] In the bucket's **Settings**, find the card titled **Bucket lock rules** (look for "bucket lock"). Add a rule with the name of your choice, the prefix `state/forecast/live/`, and retention set to indefinite. This keeps the live forecasts write-once ([docs](https://developers.cloudflare.com/r2/buckets/bucket-locks/)).
 - [ ] Create two R2 API tokens. Open the R2 overview, then **Manage** next to **API Tokens** ([docs](https://developers.cloudflare.com/r2/api/tokens/)). If the form offers an account-owned token, prefer it over a user token: an account token keeps working if the person who made it leaves the account.
     - [ ] A token with the permission **Object Read & Write**, scoped to this bucket. Its Access Key ID and Secret Access Key become `R2_RW_ACCESS_KEY_ID` and `R2_RW_SECRET_ACCESS_KEY`;
     - [ ] A token with the permission **Object Read only**, scoped to this bucket. Keep its two values for the owner's DuckDB (see "Read-only key" below). Do not use the permission named Admin.
-- [ ] Note the account ID. Press Cmd/Ctrl+K and choose **Copy account ID**, or find it under **Workers & Pages**, **Account Details** ([docs](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)). It becomes `R2_ACCOUNT_ID`. With the bucket in the default jurisdiction, the S3 endpoint is `https://<account id>.r2.cloudflarestorage.com`.
+- [ ] Note the account ID. Press Cmd/Ctrl+K and choose **Copy account ID**, or find it under **Workers & Pages**, **Account Details** ([docs](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)). It becomes `R2_ACCOUNT_ID`. The S3 endpoint is `https://<account id>.r2.cloudflarestorage.com` for a bucket without a jurisdiction, and `https://<account id>.eu.r2.cloudflarestorage.com` for an EU bucket. A token scoped to an EU bucket gets `AccessDenied` through the endpoint without `.eu`.
 
 Cloudflare shows a token's secret access key once. Copy it into the secret store at once.
 
 ## 2. Vercel (Hobby)
 
 - [ ] Create a Vercel account on the Hobby plan.
-- [ ] Create a project for the site. Choose the framework preset **Other** if the form offers it, turn on the **Override** toggle of the Build Command and leave the command empty, so that Vercel skips the build and serves the uploaded files as they are ([docs](https://vercel.com/docs/builds/configure-a-build#skip-build-step)). The site is built in GitHub Actions, and the `update` workflow uploads the built folder `web/out` with `vercel deploy web/out --prod` ([docs](https://vercel.com/docs/git/external-pipelines)). It is a plain folder upload, not a `--prebuilt` deployment. If the dashboard insists on importing a repository or template, the command-line route below creates the project without one.
+- [ ] Create the project from the command line, which needs no repository (the dashboard offers only a Git import or a template). In an empty local directory run `npx vercel@66.6.0 login`, then `npx vercel@66.6.0 project add rovellons`, then `npx vercel@66.6.0 logout`, so that no account-wide login stays on the machine ([docs](https://vercel.com/docs/cli/project)).
+- [ ] In the project's **Settings → Build and Deployment**, keep the framework preset **Other**, turn on the **Override** toggle of the Build Command and leave the command empty, so that Vercel skips the build and serves the uploaded files as they are ([docs](https://vercel.com/docs/builds/configure-a-build#skip-build-step)). The site is built in GitHub Actions, and the `update` workflow uploads the built folder `web/out` with `vercel deploy web/out --prod` ([docs](https://vercel.com/docs/git/external-pipelines)). It is a plain folder upload, not a `--prebuilt` deployment.
 - [ ] Leave the project's **Root Directory** empty (**Settings → Build and Deployment**). Two things depend on it. Vercel reads `vercel.json` from the Root Directory, so with `web` there the repository's `vercel.json` (Git deployments off) would be ignored. Vercel also applies the setting to command-line deploys, so a value there would change what the upload of `web/out` deploys ([docs](https://vercel.com/docs/builds/configure-a-build#root-directory)). The site's own `web/public/vercel.json` (clean URLs) is inside `web/out`, and is read from there.
 - [ ] Keep **Directory Listing** off (**Settings → Advanced**; look for "Directory Listing"). The static export has folders without an `index.html` (for example `sobre/` next to `sobre.html`, and `data/`), which would otherwise show a file listing.
 - [ ] Turn off Git deployments, so that a push never deploys a site without data. Do both:
@@ -32,8 +33,8 @@ Cloudflare shows a token's secret access key once. Copy it into the secret store
     - [ ] disconnect the Git repository under the project's **Settings → Git**, or never connect one ([docs](https://vercel.com/docs/project-configuration/project-settings)). A project that only receives command-line deploys needs no Git connection, and then no repository setting can trigger a build.
 
     An Ignored Build Step that skips every build (**Settings → Build and Deployment**) is not a substitute: a cancelled build still counts toward the Hobby quota.
-- [ ] Create an access token. Open the account's **Tokens** page ([docs](https://vercel.com/account/tokens)). It becomes `VERCEL_TOKEN`. A token can be limited to one project if the form offers it.
-- [ ] Note the organisation ID and the project ID. The project ID is shown under the project's **Settings → General**, as "Project ID". The organisation ID is not a project setting. The reliable route is to run `vercel link` in an empty local directory, sign in, pick the project, and read `orgId` and `projectId` from the file `.vercel/project.json` ([docs](https://vercel.com/docs/cli/project-linking)). Delete that directory afterwards. They become `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. The organisation ID of a team is also in the team's **Settings → General** (look for "Team ID").
+- [ ] Create an access token limited to the project: on the account's **Tokens** page ([docs](https://vercel.com/docs/accounts/access-tokens)), choose the project `rovellons` as its scope, not all projects and never the full account (owner, 2026-11-26). A project-scoped token can act only on that project and cannot create other tokens. It becomes `VERCEL_TOKEN`.
+- [ ] Note the project ID and the organisation ID. The project ID is under the project's **Settings → General** ("Project ID"); the organisation ID is the team's ID, under the team's **Settings → General** ("Team ID"). Both are also the `id` and `accountId` of the project in the REST API (`GET https://api.vercel.com/v9/projects/rovellons` with the token). They become `VERCEL_PROJECT_ID` and `VERCEL_ORG_ID`.
 
 ## 3. Copernicus Climate Data Store (CDS)
 
@@ -73,6 +74,8 @@ The six data-source names (`GBIF_*`, `CDSAPI_*`, `EDH_API_KEY`) are the variable
 | `VERCEL_ORG_ID` | The Vercel organisation ID (step 2) |
 | `VERCEL_PROJECT_ID` | The Vercel project ID (step 2) |
 
+- [ ] For an EU bucket, add the repository **variable** (not a secret) `R2_JURISDICTION` with the value `eu`, under the **Variables** tab of the same page. Leave it unset for a bucket without a jurisdiction. `scripts/cloud/state.sh` and the `promote` workflow build the S3 endpoint from it, and refuse any other value.
+
 ## 7. Email notifications
 
 - [ ] Keep GitHub's failed-workflow e-mail on. Look in your GitHub notification settings (from the inbox, **Manage notifications**, then **Notification settings**) for the Actions option that sends e-mail only for failed workflow runs. The exact label may differ. Scheduled runs notify the person who last edited the schedule or re-enabled the workflow, so that person must be the owner ([docs](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/notifications-for-workflow-runs)).
@@ -85,7 +88,7 @@ The read-only R2 key (`R2_RO_ACCESS_KEY_ID`, `R2_RO_SECRET_ACCESS_KEY`) is for t
 
 The result is checked without reading any value:
 
-- [ ] `gh secret list` shows exactly the thirteen names above.
-- [ ] A workflow-dispatched run of `aws s3 ls s3://$R2_BUCKET --endpoint-url https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com` succeeds. An empty listing is fine.
+- [ ] `gh secret list` shows exactly the thirteen names above, and `gh variable list` shows `R2_JURISDICTION` for an EU bucket.
+- [ ] `aws s3 ls s3://$R2_BUCKET --endpoint-url <endpoint>` succeeds with each R2 key, where `<endpoint>` is the one from step 1 (with `.eu` for an EU bucket). An empty listing is fine.
 
 Only after both checks does the first cloud workflow get written.
