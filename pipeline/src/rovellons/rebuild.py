@@ -77,6 +77,15 @@ WORST = 5  # reference differences listed when the comparison is not ok
 REMINDER = (
     "differences accepted: record the acceptance and the numbers in docs/research/changelog.md"
 )
+# The two ICGC files the rebuild needs, by path under the data root. GitHub-hosted runners cannot
+# connect to datacloud.icgc.cat (ConnectTimeout, rebuild run 45883861385, 2026-11-26 [DATA]), so
+# the cloud rebuild copies them from the bucket (``--static-from``) and checks these SHA-256.
+STATIC_INPUTS: dict[str, str] = {
+    "raw/boundary/divisions-administratives-v2r2-20260120.zip": (
+        "7f794c66bf8089fa0e4e1407e9cecb9e821a047d7c356839e255716caef7f344"
+    ),
+    "raw/dem/icgc_met15_90m.nc": "509cbae833a2ca8e96eb5a1f970dff4cac663775108f6d08084be398981b479d",
+}
 
 
 class RebuildMismatch(Exception):
@@ -99,6 +108,10 @@ class RebuildFailed(Exception):
 
 class LiveArchiveMismatch(ValueError):
     """The live archive of ``--live-from`` does not match the bundle manifest it came with."""
+
+
+class StaticInputError(ValueError):
+    """A static input of ``--static-from`` is missing or does not match its SHA-256."""
 
 
 def _peak_rss_bytes() -> int:
@@ -276,13 +289,37 @@ def copy_live(source: Path, copied: list[str] | None = None) -> list[str]:
     return copied
 
 
+def copy_static(src: Path) -> None:
+    """Copy each ``STATIC_INPUTS`` file from ``src/<rel>`` to the data root and check its SHA-256.
+
+    The first missing or different file raises ``StaticInputError`` naming its relative path (a
+    copy that differs is removed again)."""
+    for rel, want in STATIC_INPUTS.items():
+        source = Path(src) / rel
+        if not source.is_file():
+            raise StaticInputError(f"static input missing: {rel}")
+        dest = paths.data_root() / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, dest)
+        if update._sha256(dest) != want:
+            dest.unlink()
+            raise StaticInputError(f"static input differs from its SHA-256: {rel}")
+
+
 def _steps(
-    log: dict, accept_differences: bool, chunk_days: int | None, live_from: Path | None
+    log: dict,
+    accept_differences: bool,
+    chunk_days: int | None,
+    live_from: Path | None,
+    static_from: Path | None = None,
 ) -> None:
     if live_from is not None:
         log["live_copied"] = []  # the weeks in the store so far, also when a copy fails
         with _step(log, "live_archive"):
             copy_live(live_from, log["live_copied"])
+    if static_from is not None:
+        with _step(log, "static_inputs"):
+            copy_static(static_from)
     manifest = frozen.manifest()
     keys = {q: manifest["gbif"][q]["key"] for q in gbif.QUERIES}
 
@@ -351,7 +388,12 @@ def _steps(
         log["update"] = {"run_id": done["run_id"], "status": done["status"]}
 
 
-def _run(accept_differences: bool, chunk_days: int | None, live_from: Path | None) -> dict:
+def _run(
+    accept_differences: bool,
+    chunk_days: int | None,
+    live_from: Path | None,
+    static_from: Path | None = None,
+) -> dict:
     log = {
         "run_id": fs.new_run_id(),
         "started": datetime.now(UTC).isoformat(),
@@ -368,7 +410,7 @@ def _run(accept_differences: bool, chunk_days: int | None, live_from: Path | Non
         "failed_step": None,
     }
     try:
-        _steps(log, accept_differences, chunk_days, live_from)
+        _steps(log, accept_differences, chunk_days, live_from, static_from)
         log["status"] = "ok"
     except RebuildMismatch as mismatch:
         log |= {"status": "mismatch", "reason": str(mismatch)}
@@ -399,11 +441,14 @@ def run(
     accept_differences: bool = False,
     chunk_days: int | None = CHUNK_DAYS,
     live_from: Path | None = None,
+    static_from: Path | None = None,
 ) -> dict:
     """Rebuild everything into the new data root ``root``; return the run log.
 
     ``live_from`` holds a ``live/`` directory and the ``manifest.json`` of the bundle it was
     published with; it is copied in first (``copy_live``, step ``live_archive``).
+    ``static_from`` holds the ICGC inputs in the data-root layout (``STATIC_INPUTS``); they are
+    copied and checked (``copy_static``, step ``static_inputs``) instead of being downloaded.
 
     Raises ``ValueError`` for a ``root`` that exists and is not an empty directory,
     ``RebuildMismatch`` (log in ``.log``) when the comparison is not ok and the differences are
@@ -413,13 +458,14 @@ def run(
     """
     root = Path(root).resolve()
     live_from = None if live_from is None else Path(live_from).resolve()
+    static_from = None if static_from is None else Path(static_from).resolve()
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise ValueError(f"{root} is not empty: a rebuild never writes into existing state")
     root.mkdir(parents=True, exist_ok=True)
     previous = os.environ.get(ENV)
     os.environ[ENV] = str(root)
     try:
-        return _run(accept_differences, chunk_days, live_from)
+        return _run(accept_differences, chunk_days, live_from, static_from)
     finally:
         if previous is None:
             os.environ.pop(ENV, None)

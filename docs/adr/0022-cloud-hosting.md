@@ -89,6 +89,7 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 - **Minutes.** A month of daily updates should stay well under the 2,000 free minutes `[INF]` (design §5.5); plan 4 measures it over at least three scheduled days.
 - **No writes from the website.** User accounts or user-submitted finds would need Neon and a new ADR.
 - **Launch gates still open** (design §5.9): the XEMA terms of use are "not yet checked" ([sources](../data/sources.md)), and the bundle's attribution states no XEMA licence until they are; the `docs/` read-through; a cloud rebuild that reproduces the frozen model. The real cloud rebuild has not been run: only its rain step was measured, locally `[DATA]`.
+- **The rebuild's ICGC inputs come from the bucket.** GitHub-hosted runners could not connect to `datacloud.icgc.cat` (ConnectTimeout, rebuild run 45883861385, 2026-11-26, two attempts) `[DATA]`, so the rebuild takes the two ICGC files from `static/icgc/` in the bucket, copied from the local store and checked by SHA-256 (`rebuild.STATIC_INPUTS`; `rebuild --static-from`). Owner's decision, 2026-11-26.
 - **Accounts.** Only the owner can create the Cloudflare and Vercel accounts, the tokens and the GitHub secrets (design §5.8).
 
 ## Alternatives considered

@@ -6,7 +6,8 @@
 # The published live archive is pulled first (state.sh pull-archive) and `rovellons rebuild
 # --live-from` copies it in, so a refit that changes nothing in the published weeks writes only
 # the weeks they lack. Those extra weeks stay under rebuild/<run_id>/forecast/live/: `promote`
-# never writes the live prefix of state/.
+# never writes the live prefix of state/. The two ICGC inputs come from static/icgc/ in the
+# bucket (`--static-from`) because ICGC does not answer GitHub's runners.
 #
 # Exit codes of `rovellons rebuild`: 0 ok; 3 the refit misses the frozen reference; 2 the final
 # update is blocked; 1 any other failure (the freeze guard, the live archive check, a step
@@ -74,6 +75,24 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
         run: scripts/cloud/state.sh pull-archive "$RUNNER_TEMP/archive"
 
+      # datacloud.icgc.cat does not answer GitHub's runners, so the two ICGC files come from the
+      # bucket; `rebuild --static-from` checks their SHA-256 (rebuild.STATIC_INPUTS).
+      - name: Pull the ICGC inputs
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_JURISDICTION: ${{ vars.R2_JURISDICTION }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_RW_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_RW_SECRET_ACCESS_KEY }}
+        run: |
+          case ${R2_JURISDICTION:-} in
+            '') endpoint=https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com ;;
+            eu) endpoint=https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com ;;
+            *) echo "::error::R2_JURISDICTION must be empty or eu"; exit 1 ;;
+          esac
+          aws s3 cp "s3://$R2_BUCKET/static/icgc/" "$RUNNER_TEMP/static/" \
+            --recursive --endpoint-url "$endpoint" --region auto --only-show-errors
+
       - name: Write the CDS credentials
         env:
           CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
@@ -104,7 +123,7 @@ jobs:
             echo "::error::chunk_days must be a positive integer"
             exit 1
           fi
-          args=(--root "$RUNNER_TEMP/rb" --chunk-days "$CHUNK_DAYS" --live-from "$RUNNER_TEMP/archive")
+          args=(--root "$RUNNER_TEMP/rb" --chunk-days "$CHUNK_DAYS" --live-from "$RUNNER_TEMP/archive" --static-from "$RUNNER_TEMP/static")
           if [ "$ACCEPT" = true ]; then args+=(--accept-differences); fi
           rc=0
           uv run --project pipeline rovellons rebuild "${args[@]}" || rc=$?

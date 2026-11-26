@@ -5,6 +5,7 @@ Every ingest and network function is replaced by a recorder that writes the smal
 the next step needs, so the whole chain runs in a fresh data root without a network.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -618,3 +619,74 @@ def test_cli_rebuild_passes_live_from(rb, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["status"] == "ok"
     for f in (source / "live").iterdir():
         assert (rb.root / "forecast" / "live" / f.name).read_bytes() == f.read_bytes()
+
+
+# --- --static-from: the ICGC inputs come from the bucket, not from datacloud.icgc.cat ----------
+
+STATIC_FILES = {"raw/boundary/b.zip": b"boundary bytes", "raw/dem/d.nc": b"dem bytes"}
+
+
+@pytest.fixture
+def static(tmp_path, monkeypatch):
+    """Two small files in the data-root layout and ``STATIC_INPUTS`` pointing at their hashes."""
+    src = tmp_path / "static"
+    for rel, data in STATIC_FILES.items():
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_bytes(data)
+    monkeypatch.setattr(
+        rebuild,
+        "STATIC_INPUTS",
+        {rel: hashlib.sha256(data).hexdigest() for rel, data in STATIC_FILES.items()},
+    )
+    return src
+
+
+def test_copy_static_copies_both_files_byte_identical(static, tmp_path, monkeypatch):
+    root = tmp_path / "data"
+    monkeypatch.setenv(rebuild.ENV, str(root))
+    rebuild.copy_static(static)
+    for rel, data in STATIC_FILES.items():
+        assert (root / rel).read_bytes() == data
+
+
+def test_copy_static_refuses_a_file_with_another_hash(static, tmp_path, monkeypatch):
+    monkeypatch.setenv(rebuild.ENV, str(tmp_path / "data"))
+    (static / "raw/dem/d.nc").write_bytes(b"other bytes")
+    with pytest.raises(rebuild.StaticInputError, match=r"raw/dem/d\.nc"):
+        rebuild.copy_static(static)
+
+
+def test_copy_static_refuses_a_missing_file(static, tmp_path, monkeypatch):
+    monkeypatch.setenv(rebuild.ENV, str(tmp_path / "data"))
+    (static / "raw/boundary/b.zip").unlink()
+    with pytest.raises(rebuild.StaticInputError, match=r"raw/boundary/b\.zip"):
+        rebuild.copy_static(static)
+
+
+def test_rebuild_static_from_copies_before_boundary_dem(rb, static):
+    log = rebuild.run(rb.root, static_from=static)
+    assert log["status"] == "ok"
+    assert [s["step"] for s in log["steps"]][:2] == ["static_inputs", "boundary_dem"]
+    for rel, data in STATIC_FILES.items():
+        assert (rb.root / rel).read_bytes() == data
+
+
+def test_rebuild_static_from_failure_is_logged_as_the_static_inputs_step(rb, static):
+    (static / "raw/dem/d.nc").unlink()
+    with pytest.raises(rebuild.StaticInputError, match=r"raw/dem/d\.nc"):
+        rebuild.run(rb.root, static_from=static)
+    (log,) = _logs(rb.root)
+    assert log["status"] == "failed" and log["failed_step"] == "static_inputs"
+    assert rb.rebuilt_calls == []
+
+
+def test_rebuild_without_static_from_has_no_static_inputs_step(rb):
+    log = rebuild.run(rb.root)
+    assert "static_inputs" not in [s["step"] for s in log["steps"]]
+
+
+def test_cli_rebuild_passes_static_from(rb, static, capsys):
+    cli.main(["rebuild", "--root", str(rb.root), "--static-from", str(static)])
+    assert json.loads(capsys.readouterr().out)["status"] == "ok"
+    for rel, data in STATIC_FILES.items():
+        assert (rb.root / rel).read_bytes() == data

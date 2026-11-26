@@ -181,6 +181,12 @@ def main(argv: list[str] | None = None) -> None:
         help="a live archive to keep: PATH/live/ and the manifest.json of the bundle it was "
         "published with, checked against its live_sha256 and copied in first",
     )
+    rb.add_argument(
+        "--static-from",
+        type=Path,
+        help="the directory holding the ICGC inputs in the data-root layout, used instead of "
+        "downloading them",
+    )
     bd = sub.add_parser("bundle", help="write and validate the web data bundle")
     bd.add_argument("--validate-only", action="store_true", help="only validate the bundle")
     ct = sub.add_parser("contract", help="the bundle's JSON Schemas (contracts/bundle/)")
@@ -371,6 +377,7 @@ def main(argv: list[str] | None = None) -> None:
                 accept_differences=args.accept_differences,
                 chunk_days=args.chunk_days or rebuild.CHUNK_DAYS,
                 live_from=args.live_from,
+                static_from=args.static_from,
             )
         except rebuild.RebuildMismatch as mismatch:
             print(json.dumps(rebuild.summary(mismatch.log)))
