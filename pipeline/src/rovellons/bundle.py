@@ -44,7 +44,8 @@ ATTRIBUTION = [
     "Fungal occurrences: GBIF download records, mixed licences including CC BY-NC 4.0; "
     "the download DOIs are in gbif_dois",
     "Weather: ERA5-Land reanalysis (ECMWF, Copernicus Climate Change Service), CC-BY-4.0",
-    "Rain: Meteocat XEMA daily station data (Generalitat de Catalunya open data)",
+    "Rain: Servei Meteorologic de Catalunya (Meteocat), XEMA daily station data, Generalitat "
+    "de Catalunya open data, Llicencia oberta d'us d'informacio - Catalunya",
     "Study area: ICGC administrative divisions, CC BY 4.0, Institut Cartografic i Geologic de "
     "Catalunya",
     "Forest basal area: ICGC-CREAF forest biophysical variables v1.1, CC BY 4.0, ICGC and CREAF",

@@ -271,7 +271,10 @@ export const ca = {
     // sources and licences to show on the site"), whose strings are English; GBIF is gbifText.
     // When the bundle adds a source, add its Catalan line here. The basemap lines match the map.
     attribution: [
-      { text: "Meteorologia: Meteocat (XEMA, dades obertes de la Generalitat de Catalunya)", href: "https://www.meteocat.gencat.cat/" },
+      {
+        text: "Meteorologia: Servei Meteorològic de Catalunya (Meteocat), dades XEMA del portal de dades obertes de la Generalitat de Catalunya, Llicència oberta d'ús d'informació – Catalunya",
+        href: "https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies",
+      },
       {
         text: "Copernicus Climate Change Service, ERA5-Land (Muñoz Sabater 2019, doi:10.24381/cds.68d2bb30), CC BY 4.0",
         href: "https://doi.org/10.24381/cds.68d2bb30",
