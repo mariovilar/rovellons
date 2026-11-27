@@ -71,7 +71,7 @@ describe("SiteNav", () => {
     expect(within(panel).getByText(ca.nav.label)).toBeTruthy();
     const menu = within(panel).getByRole("navigation", { name: ca.nav.label });
     const links = within(menu).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/", "/troballes", "/sobre", "/docs/"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/", "/sobre", "/troballes", "/docs/"]);
     await waitFor(() => expect(document.activeElement).toBe(links[0]));
     expect(within(menu).getByRole("link", { name: ca.nav.finds }).getAttribute("aria-current")).toBe("page");
     expect(within(panel).getByRole("button", { name: ca.nav.menuClose })).toBeTruthy();
