@@ -86,11 +86,33 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 - **Upload budget.** The bundle is measured at ≈ 19 MB gzip for 30 seasons `[DATA]`, under its 50 MB budget and the 100 MB per-upload limit `[INST]`. The MkDocs site travels in the same upload; its size is not measured yet.
 - **Non-commercial use.** Vercel Hobby is for non-commercial personal use `[INST]`, and most GBIF records carry NC licences (≈ 70%, [sources](../data/sources.md) `[INF]`). The website must stay non-commercial.
 - **"Data through" dates can lag on the website.** The bundle's content hash ignores the input dates ([ADR-0023](0023-live-operation.md), decision 10), so a day on which only input dates moved is `no-change` and is not deployed. The deployed manifest keeps the older dates until the next `published` run `[INF]`.
-- **Minutes.** A month of daily updates should stay well under the 2,000 free minutes `[INF]` (design §5.5); plan 4 measures it over at least three scheduled days.
+- **Minutes.** A month of daily updates should stay well under the 2,000 free minutes `[INF]` (design §5.5); plan 4 measures it over at least three scheduled days. One no-change update takes ≈ 4 min of job time and the rebuild ≈ 95 min `[DATA]` (next section); the three scheduled days are not yet measured.
 - **No writes from the website.** User accounts or user-submitted finds would need Neon and a new ADR.
-- **Launch gates still open** (design §5.9): the XEMA terms of use are "not yet checked" ([sources](../data/sources.md)), and the bundle's attribution states no XEMA licence until they are; the `docs/` read-through; a cloud rebuild that reproduces the frozen model. The real cloud rebuild has not been run: only its rain step was measured, locally `[DATA]`.
+- **Launch gates** (design §5.9): the XEMA terms of use are now recorded in [sources](../data/sources.md) (commit 49f9686); the cloud rebuild that reproduces the frozen model ran on 2026-11-26/27 and passed its comparison (next section). The `docs/` read-through is not recorded here.
 - **The rebuild's ICGC inputs come from the bucket.** GitHub-hosted runners could not connect to `datacloud.icgc.cat` (ConnectTimeout, rebuild run 45883861385, 2026-11-26, two attempts) `[DATA]`, so the rebuild takes the two ICGC files from `static/icgc/` in the bucket, copied from the local store and checked by SHA-256 (`rebuild.STATIC_INPUTS`; `rebuild --static-from`). Owner's decision, 2026-11-26.
 - **Accounts.** Only the owner can create the Cloudflare and Vercel accounts, the tokens and the GitHub secrets (design §5.8).
+
+### First cloud run (2026-11-26/27)
+
+All rows `[DATA]`, GitHub-hosted ubuntu runner (Linux), from the run IDs and the rebuild log `rebuild-20261126T224352Z` named in each row.
+
+| Item | Measured | Earlier estimate / note |
+|---|---|---|
+| Rebuild wall clock | ≈ 95 min (22:43 → 00:18 UTC), run 45906572087 | limit 360 min per job (decision 9); the rain step alone took 2,707 s locally |
+| Steps that dominate (s) | rain 2,478; xema 1,707; gbif_newest 798; update 431; era5land 90; table 25; elevation 9; folds 8; gbif_frozen 5; refit 3 | rain 2,478 s on the runner vs 2,707 s locally (table above) |
+| Rebuild peak RSS | 5.22 GB, reached at the table step and kept to the end (`peak_rss_bytes_so_far`) | design: about 5 GB per step; runner 7–8 GB `[INST]` |
+| Rebuild comparison | ok: `reference_max_abs` 8.85e-14, `clim_tmax_max_abs` 3.6e-15, stations equal; 8,143 training rows, 287 presence cell-weeks; no accepted differences | gate `REFERENCE_TOL = 1e-9` ([ADR-0023](0023-live-operation.md)) |
+| Rebuild output in R2 | `rebuild/45906572087/`: 150 objects, 676 MB (`aws s3 ls --summarize`) | free tier 10 GB-month `[INST]` |
+| No-change update job | ≈ 4 min of job time (17:55:26 → 17:59:04; 17:59:07 → 18:03:17), runs 46045543484 and 46045547635 | the minute budget (2,000 a month `[INST]`) is not yet checked over scheduled days |
+| First production deploy | 2026-11-27, update run 46038032856 (forced deploy after promote), <https://rovellons.vercel.app> (Vercel Hobby, production alias) | |
+| Bundle at first deploy | XEMA to 2026-11-25, ERA5-Land to 2026-11-21, GBIF created 2026-11-26; 16 live weeks (deployed `manifest.json`) | the week of 2026-11-23 waits for ERA5-Land to 2026-11-22 |
+
+- **R2 jurisdiction** (owner, 2026-11-26): the bucket is in the EU jurisdiction; the repository variable `R2_JURISDICTION` chooses the endpoint (commit 198ac64).
+- **Vercel token** `[DATA]` (runs 46002898039 failed, 46038032856 ok): a token limited to the project can deploy (the owner refused a full-account token). `VERCEL_ORG_ID` must be the team ID `team_…`; a wrong value gives "Project not found".
+- **Launch URL checks** `[DATA]` (curl, 2026-11-27): `/`, `/sobre`, `/sobre/`, `/troballes`, `/docs/` and `/docs/model-card/` answer 200; `/sobre.html` gives 308 to `/sobre` and `/docs` 308 to `/docs/`; an unknown path gives the 404 page; `data/seasons/*.json.gz` is served as `application/gzip` without `Content-Encoding`; `manifest.json` is Brotli-compressed.
+- **Schedule** `[DATA]`: the 07:00 UTC cron did not fire on 2026-11-27, the first day after the workflows reached main. Step 6 (three scheduled days and the month's minutes under 2,000) is still open.
+- **Failure path** (Step 4) `[DATA]`: update run 46044971415 with `simulate_failure=after-update` failed after the state sync; no new Vercel deployment was made and the site did not change. The owner's confirmation of the failure e-mail is pending.
+- **Overlap** (Step 5) `[DATA]`: update runs 46045543484 and 46045547635 were dispatched back to back; the second stayed pending until the first ended (17:59:04 → 17:59:07 UTC); both were `no-change`, with no deploy. This is consistent with the concurrency group of decision 6, as observed in these two runs `[INF]`.
 
 ## Alternatives considered
 
@@ -105,6 +127,6 @@ Who decided what is marked on every item: **owner** (with the date), **design** 
 1. Accept or change the design's calls this ADR rests on: data inside the Vercel deployment with a private R2 (call 1), a daily `update` (call 2), sizing for the private runner (call 8), the bucket lock on the live prefix (call 9).
 2. The deploy rule of decision 5 (builder): deploy on `published`, and retry by comparing hashes with the last deploy. **Accepted by the owner on 2026-11-17.**
 3. Whether the lag of the "data through" dates on `no-change` days is acceptable, or whether such days should redeploy (one deployment a day, within the 100 a day `[INST]`).
-4. The Vercel rollback and retention properties of the Consequences, the GitHub concurrency group and failed-workflow email (decision 6) and the R2 bucket lock (decision 7), to be confirmed against the vendors' pages in plan 4.
-5. The XEMA terms of use, a launch gate (design §5.9).
+4. The Vercel rollback and retention properties of the Consequences, the failed-workflow email (decision 6) and the R2 bucket lock (decision 7), to be confirmed against the vendors' pages. The concurrency group behaved as designed on 2026-11-27: of two updates dispatched back to back, the second waited for the first (runs 46045543484, 46045547635) `[DATA]`. The failure e-mail of run 46044971415 awaits the owner's confirmation.
+5. The XEMA terms of use, a launch gate (design §5.9): checked on 2026-11-26 and ambiguous. The owner chose to publish with the Meteocat attribution and the open-data licence, and to ask Meteocat in writing; open until Meteocat answers ([sources](../data/sources.md)) `[DATA]`.
 6. The design's own header still says "draft for the owner's approval", while the plans (`docs/superpowers/plans/README.md`, not published) record the owner's approval on 2026-11-13. The header is stale; this task did not edit the design.

@@ -2,7 +2,7 @@
 
 **A weekly, validated forecast of where and when *Lactarius* sect. *Deliciosi* ("rovellons") fruit in Catalonia — built on the published evidence, not on intuition.**
 
-> Status: **modelling phase.** The Python pipeline builds a presence-only weekly model from GBIF records and public weather. Its two frozen versions were scored once on the held-out seasons 2023–2025 (2026-11-11): M1 (ERA5-Land rain) and M2 (Meteocat XEMA station rain). Both beat the mandatory baselines of [`docs/modeling/validation.md`](docs/modeling/validation.md) ([final evaluation](docs/modeling/final-evaluation.md)). The web app is not written yet, and no predictions are published.
+> Status: **modelling phase.** The Python pipeline builds a presence-only weekly model from GBIF records and public weather. Its two frozen versions were scored once on the held-out seasons 2023–2025 (2026-11-11): M1 (ERA5-Land rain) and M2 (Meteocat XEMA station rain). Both beat the mandatory baselines of [`docs/modeling/validation.md`](docs/modeling/validation.md) ([final evaluation](docs/modeling/final-evaluation.md)). M2 forecasts are live at <https://rovellons.vercel.app> since the first production deploy on 2026-11-27 `[DATA]`; a daily cloud update adds each week once its weather data are complete (see the [model card](docs/model-card.md) and [ADR-0022](docs/adr/0022-cloud-hosting.md)).
 
 ## Why this project
 

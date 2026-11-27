@@ -2,8 +2,8 @@
 
 A weekly, evidence-traced model of where and when *Lactarius* sect. *Deliciosi* ("rovellons", "pinetells") fruit in Catalan pine forests.
 
-!!! info "Project status (2026-11-11)"
-    Modelling phase. The model is presence-only: GBIF records and public weather, with no CTFC plot data. Two frozen models were scored once on the held-out seasons 2023–2025: [M1](modeling/m1.md) (ERA5-Land rain) and [M2](modeling/m2.md) (XEMA station rain). Both beat the mandatory baselines ([final evaluation](modeling/final-evaluation.md)). No web app yet, and no predictions are published.
+!!! info "Project status (2026-11-27)"
+    Live. The model is presence-only: GBIF records and public weather, with no CTFC plot data. Two frozen models were scored once on the held-out seasons 2023–2025: [M1](modeling/m1.md) (ERA5-Land rain) and [M2](modeling/m2.md) (XEMA station rain). Both beat the mandatory baselines ([final evaluation](modeling/final-evaluation.md)). M2 forecasts are live at <https://rovellons.vercel.app> since the first production deploy on 2026-11-27 `[DATA]`; a daily cloud update adds each week once its weather data are complete (see the [model card](model-card.md) and [ADR-0022](adr/0022-cloud-hosting.md)).
 
 ## What makes this project different
 

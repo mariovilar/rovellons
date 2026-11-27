@@ -2,6 +2,14 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 27 November — first cloud run
+
+- **Added: the first cloud run, recorded.** [ADR-0022](../adr/0022-cloud-hosting.md) and [ADR-0023](../adr/0023-live-operation.md) (both still Proposed) gained a "First cloud run (2026-11-26/27)" section each: rebuild ≈ 95 min and peak 5.22 GB, the R2 sizes, the update job time, the live archive seeding, the launch URL checks, the failure path and the overlap check `[DATA]` (runs 45906572087, 46038032856, 46044971415, 46045543484, 46045547635). The XEMA terms are in [sources](../data/sources.md) (commit 49f9686).
+- **Changed: model card released.** [Model card](../model-card.md): date 2026-11-27, status released, URL <https://rovellons.vercel.app>; the caveats section stays TBD. The status lines of the README and the [home page](../index.md) no longer say that no web app or predictions exist.
+- **Fixed: "the cloud rebuild has not been run".** ADR-0022 (launch gates) and ADR-0023 (decision 12 and open point 11) said the full rebuild and `rebuild --live-from` had run only on synthetic tests or the rain step alone. Both ran in the cloud on 2026-11-26/27; the sentences are rewritten `[DATA]`.
+- **Fixed: GBIF pointer on promote** (run 46000614312, commit a5d5814). The first promote left `state/` without `raw/gbif/*/latest.json`, so the forced update failed. Promote now copies a pointer only when the state has none; re-run 46002804165 `[DATA]`.
+- **Fixed: Vercel organisation ID** (runs 46002898039 failed, 46038032856 ok). `VERCEL_ORG_ID` must be the team ID `team_…`; another value gives "Project not found" `[DATA]`.
+
 ## 26 November — cloud accounts
 
 - **Changed: an R2 bucket in the EU jurisdiction is now supported.** The [cloud setup checklist](../operations/cloud-setup.md) §1 asked for a bucket without a jurisdiction, because the scripts built only the endpoint `<account>.r2.cloudflarestorage.com`. The owner's bucket is in the EU jurisdiction, whose endpoint is `<account>.eu.r2.cloudflarestorage.com` ([Cloudflare docs](https://developers.cloudflare.com/r2/reference/data-location/)) `[INST]`; both keys got `AccessDenied` through the other one `[INF]`. The repository variable `R2_JURISDICTION` (`eu` or unset) now selects the endpoint in `scripts/cloud/state.sh` and the `promote` workflow.

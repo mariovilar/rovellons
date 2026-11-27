@@ -1,12 +1,12 @@
 # Model card
 
 !!! note "Status"
-    Draft. Two models, M1 and M2, were evaluated on held-out seasons on 2026-11-11. Neither is released yet. Sections marked **TBD** are filled at release.
+    Released. Two models, M1 and M2, were evaluated on held-out seasons on 2026-11-11. M2 has been the live model on <https://rovellons.vercel.app> since its first production deploy on 2026-11-27 `[DATA]` (update run 46038032856, [ADR-0022](adr/0022-cloud-hosting.md)). M1 is not published `[DATA]`. The caveats section is still **TBD**.
 
 ## Model details
 
-- **Name / version**: M2 ([ADR-0021](adr/0021-m2-station-rain.md)), the live model by the owner's decision of 2026-11-11; frozen in `m2.json`. Not yet released.
-- **Date**: TBD
+- **Name / version**: M2 ([ADR-0021](adr/0021-m2-station-rain.md)), the live model by the owner's decision of 2026-11-11; frozen in `m2.json`. Released on <https://rovellons.vercel.app>.
+- **Date**: 2026-11-27 (first production deploy, update run 46038032856 `[DATA]`)
 - **Type**: binomial GAM of the weekly share of rovellon records among fungal records, per H3 cell over Catalan pine forests ([ADR-0015](adr/0015-presence-only-validation.md), [ADR-0016](adr/0016-first-model.md), [ADR-0021](adr/0021-m2-station-rain.md)). The two-part yield model of [ADR-0007](adr/0007-target-and-resolution.md) needs plot data, which this project does not use.
 - **Authors**: the project owner.
 - **Licence**: code MIT; documentation CC BY 4.0. Training data licences: see [data sources](data/sources.md).
