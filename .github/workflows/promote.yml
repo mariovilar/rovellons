@@ -20,10 +20,12 @@
 # default). The threshold is raised to 5 GB so each object is one CopyObject, whose limit is 5 GB;
 # a source object of 5 GB or more stops the run before any copy.
 #
-# Two details of the order: raw/gbif/*/latest.json is not copied (gbif.yml owns it, and a rebuild
-# older than the last weekly refresh would roll the site's presences back); the model's
-# store_provenance.json is deleted first and copied last, so a promote that dies halfway leaves a
-# state whose hindcast is recomputed in full by the next update instead of an inconsistent one.
+# Two details of the order: raw/gbif/*/latest.json is not copied over an existing one (gbif.yml
+# owns it, and a rebuild older than the last weekly refresh would roll the site's presences back),
+# but a state without one (a new bucket) takes the rebuild's, or update finds no GBIF download
+# (update run 46000694502 after the first promote, 2026-11-27); the model's store_provenance.json
+# is deleted first and copied last, so a promote that dies halfway leaves a state whose hindcast
+# is recomputed in full by the next update instead of an inconsistent one.
 #
 # Concurrency [INF]: GitHub keeps one running and one pending run per group, so a run that joins
 # the queue replaces an older pending one. The update dispatched at the end replaces any pending
@@ -160,6 +162,33 @@ jobs:
             r2 s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/$p/" "s3://$R2_BUCKET/state/$p/" \
               --recursive "${excludes[@]}" --only-show-errors
           done
+
+          # GBIF pointers: kept where state has one; taken from the rebuild only on a 404, so a
+          # failed HEAD for any other reason never replaces a newer weekly pointer.
+          # A rebuild always has them (its gbif_newest step), so none listed is an error too.
+          if ! listing=$(r2 s3 ls "s3://$R2_BUCKET/rebuild/$RUN_ID/raw/gbif/" --recursive); then
+            echo "::error::cannot list rebuild/$RUN_ID/raw/gbif/"
+            exit 1
+          fi
+          keys=$(awk '{print $4}' <<<"$listing" | grep '/latest\.json$' || true)
+          if [ -z "$keys" ]; then
+            echo "::error::rebuild/$RUN_ID has no raw/gbif/*/latest.json"
+            exit 1
+          fi
+          for src in $keys; do
+            dst=state/${src#"rebuild/$RUN_ID/"}
+            if err=$(r2 s3api head-object --bucket "$R2_BUCKET" --key "$dst" 2>&1 >/dev/null); then
+              echo "keep $dst"
+            elif grep -qF '(404)' <<<"$err"; then
+              echo "copy $src -> $dst (state had none)"
+              r2 s3 cp "s3://$R2_BUCKET/$src" "s3://$R2_BUCKET/$dst" --only-show-errors
+            else
+              echo "::error::cannot check $dst"
+              echo "$err" >&2
+              exit 1
+            fi
+          done
+
           echo "copy $provenance (last)"
           r2 s3 cp "s3://$R2_BUCKET/rebuild/$RUN_ID/$provenance" "s3://$R2_BUCKET/state/$provenance" \
             --only-show-errors
@@ -186,7 +215,7 @@ jobs:
             echo "| status | $(jq -r .status "$LOG") |"
             echo "| compare ok | $(jq -r '.comparison.ok' "$LOG") |"
             echo "| accepted_differences | $(jq -r .accepted_differences "$LOG") |"
-            echo "| copied | raw/ (not gbif/*/latest.json), processed/, forecast/hindcast/, forecast/model/ |"
+            echo "| copied | raw/ (gbif/*/latest.json only where state had none), processed/, forecast/hindcast/, forecast/model/ |"
             echo "| not touched | forecast/live/, deployed.json, forecast/bundle/, forecast/runs/ |"
             echo "| next | update dispatched with force_deploy=true |"
           } >> "$GITHUB_STEP_SUMMARY"
