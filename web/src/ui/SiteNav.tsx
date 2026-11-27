@@ -19,8 +19,8 @@ type NavItem = {
 
 const NAV: readonly NavItem[] = [
   { href: "/", label: ca.nav.map },
-  { href: "/troballes", label: ca.nav.finds },
   { href: "/sobre", label: ca.nav.about },
+  { href: "/troballes", label: ca.nav.finds },
   { href: "/docs/", label: ca.nav.docs, docs: true },
 ];
 
