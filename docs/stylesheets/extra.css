@@ -805,9 +805,39 @@ body {
   min-width: 0;
 }
 
-/* An ID never breaks inside ("H1"); the first column still wraps between words. */
+/* An ID never breaks inside ("H1"); the first column still wraps between words. An ID set as
+   code (a citekey) does not break either: the code rule's word-break would otherwise split it
+   every two characters. */
 .md-typeset table:not([class]) td:first-child {
   overflow-wrap: normal;
+}
+
+.md-typeset table:not([class]) td:first-child code {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+}
+
+/* The literature catalog (literature/index.md, "All sources": eight columns ending in a
+   sentence-long takeaway) scrolls sideways at every width rather than squeeze the takeaway to a
+   word per line. Short columns take what they need; topics and the takeaway get a reading
+   width. The table follows the heading in the built HTML, and Material's script wraps it later. */
+:is(#all-sources + table, #all-sources + .md-typeset__scrollwrap table) th {
+  min-width: 0;
+}
+
+/* No word breaks inside ("article", "monograph"), unlike the default table cells. */
+:is(#all-sources + table, #all-sources + .md-typeset__scrollwrap table) td {
+  overflow-wrap: normal;
+}
+
+:is(#all-sources + table, #all-sources + .md-typeset__scrollwrap table) td:nth-child(7) {
+  min-width: 9rem;
+}
+
+:is(#all-sources + table, #all-sources + .md-typeset__scrollwrap table) td:last-child {
+  min-width: 26rem;
+  overflow-wrap: break-word;
 }
 
 .md-typeset table:not([class]) {
