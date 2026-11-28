@@ -103,7 +103,7 @@ iso_week  seasons  mean_p  min_p   max_p
       38       30   0.035  0.0036 0.0786
 ```
 
-The full run peaks at ISO week 45, mean `p` 0.0725 over 30 seasons (visual reading of the output) `[DATA]`.
+The full run peaks at ISO week 45, mean `p` 0.0725 over 30 seasons `[DATA]`.
 
 ### 3. Live weeks and when each was computed
 

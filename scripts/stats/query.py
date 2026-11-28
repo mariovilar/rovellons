@@ -45,10 +45,10 @@ def fail(message: str, code: int = 2) -> NoReturn:
 
 
 def scrub(text: str, secrets: list[str]) -> str:
-    """Replace every secret string in `text`."""
+    """Replace every secret string in `text`, also in its SQL-quoted form (quotes doubled)."""
     for secret in secrets:
         if secret:
-            text = text.replace(secret, "***")
+            text = text.replace(secret.replace("'", "''"), "***").replace(secret, "***")
     return text
 
 
