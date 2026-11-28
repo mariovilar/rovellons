@@ -51,7 +51,8 @@ describe("CellPanel", () => {
     expect(await screen.findByText(band)).toBeTruthy();
     const x = (season2026.p_e4[wi][3] / 100).toFixed(1).replace(".", ",");
     expect(await screen.findByText(new RegExp(`se n'esperen ${x} de rovellons`))).toBeTruthy();
-    expect(screen.getByRole("img", { name: /.+/ })).toBeTruthy();
+    // The season chart loads lazily (next/dynamic): await it.
+    expect(await screen.findByRole("img", { name: /.+/ })).toBeTruthy();
     // latest week: no "this week" finds line, totals always
     expect(screen.queryByText(ca.finds.none)).toBeNull();
     expect(screen.getByText(/En totes les temporades/)).toBeTruthy();
