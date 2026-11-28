@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatE4 } from "@/explain/templates";
 import { PALETTE } from "@/map/palette";
 import { ca } from "@/strings/ca";
-import SeasonChart, { CHART_TOP_E4, WeekTip, type WeekRow } from "@/ui/SeasonChart";
+import SeasonChart, { CHART_TOP_E4, chartTop, WeekTip, type WeekRow } from "@/ui/SeasonChart";
 import { sizeCharts } from "./chartSize";
 
 const THRESHOLDS = [144, 293, 513, 870];
@@ -25,7 +25,7 @@ async function chart(props: Partial<React.ComponentProps<typeof SeasonChart>> = 
   );
   await waitFor(() => {
     expect(r.container.querySelector("[data-testid='chart-marker']")).toBeTruthy();
-    expect(r.container.querySelectorAll("[data-zone]")).toHaveLength(5);
+    expect(r.container.querySelectorAll("[data-zone]").length).toBeGreaterThan(0);
   });
   return r;
 }
@@ -50,18 +50,35 @@ afterEach(() => {
 });
 
 describe("SeasonChart (AR P1-5, opp. 3)", () => {
-  it("uses one fixed top for every cell and week: 30%", async () => {
+  it("tops the plate at the first rung above the cell's values: band edges, then 15, 25, 30%", () => {
     expect(CHART_TOP_E4).toBe(3000);
+    expect(chartTop(40, THRESHOLDS)).toBe(293);
+    expect(chartTop(293, THRESHOLDS)).toBe(293);
+    expect(chartTop(450, THRESHOLDS)).toBe(513);
+    expect(chartTop(600, THRESHOLDS)).toBe(870);
+    expect(chartTop(1200, THRESHOLDS)).toBe(1500);
+    expect(chartTop(2400, THRESHOLDS)).toBe(2500);
+    expect(chartTop(2600, THRESHOLDS)).toBe(3000);
+    expect(chartTop(4552, THRESHOLDS)).toBe(3000);
+  });
+
+  it("fits the axis to the cell, and to its upper bound once loaded", async () => {
     const low = (await chart({ values: [10, 20, 30, 40] })).container;
-    const lowTop = topLabel(low);
+    expect(topLabel(low)).toBe(`${formatE4(293)}%`);
+    expect(low.querySelectorAll("[data-zone]")).toHaveLength(2);
+    cleanup();
+    const mid = (await chart({ values: [200, 300, 400, 350] })).container;
+    expect(topLabel(mid)).toBe(`${formatE4(513)}%`);
+    cleanup();
+    const ribbon = (await chart({ values: [200, 300, 400, 350], lo: [100, 200, 300, 250], hi: [300, 450, 600, 500] })).container;
+    expect(topLabel(ribbon)).toBe(`${formatE4(870)}%`);
     cleanup();
     const high = (await chart({ values: [100, 900, 1500, 2900] })).container;
-    expect(lowTop).toBe(`${formatE4(3000)}%`);
-    expect(topLabel(high)).toBe(lowTop);
+    expect(topLabel(high)).toBe(`${formatE4(3000)}%`);
   });
 
   it("draws the five band zones behind the line, in the map's colours", async () => {
-    const { container } = await chart();
+    const { container } = await chart({ values: [100, 200, 300, 1200] });
     const zones = [...container.querySelectorAll("[data-zone]")];
     expect(zones).toHaveLength(5);
     expect(zones.map((z) => z.getAttribute("fill"))).toEqual(PALETTE.light);
@@ -93,7 +110,8 @@ describe("SeasonChart (AR P1-5, opp. 3)", () => {
     expect(carets).toHaveLength(2);
     expect(carets[0].textContent).toBe(ca.panel.chartAbove);
     // Every point of the line and the ribbon stays inside the plot (no y above its top edge).
-    const plotTop = Number(container.querySelector("[data-zone='4']")?.getAttribute("y"));
+    const zones = container.querySelectorAll("[data-zone]");
+    const plotTop = Number(zones[zones.length - 1]?.getAttribute("y"));
     for (const sel of [".season-line path", ".season-ribbon path"]) {
       const d = container.querySelector(sel)?.getAttribute("d") ?? "";
       const ys = [...d.matchAll(/[ML]?[\d.]+,([\d.-]+)/g)].map((m) => Number(m[1]));

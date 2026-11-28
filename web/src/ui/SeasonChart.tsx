@@ -8,17 +8,31 @@ import { cn } from "@/lib/utils";
 import { BAND0_EDGE, PALETTE } from "@/map/palette";
 import { ca } from "@/strings/ca";
 
-// One cell's forecast over its season, as a plate at the folio's one fixed scale (AR P1-5, opp. 3):
-// the same y-axis, 0 to 30%, for every cell and week, so a "molt baix" cell's line stays low. The
-// owner set the 30% top on 2026-11-28 from the cloud hindcast over forest cells: max p 45.5%,
-// 99.9th percentile 25.2%, p_hi above 30% in 0.96% of cell-weeks [DATA: cloud hindcast,
-// 2026-11-28]. Behind the line, the five band zones in the map's colours; the 95% interval as a
+// One cell's forecast over its season, as a plate (AR P1-5, opp. 3). The y-axis fits the cell:
+// its top is the first rung of a fixed ladder at or above the season's highest value and 95% upper
+// bound, so a cell between 2 and 5% is not a flat line at the foot of a 30% scale (owner,
+// 2026-11-28, replacing the one fixed 30% top set the same day). The low rungs are the band
+// boundaries above the first (2.9, 5.1 and 8.7%), so the plate ends on a band edge; then 15, 25 and
+// 30%. 30% stays the ceiling, from the cloud hindcast over forest cells: max p 45.5%, 99.9th
+// percentile 25.2%, p_hi above 30% in 0.96% of cell-weeks [DATA: cloud hindcast, 2026-11-28]. The
+// band zones and the band name in the tooltip keep each plate's scale readable. Behind the line, the five band zones in the map's colours; the 95% interval as a
 // ribbon; the line in ink; the selected week as a leaf dot on a dashed hairline; weeks with
 // fungal records ticked under the baseline (filled where rovellons were recorded). Values above
 // the scale run along the top edge with a small caret. Drawn with shadcn's chart (Recharts): a
 // hover or tap on any week shows its date, value and interval, and band; the arrow keys move it
 // once the chart has focus. Colours come from the theme's CSS variables and the map palette.
 export const CHART_TOP_E4 = 3000;
+/** Rungs above the band boundaries, up to the ceiling CHART_TOP_E4. */
+export const CHART_HIGH_RUNGS_E4 = [1500, 2500, CHART_TOP_E4] as const;
+
+/** The plate's top: the first rung at or above ``maxE4``, the rungs being the band boundaries
+ * after the first, then CHART_HIGH_RUNGS_E4; CHART_TOP_E4 when nothing is high enough. */
+export function chartTop(maxE4: number, thresholdsE4: readonly number[]): number {
+  const rungs = [...thresholdsE4.slice(1), ...CHART_HIGH_RUNGS_E4]
+    .filter((r) => r <= CHART_TOP_E4)
+    .sort((a, b) => a - b);
+  return rungs.find((r) => r >= maxE4) ?? CHART_TOP_E4;
+}
 const HEIGHT = 200;
 const MARGIN = { top: 10, right: 6, bottom: 0, left: 0 };
 const TICK = 6;
@@ -70,7 +84,6 @@ export interface WeekRow {
   range?: [number, number];
 }
 
-const clip = (v: number) => Math.min(Math.max(v, 0), CHART_TOP_E4);
 
 /** The tooltip for one week: its date, its value (with the 95% interval once loaded) and its band. */
 export function WeekTip({ row }: { row: WeekRow | undefined }) {
@@ -117,10 +130,12 @@ export default function SeasonChart({
   selected,
 }: SeasonChartProps) {
   if (values.length === 0) return null;
-  const top = CHART_TOP_E4;
   const n = values.length;
   const thresholds = [...thresholdsE4];
   const hasRibbon = lo !== undefined && hi !== undefined && lo.length === n && hi.length === n;
+  // The upper bound counts once it has loaded; the plate may then step up a rung.
+  const top = chartTop(Math.max(...values, ...(hasRibbon ? hi : [])), thresholds);
+  const clip = (v: number) => Math.min(Math.max(v, 0), top);
   const rows: WeekRow[] = values.map((p, i) => ({
     i,
     week: weeks[i],
@@ -139,8 +154,10 @@ export default function SeasonChart({
     formatE4(Math.min(...values)),
     formatE4(Math.max(...values)),
   );
-  // Band zones: [0, t1), [t1, t2), …, [t4, top], each in its band colour, faint behind the line.
-  const edges = [0, ...thresholds.map((t) => Math.min(t, top)), top];
+  // Band zones: [0, t1), [t1, t2), …, up to the top, each in its band colour, faint behind the
+  // line; bands wholly above the top are not drawn.
+  const below = thresholds.filter((t) => t < top);
+  const edges = [0, ...below, top];
   const clipped = values.map((v, i) => (v > top ? i : -1)).filter((i) => i >= 0);
   const findsShown = findsWeeks.filter((f) => f.week >= 0 && f.week < n && f.bg > 0);
   const xTicks = n === 1 ? [0] : [0, n - 1];
@@ -220,8 +237,8 @@ export default function SeasonChart({
             />
           ))}
           {/* Hairlines at the band boundaries, the plate's engraved rules; the base and the top. */}
-          {thresholds.map((t) => (
-            <ReferenceLine key={t} y={Math.min(t, top)} stroke="var(--border)" strokeWidth={1} zIndex={Z.rule} />
+          {below.map((t) => (
+            <ReferenceLine key={t} y={t} stroke="var(--border)" strokeWidth={1} zIndex={Z.rule} />
           ))}
           <ReferenceLine y={0} stroke="var(--rule-strong)" strokeWidth={1} zIndex={Z.rule} />
           <ReferenceLine y={top} stroke="var(--rule-strong)" strokeWidth={0.75} zIndex={Z.rule} />

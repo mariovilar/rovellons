@@ -280,7 +280,7 @@ shadcn/ui components with folio variants, defined once in `src/components/ui`; t
 - Header on the page ground: etched mark and the serif wordmark at 1.625rem, inline links from 45rem, a menu sheet with a close button below it, the theme toggle always present. The active page is marked in leaf green (`aria-current`). The docs link is a plain link with `hreflang="en"` and a language marker in Atkinson.
 
 ### The Map Key and Season Plates (signature)
-Five arched plates on one baseline, one per band, each a window of the basemap colour holding a hexagon in its band colour, the band name in small capitals and its fixed range in italic; then the two kinds of cell that carry no band and the share note. The season profile and the chart are drawn in the same arched plate on a fixed scale. Cell hexagons are drawn once per band, rings in leaf green over a cream halo (11:1 on band 4).
+Five arched plates on one baseline, one per band, each a window of the basemap colour holding a hexagon in its band colour, the band name in small capitals and its fixed range in italic; then the two kinds of cell that carry no band and the share note. The season profile and the chart are drawn in the same arched plate; the chart's axis fits the cell, topped at the first rung at or above its highest value and upper bound (the band edges 2.9, 5.1 and 8.7%, then 15, 25 and 30%; owner, 2026-11-28). Cell hexagons are drawn once per band, rings in leaf green over a cream halo (11:1 on band 4).
 
 ## Do's and Don'ts
 
