@@ -129,6 +129,7 @@ Decisions 1 (the frozen model), 2–7 (inputs, extended incrementally), 8–14 (
 
 ## Consequences
 
+- **The cloud's first weeks were published with zero finds and effort counts** (2026-11-28): GBIF writes `occurrenceStatus = DETECTED` since the download of 2026-11-18 and the filter accepted only `PRESENT`, so the cloud's weekly table, hindcast counts and the site's finds and effort were 0 until the fix `[DATA]`. The live files of the weeks 2026-11-16 and 2026-11-23 keep 0 in their own `n_pres_obsdays` and `n_bg_obsdays` columns (write-once); the site does not read them, because `forecast_store.read_season` takes the counts from the hindcast `[DATA]`. The forecast `p` was not affected `[DATA]`.
 - **The ADR-0008 live check stays possible:** live files are never rewritten, and `retro` weeks are kept apart.
 - **Weeks appear around their Saturday,** later when an input is late; the run log's `waiting` says which input holds the week.
 - **A day that can never be completed stops the forecast.** If a day after 2026-07-31 is neither complete in the mirror nor fillable from the sub-daily data, `last_complete_day` stays before it until the data arrive (builder, `[INF]`).

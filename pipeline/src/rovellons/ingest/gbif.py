@@ -34,6 +34,7 @@ def predicate(taxon_keys: list[int], wkt: str) -> dict:
             {"type": "within", "geometry": wkt},
             {"type": "equals", "key": "HAS_COORDINATE", "value": "true"},
             {"type": "equals", "key": "HAS_GEOSPATIAL_ISSUE", "value": "false"},
+            # GBIF returns occurrenceStatus DETECTED for this predicate since November 2026.
             {"type": "equals", "key": "OCCURRENCE_STATUS", "value": "PRESENT"},
         ],
     }

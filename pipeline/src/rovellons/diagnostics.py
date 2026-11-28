@@ -94,7 +94,9 @@ def run(last_day: date | None = None) -> str:
     for query in gbif.QUERIES:
         archive, meta = gbif.latest(query)
         df = _with_titles(occurrences.annotate(occurrences.read_simple_csv(archive), area))
-        in_cat = df.filter(pl.col("in_area") & (pl.col("occurrenceStatus") == "PRESENT"))
+        in_cat = df.filter(
+            pl.col("in_area") & pl.col("occurrenceStatus").is_in(occurrences.PRESENCE_STATUSES)
+        )
         kept[query], log = occurrences.filter_records(df, last_day)
         sections.append(f"## {query}: GBIF download {meta.get('key')}, doi:{meta.get('doi')}\n")
         sections.append(f"Created {meta.get('created')}; {meta.get('totalRecords')} records.\n")

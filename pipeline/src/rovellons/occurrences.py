@@ -17,6 +17,10 @@ from pyproj import Transformer
 
 from rovellons import grid
 
+# GBIF writes occurrenceStatus = DETECTED (not PRESENT) in downloads since 2026-11-18 although the
+# request predicate still says PRESENT; both mean presence (finding [DATA], 2026-11-28).
+PRESENCE_STATUSES = ("PRESENT", "DETECTED")
+
 # Columns read from a GBIF SIMPLE_CSV download (tab-separated, no quoting).
 COLUMNS = [
     "gbifID",
@@ -224,7 +228,7 @@ def annotate(df: pl.DataFrame, area_utm) -> pl.DataFrame:
 def filter_records(df: pl.DataFrame, last_day: date) -> tuple[pl.DataFrame, list[tuple]]:
     """Apply the presence / background filters in order; return kept rows and a filter log."""
     steps = [
-        ("status PRESENT", pl.col("occurrenceStatus") == "PRESENT"),
+        ("status present/detected", pl.col("occurrenceStatus").is_in(PRESENCE_STATUSES)),
         # DNA samples (EUKARYOME, Tara Oceans, INSDC, …) are not field effort (owner, 2026-10-28).
         ("not MATERIAL_SAMPLE", pl.col("basisOfRecord") != "MATERIAL_SAMPLE"),
         ("inside Catalonia + 1 km", pl.col("in_area")),

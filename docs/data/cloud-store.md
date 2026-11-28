@@ -50,12 +50,10 @@ Read with `DESCRIBE` on 2026-11-28 `[DATA]`.
 | `forest_cells` | `cell` UBIGINT, `h3` VARCHAR, `forest_share_pct`, `finds_total`, `effort_total` BIGINT |
 | `band_thresholds` | `threshold_e4` BIGINT |
 
-## Warning: the finds are zero in the store (2026-11-28)
+## Warning: the finds were zero in the store (2026-11-28)
 
-!!! warning "Finds and effort counts are all zero"
-    `n_pres_obsdays`, `n_bg_obsdays`, `pres` and every record count are 0 in `weekly` and `hindcast`, and `finds_total` / `effort_total` are 0 in `forest_cells` `[DATA]`. The weekly table's manifest says why: the filter log of both GBIF downloads (1,393 *Deliciosi* and 208,667 Fungi records downloaded) drops every record at the first step, `status PRESENT` `[DATA]`. The latest *Deliciosi* download in the store (key 0019394, 2026-11-18) has `occurrenceStatus = DETECTED` for all 1,393 records; the earlier one (0011478) has `PRESENT` for 1,367 `[DATA]`. So GBIF now writes `DETECTED`, and the filter in `occurrences.filter_records` only accepts `PRESENT` `[INF]`. Example 1 cannot show finds until this is fixed; whether the counts feed the model inputs was not checked. The first table build had 352 presence cell-weeks (weekly-table status) `[DATA]`.
-
-    Check: `SELECT occurrenceStatus, count(*) FROM read_parquet('s3://<bucket>/state/raw/gbif/deliciosi/*/*.parquet') GROUP BY ALL`.
+!!! warning "Finds and effort counts were all zero until the fix"
+    `n_pres_obsdays`, `n_bg_obsdays`, `pres` and every record count were 0 in `weekly` and `hindcast`, and `finds_total` / `effort_total` were 0 in `forest_cells`, until the fix of 2026-11-28 `[DATA]`. Cause: the latest *Deliciosi* download in the store (key 0019394, 2026-11-18) has `occurrenceStatus = DETECTED` on all 1,393 records, the earlier one (0011478) has `PRESENT`, and the filter accepted only `PRESENT` `[DATA]`; it now accepts both ([sources](sources.md)). The store is refreshed by the next full update; until then it still holds the zeros, and the sample output of example 1 below is refreshed after that update. The forecast `p` was not affected `[DATA]`.
 
 ## Examples
 
@@ -84,7 +82,7 @@ season  band  cell_weeks  with_find
   1996     4         500          0
 ```
 
-All `with_find` values are 0 because of the warning above, not because the model has no skill. After the fix, divide `with_find` by `cell_weeks` for the share of cell-weeks with a find per band. This is a descriptive count, not the ADR-0008 validation `[INF]`.
+All `with_find` values below are 0 because of the warning above, not because the model has no skill; the output is refreshed after the next full update. Divide `with_find` by `cell_weeks` for the share of cell-weeks with a find per band. This is a descriptive count, not the ADR-0008 validation `[INF]`.
 
 ### 2. Weekly mean `p` of one cell over all seasons
 

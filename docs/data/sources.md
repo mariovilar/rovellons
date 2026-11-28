@@ -45,7 +45,7 @@ Morera, Ponce, Martínez de Aragón, Bonet, de-Miguel (2024). *Species-specific 
 
 | Dataset | Use | Coverage | Licence | Caveats |
 |---|---|---|---|---|
-| GBIF, Catalonia: *L. deliciosus* 784, *L. sanguifluus* 435, *L. vinosus* 37 records (API snapshot 2026-10-18) | Presence for habitat suitability and phenology | Variable | Mixed | Typical uncertainty 700–707 m (1 km grid centroids); clusters at 15.8–27.7 km. Road/popularity bias. `gadmGid=ESP.6_1` filter not confirmed as exactly Catalonia `[DATA]`. The pipeline now queries with the ICGC polygon and DOI downloads (`rovellons ingest gbif`); numbers above will be replaced by the download's |
+| GBIF, Catalonia: *L. deliciosus* 784, *L. sanguifluus* 435, *L. vinosus* 37 records (API snapshot 2026-10-18) | Presence for habitat suitability and phenology | Variable | Mixed | Typical uncertainty 700–707 m (1 km grid centroids); clusters at 15.8–27.7 km. Road/popularity bias. `gadmGid=ESP.6_1` filter not confirmed as exactly Catalonia `[DATA]`. The pipeline now queries with the ICGC polygon and DOI downloads (`rovellons ingest gbif`); numbers above will be replaced by the download's. Since the download of 2026-11-18 (key 0019394-261118162104854) GBIF writes `occurrenceStatus = DETECTED` instead of `PRESENT` on all 1,393 records, while the October download (0011478-261023074918325) has `PRESENT`; the pipeline accepts both as presence `[DATA]` |
 | FungaCAT (BDBC) | Large share of GBIF records | 1752–2024 | **CC BY-NC 4.0** | Mostly bibliographic |
 | Observation.org | Citizen science | — | **CC BY-NC 4.0** | — |
 | iNaturalist research grade | Verified citizen science | — | CC0 / BY / BY-NC per record | 138 records via GBIF is a lower bound |

@@ -218,3 +218,16 @@ def test_leftover_extracted_csv_is_converted_and_removed(tmp_path):
     df = occ.read_simple_csv(zip_path)
     assert (tmp_path / "k.parquet").exists() and not csv_path.exists()
     assert df["gbifID"].to_list() == [1, 2]
+
+
+def test_presence_statuses_kept_others_dropped(area):
+    rows = [
+        record(gbifID=1, occurrenceStatus="PRESENT"),
+        record(gbifID=2, occurrenceStatus="DETECTED", recordedBy="b"),
+        record(gbifID=3, occurrenceStatus="ABSENT", recordedBy="c"),
+        record(gbifID=4, occurrenceStatus="SOMETHING_NEW", recordedBy="d"),
+    ]
+    df = occ.annotate(frame(rows), area)
+    kept, log = occ.filter_records(df, date(2026, 10, 18))
+    assert sorted(kept["gbifID"].to_list()) == [1, 2]
+    assert log[1] == ("status present/detected", 2)
