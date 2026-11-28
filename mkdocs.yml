@@ -40,10 +40,18 @@ theme:
       toggle:
         icon: rovellons/sun
         name: Switch to light mode
+# Formulas: \( … \) inline and \[ … \] display, typeset by KaTeX (Material's KaTeX recipe,
+# https://squidfunk.github.io/mkdocs-material/reference/math/#katex). KaTeX is self-hosted:
+# web/scripts/build-docs.sh copies it from web/node_modules/katex into assets/katex/, so a bare
+# `mkdocs build` or `mkdocs serve` shows the formulas as LaTeX source.
 extra_css:
+  - assets/katex/katex.min.css
   - stylesheets/extra.css
 extra_javascript:
   - javascripts/evidence.js
+  - javascripts/katex.js
+  - assets/katex/katex.min.js
+  - assets/katex/contrib/auto-render.min.js
 plugins:
   - search
 markdown_extensions:
@@ -53,6 +61,8 @@ markdown_extensions:
   - attr_list
   - toc:
       permalink: true
+  - pymdownx.arithmatex:
+      generic: true
 nav:
   - Home: index.md
   - Research:
