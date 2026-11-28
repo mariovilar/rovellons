@@ -18,9 +18,12 @@
 // | 3    | #842f0e | 0.425   | 0.071   | 0.124 | 39.2 | 8.02:1              |
 // | 4    | #691f10 | 0.355   | 0.070   | 0.109 | 33.3 | 10.64:1             |
 //
-// Bands 1-4 clear 3:1 against the basemap's base colour #f8f4f0 with their fills (WCAG 1.4.11).
-// Band 0's fill does not; for it 1.4.11 is met by the boundary of its region: the merged band-0
-// cells are outlined once in BAND0_EDGE (3.66:1), as the outside-AOA region is (layers.ts).
+// The contrasts above are of the opaque hexes. On the map the cells are drawn at
+// BAND_FILL_OPACITY so the basemap's relief and names show through (owner, 2026-11-28); blended
+// on #f8f4f0 at 0.55, bands 0-4 reach 1.25, 2.08, 2.43, 2.82 and 3.21:1, adjacent bands
+// 1.14-1.67:1 [INF: computed, same method]. So the fills of bands 1-3 no longer clear 3:1 (WCAG
+// 1.4.11); the band is also given in text in the cell panel and the key. Band 0's region keeps its
+// BAND0_EDGE outline (3.66:1), as the outside-AOA region keeps its own (layers.ts).
 // Lightness stays monotone with adjacent delta L >= 0.06, in one hue family (h 33 to 72). The
 // basemap is the same light grey ICGC style in both colour schemes, so the cells sit on the
 // same surface in light and dark mode and the dark palette is the light one.
@@ -36,7 +39,7 @@ export const PALETTE: { light: Ramp; dark: Ramp; outside: string } = {
   light: RAMP,
   dark: RAMP,
   // Cool slate grey (OKLCH h 239, C 0.011) for cells outside the area of applicability, drawn
-  // at 50% opacity: no hue of the forecast, so it reads as "no forecast here".
+  // at OUTSIDE_FILL_OPACITY: no hue of the forecast, so it reads as "no forecast here".
   outside: "#abb2b7",
 };
 
@@ -63,9 +66,23 @@ export const MAP_HALO = "#fbf8f1";
  */
 export const BASEMAP_SURFACE = "#f8f4f0";
 
+// Fill opacity of the cells on the map (owner, 2026-11-28: "quite transparent"). Outside-AOA
+// cells stay fainter than any band.
+export const BAND_FILL_OPACITY = 0.55;
+export const OUTSIDE_FILL_OPACITY = 0.35;
+
 export type Scheme = "light" | "dark";
 
 export function hexToRgb(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** ``hex`` drawn at ``opacity`` on the basemap's surface, as an opaque hex: what a cell looks like
+ * on the map, for swatches that sit on another background (the panels, the key). */
+export function onBasemap(hex: string, opacity: number): string {
+  const s = hexToRgb(BASEMAP_SURFACE);
+  return `#${hexToRgb(hex)
+    .map((c, i) => Math.round(opacity * c + (1 - opacity) * s[i]).toString(16).padStart(2, "0"))
+    .join("")}`;
 }

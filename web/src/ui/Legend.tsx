@@ -5,7 +5,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { formatE4 } from "@/explain/templates";
 import { cn } from "@/lib/utils";
-import { BAND0_EDGE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
+import { BAND_FILL_OPACITY, BAND0_EDGE, OUTSIDE_EDGE, OUTSIDE_FILL_OPACITY, onBasemap, PALETTE } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 import ArchPlate from "./ArchPlate";
@@ -137,7 +137,7 @@ export default function Legend({
           >
             {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
             <Hex
-              fill={PALETTE[scheme][band]}
+              fill={onBasemap(PALETTE[scheme][band], BAND_FILL_OPACITY)}
               stroke={band === 0 ? BAND0_EDGE : undefined}
               className="aspect-square w-full"
             />
@@ -164,7 +164,7 @@ export default function Legend({
       <ul id={detailsId} className={cn("flex flex-col gap-1 text-sm leading-snug text-foreground", detail)}>
         <li className="flex items-center gap-2.5">
           <Chip>
-            <Hex fill={PALETTE.outside} stroke={OUTSIDE_EDGE} fillOpacity={0.5} className="size-5" />
+            <Hex fill={onBasemap(PALETTE.outside, OUTSIDE_FILL_OPACITY)} stroke={OUTSIDE_EDGE} className="size-5" />
           </Chip>
           {ca.legend.outside}
         </li>

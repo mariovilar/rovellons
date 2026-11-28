@@ -7,23 +7,26 @@ import { cellsToMultiPolygon, cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
 import {
+  BAND_FILL_OPACITY,
   BAND0_EDGE,
   hexToRgb,
   MAP_HALO,
   MAP_INK,
   MAP_LEAF,
   OUTSIDE_EDGE,
+  OUTSIDE_FILL_OPACITY,
   PALETTE,
   type Scheme,
 } from "./palette";
 
 export type Rgba = [number, number, number, number];
 
-// Outside-AOA cells are filled at 50%; band cells are opaque. No cell has an edge of its own:
+// Cells are filled at BAND_FILL_OPACITY, outside-AOA cells at OUTSIDE_FILL_OPACITY (palette.ts),
+// so the basemap shows through. No cell has an edge of its own:
 // the outside region gets one outline (outsideOutline), so it no longer draws a wire mesh over
 // the Pyrenees and the Barcelona belt (AR P2-11). The band-0 region gets one too
 // (lowBandOutline): its pale fill is below 3:1 on the basemap, its boundary is not (palette.ts).
-const OUTSIDE_FILL_ALPHA = 128;
+const alpha = (opacity: number) => Math.round(opacity * 255);
 const opaque = (hex: string): Rgba => [...hexToRgb(hex), 255];
 
 export const OUTSIDE_OUTLINE: Rgba = opaque(OUTSIDE_EDGE);
@@ -48,10 +51,10 @@ const MAP_FONT = '"Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-s
 const LABEL_PX = 14;
 const RANK_PX = 16;
 
-/** Fill colour of a cell: its band's colour, or the outside grey at 50%. */
+/** Fill colour of a cell: its band's colour, or the outside grey, both translucent. */
 export function cellFill(d: Pick<HexDatum, "band" | "outside">, scheme: Scheme): Rgba {
-  if (d.outside) return [...hexToRgb(PALETTE.outside), OUTSIDE_FILL_ALPHA];
-  return [...hexToRgb(PALETTE[scheme][d.band]), 255];
+  if (d.outside) return [...hexToRgb(PALETTE.outside), alpha(OUTSIDE_FILL_OPACITY)];
+  return [...hexToRgb(PALETTE[scheme][d.band]), alpha(BAND_FILL_OPACITY)];
 }
 
 export interface HexDatum {

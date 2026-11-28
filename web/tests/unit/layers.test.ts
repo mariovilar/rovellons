@@ -16,13 +16,16 @@ import {
   type Rgba,
 } from "@/map/layers";
 import {
+  BAND_FILL_OPACITY,
   BAND0_EDGE,
   BASEMAP_SURFACE,
   hexToRgb,
   MAP_HALO,
   MAP_INK,
   MAP_LEAF,
+  onBasemap,
   OUTSIDE_EDGE,
+  OUTSIDE_FILL_OPACITY,
   PALETTE,
 } from "@/map/palette";
 
@@ -91,27 +94,32 @@ describe("cell colours", () => {
   };
   const surface = hexToRgb(BASEMAP_SURFACE);
 
-  it("fills bands from the palette, opaque, and outside cells grey at 50%", () => {
+  it("fills bands from the palette and outside cells grey, both translucent", () => {
     for (const scheme of ["light", "dark"] as const) {
       PALETTE[scheme].forEach((hex, band) => {
-        expect(cellFill({ band, outside: false }, scheme)).toEqual([...hexToRgb(hex), 255]);
+        expect(cellFill({ band, outside: false }, scheme)).toEqual([
+          ...hexToRgb(hex),
+          Math.round(BAND_FILL_OPACITY * 255),
+        ]);
       });
       expect(cellFill({ band: 3, outside: true }, scheme)).toEqual([
         ...hexToRgb(PALETTE.outside),
-        128,
+        Math.round(OUTSIDE_FILL_OPACITY * 255),
       ]);
     }
+    expect(OUTSIDE_FILL_OPACITY).toBeLessThan(BAND_FILL_OPACITY);
   });
 
-  it("fills bands 1-4 at least 3:1 against the basemap; band 0 is met by its region outline", () => {
-    for (const scheme of ["light", "dark"] as const) {
-      for (let band = 1; band < 5; band++) {
-        const fill = cellFill({ band, outside: false }, scheme);
-        expect(contrast(fill.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
-      }
-    }
+  it("keeps the bands ordered light to dark on the basemap, and band 0's outline at 3:1", () => {
+    const blended = PALETTE.light.map((hex) => lum(hexToRgb(onBasemap(hex, BAND_FILL_OPACITY))));
+    for (let band = 1; band < 5; band++) expect(blended[band]).toBeLessThan(blended[band - 1]);
     expect(LOW_BAND_OUTLINE).toEqual([...hexToRgb(BAND0_EDGE), 255]);
     expect(contrast(LOW_BAND_OUTLINE.slice(0, 3), surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("blends a colour on the basemap", () => {
+    expect(onBasemap("#000000", 0)).toBe(BASEMAP_SURFACE);
+    expect(onBasemap("#a5642b", 1)).toBe("#a5642b");
   });
 
   it("orders the bands light to dark", () => {
@@ -206,7 +214,9 @@ describe("mapLayers", () => {
     const fill = cellsLayer.getFillColor as (d: (typeof data)[number]) => Rgba;
     for (const d of data) {
       expect(fill(d)).toEqual(
-        d.outside ? [...hexToRgb(PALETTE.outside), 128] : [...hexToRgb(PALETTE.light[d.band]), 255],
+        d.outside
+          ? [...hexToRgb(PALETTE.outside), Math.round(OUTSIDE_FILL_OPACITY * 255)]
+          : [...hexToRgb(PALETTE.light[d.band]), Math.round(BAND_FILL_OPACITY * 255)],
       );
     }
     expect(cellsLayer.pickable).toBe(true);

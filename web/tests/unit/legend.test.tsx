@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { formatE4 } from "@/explain/templates";
-import { BAND0_EDGE, PALETTE } from "@/map/palette";
+import { BAND_FILL_OPACITY, BAND0_EDGE, onBasemap, PALETTE } from "@/map/palette";
 import { ca } from "@/strings/ca";
 import Legend from "@/ui/Legend";
 
@@ -28,7 +28,7 @@ describe("Legend (AR P1-4, opp. 1: a key that states the scale)", () => {
       expect(within(plate).getByText(ranges[band])).toBeTruthy();
       // The plate shows a cell of the band in its map colour.
       const swatch = plate.querySelector("[data-swatch] path");
-      expect(swatch?.getAttribute("fill")).toBe(PALETTE.light[band]);
+      expect(swatch?.getAttribute("fill")).toBe(onBasemap(PALETTE.light[band], BAND_FILL_OPACITY));
       // Band 0 is drawn as on the map: the light fill edged by its region's outline colour.
       expect(swatch?.getAttribute("stroke")).toBe(band === 0 ? BAND0_EDGE : "none");
     });
