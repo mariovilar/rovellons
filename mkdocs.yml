@@ -103,6 +103,7 @@ nav:
   - Data:
       - Sources: data/sources.md
       - Weekly table: data/weekly-table.md
+      - Cloud store: data/cloud-store.md
       - EMF-CREAF packages: data/emf-creaf-tools.md
       - Access requests: data/access-requests.md
   - Operations:
