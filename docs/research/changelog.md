@@ -2,6 +2,17 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 28 November — Open-Meteo and the ICGC land-cover map
+
+- **Added: two candidate sources, checked** after the owner reviewed another public mushroom map that uses them. Rows are in [sources](../data/sources.md); proposals are [ADR-0024](../adr/0024-openmeteo-temperature-tail.md) and [ADR-0025](../adr/0025-icgc-land-cover-mask.md), both Proposed.
+- **Open-Meteo:** checked against our ERA5-Land at 30 points, September–November 2024–2025 (`scripts/weather/openmeteo_tail.py`) `[DATA]`.
+    - Its copy of ERA5-Land matches ours within 0.03 K, but it reached only 2026-11-21 on 2026-11-28.
+    - Its forecast models reach the current day.
+    - Four of M2's 14 temperature days filled from IFS 9 km, after a per-point offset, change the 14-day diurnal range by 0.31 K (MAE; p95 0.74 K).
+- **ICGC land-cover map 2024** `[INST]`: 1 m raster; coniferous classes 221 and 225, which do not separate pines from fir; a class for recent burns; CC BY 4.0. CORINE 2018 has 25 ha units and no fires after 2018.
+- **Owner's choices** (2026-11-28), recorded in both ADRs, which stay Proposed until their checks run: at most 4 filled days, per-point offsets, IFS 9 km; open conifer forest (225) counts; pine species are not separated unless the mask checks call for it.
+- No finding or number of earlier entries changed.
+
 ## 28 November — GBIF occurrence status
 
 - **Fixed: finds and effort counts were 0 in the cloud.** GBIF writes `occurrenceStatus = DETECTED` on all 1,393 records of the *Deliciosi* download 0019394-261118162104854 (2026-11-18) and on the Fungi download in the cloud state; the October download (0011478-261023074918325) has `PRESENT` on all 1,367 `[DATA]`. `occurrences.filter_records` and the diagnostics kept only `PRESENT`, so the weekly table, the hindcast counts and the site's finds and effort were 0 (the Fungi filter log dropped all 208,667 records at the first step) `[DATA]`. That GBIF renamed the value in its output, while the request predicate `OCCURRENCE_STATUS equals PRESENT` still returns these records, is `[INF]`. Both values now count as presence; the filter step is named "status present/detected". The forecast `p` was not affected (training reads the frozen downloads, all `PRESENT`) `[DATA]`. The live files of the weeks 2026-11-16 and 2026-11-23 keep 0 in their own count columns (write-once); the site does not read them `[DATA]` ([ADR-0023](../adr/0023-live-operation.md)).

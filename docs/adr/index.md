@@ -27,5 +27,7 @@ Short records of decisions that shape the project. New decisions start from [the
 | [0021](0021-m2-station-rain.md) | M2: M1 with XEMA rain (arm-B method to 2026-07-31), without the `wet_28d` and `p_season` smooths if no worse by 0.5% in three CV schemes; M1 stays frozen | Accepted |
 | [0022](0022-cloud-hosting.md) | Cloud hosting: scheduled GitHub Actions, state in a private R2 bucket, web data inside the Vercel static deployment, DuckDB for statistics | Proposed |
 | [0023](0023-live-operation.md) | Live operation of M2: frozen artifact with a reference check, XEMA rain and CDS temperature extended incrementally, write-once live forecasts, week labels, forest and applicability masks, rebuild from public sources | Proposed |
+| [0024](0024-openmeteo-temperature-tail.md) | Open-Meteo IFS 9 km Tmax/Tmin, with frozen per-point offsets, for at most 4 days that ERA5-Land has not published yet; ERA5-Land replaces them on arrival | Proposed |
+| [0025](0025-icgc-land-cover-mask.md) | ICGC land-cover map 2024 (classes 221 and 225, burns excluded) as the forest mask instead of CORINE 2018 | Proposed |
 
 Pending decisions (to become ADRs): none.
