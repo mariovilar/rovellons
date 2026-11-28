@@ -150,6 +150,10 @@ export const ca = {
     chartRecords: "setmanes amb registres de bolets",
     chartFinds: "amb rovellons",
     chartAbove: "Per sobre de l'escala del gràfic",
+    // The chart's tooltip (2026-11-28): the week's value, with its 95% interval once the detail
+    // file is in, e.g. "8,8% (5,0–15,0%)".
+    chartTipValue: (x: string, lo: string, hi: string) => `${x}% (${lo}–${hi}%)`,
+    chartTipValueOnly: (x: string) => `${x}%`,
   },
   nearby: {
     button: "A prop meu",

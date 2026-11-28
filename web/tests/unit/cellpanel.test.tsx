@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cells, Manifest, Season, SeasonDetail } from "@/contract/types";
 import { loadCells, loadDetail, loadManifest, loadSeason } from "@/data/bundle";
 import { bandOf } from "@/data/decode";
 import { ca } from "@/strings/ca";
+import { sizeCharts } from "./chartSize";
 
 vi.mock("@/data/bundle", () => ({
   loadManifest: vi.fn(),
@@ -32,11 +33,13 @@ beforeEach(() => {
   vi.mocked(loadCells).mockResolvedValue(cells);
   vi.mocked(loadSeason).mockImplementation(async (s) => (s === 2026 ? season2026 : season2025));
   vi.mocked(loadDetail).mockResolvedValue(detail2026);
+  sizeCharts();
 });
 
 afterEach(() => {
   cleanup();
   vi.mocked(loadDetail).mockReset();
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore();
 });
 
 describe("CellPanel", () => {
@@ -138,8 +141,51 @@ describe("CellPanel", () => {
   it("draws the season chart on the fixed scale with the 95% ribbon once the detail is in", async () => {
     const { container } = render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
     await screen.findByText(/se n'esperen/);
-    expect(container.querySelectorAll("[data-zone]")).toHaveLength(5);
-    expect(container.querySelector("[data-ribbon]")).toBeTruthy();
+    await waitFor(() => expect(container.querySelectorAll("[data-zone]")).toHaveLength(5));
+    expect(container.querySelector(".season-ribbon path")).toBeTruthy();
+    expect(container.querySelector("[data-axis='top']")?.textContent).toBe("30,0%");
+  });
+
+  // The chart's tooltip, opened from the keyboard: focus, then ArrowRight lands on the second week.
+  async function secondWeekTip(container: HTMLElement) {
+    const svg = await waitFor(() => {
+      const el = container.querySelector<SVGSVGElement>("svg[role='img'][tabindex='0']");
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    await act(async () => {
+      svg.focus();
+      fireEvent.keyDown(svg, { key: "ArrowRight" });
+    });
+    return waitFor(() => {
+      const tip = container.querySelector("[data-chart-tip]");
+      expect(tip).toBeTruthy();
+      return [...tip!.children].map((c) => c.textContent);
+    });
+  }
+
+  it("shows the week's date, value, interval and band in the chart's tooltip", async () => {
+    const { container } = render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(/se n'esperen/);
+    await waitFor(() => expect(container.querySelector(".season-ribbon")).toBeTruthy());
+    const p = season2026.p_e4[1][3];
+    const fmt = (e4: number) => (Math.floor((Math.round(e4) + 5) / 10) / 10).toFixed(1).replace(".", ",");
+    expect(await secondWeekTip(container)).toEqual([
+      season2026.weeks[1].week_start.split("-").reverse().join("/"),
+      `${fmt(p)}% (${fmt(detail2026.lo_e4[1][3])}–${fmt(detail2026.hi_e4[1][3])}%)`,
+      ca.bands[bandOf(p, manifest.band_thresholds_e4)],
+    ]);
+  });
+
+  it("shows only the value in the chart's tooltip while the detail file is loading", async () => {
+    vi.mocked(loadDetail).mockReturnValue(new Promise(() => {}));
+    const { container } = render(<CellPanel idx={3} week={manifest.latest_week} onClose={() => {}} />);
+    await screen.findByText(ca.panel.loadingDetail);
+    const p = season2026.p_e4[1][3];
+    const fmt = (e4: number) => (Math.floor((Math.round(e4) + 5) / 10) / 10).toFixed(1).replace(".", ",");
+    const lines = await secondWeekTip(container);
+    expect(lines[1]).toBe(`${fmt(p)}%`);
+    expect(container.querySelector(".season-ribbon")).toBeNull();
   });
 
   it("ticks only past weeks with records, the map's rule", async () => {
