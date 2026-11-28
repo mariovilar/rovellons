@@ -470,8 +470,8 @@
         "section": "colors"
       },
       {
-        "name": "The Light Basemap Rule",
-        "body": "The map stays light in both schemes, so band colours are a single ramp and anything drawn on the map (numbers, rings) uses the light-scheme ink, leaf and cream.",
+        "name": "The Basemap Follows the Scheme Rule",
+        "body": "Light mode draws the ICGC grey context map; dark mode the ICGC dark context map tinted warm (src/map/basemap.ts). Each scheme has its own ramp, opacities and edges (MAP_COLOURS in src/map/palette.ts); rings and numbers keep the light-scheme ink, leaf and cream on their cream halo.",
         "section": "colors"
       },
       {

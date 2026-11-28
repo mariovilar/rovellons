@@ -33,7 +33,7 @@ Evidence-traced and honest about limits: every claim carries a source and an evi
 
 - Static Next.js export (`output: 'export'`), MapLibre GL + deck.gl `H3HexagonLayer`, Tailwind 4; MkDocs Material for `/docs`. No server, no runtime AI, no database.
 - Website copy in Catalan only, all strings in `web/src/strings/ca.ts`; `docs/` stays in English. Copy is approved: redesign does not reword factual copy.
-- Map: five bands on one fixed scale for all weeks (spec §5.4); outside-applicability cells greyed with a note; records never shown as points, only counts per cell; basemap ICGC grey context map with OpenFreeMap fallback, with attribution.
+- Map: five bands on one fixed scale for all weeks (spec §5.4); outside-applicability cells greyed with a note; records never shown as points, only counts per cell; basemap ICGC context map, grey in light mode and dark tinted warm in dark mode, with OpenFreeMap fallback (Positron, Dark), with attribution.
 - Privacy: the location never leaves the browser; no third-party requests beyond the basemap tiles *(inferred: fonts must be self-hosted, not loaded from a font CDN)*.
 - Disk space is scarce on the build machine; bundle ≤ 50 MB.
 

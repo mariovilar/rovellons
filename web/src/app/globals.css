@@ -69,8 +69,9 @@
  * | accent (sage tint)   | #dfe8d9 | foreground 11.40     | #2f3a2a | foreground  9.43     |
  * | destructive          | #9b2c2c |  6.68 /  7.10        | #e08a7d |  6.75 on background  |
  *
- * The bands are the map ramp of src/map/palette.ts (same in both schemes: the basemap stays
- * light). Dark mode follows the theme attribute on <html> (data-theme, set by next-themes from
+ * The --band-* tokens are the light map ramp of src/map/palette.ts, used off the map (the season
+ * chart, the mark). The map has a basemap per scheme: --basemap and --map-ink follow it (dark:
+ * the warm-tinted ICGC dark style's #4d4439, ink #ece4d2 at 7.54:1; src/map/basemap.ts). Dark mode follows the theme attribute on <html> (data-theme, set by next-themes from
  * the reader's choice or the system), and so does the `dark:` variant; the dark values sit in
  * the attribute block below. Type: EB Garamond (--font-display, --font-text) for headings,
  * Read-page text, Latin names and small-caps labels; Atkinson Hyperlegible Next
@@ -111,7 +112,7 @@
   --band-3: #842f0e;
   --band-4: #691f10;
   --basemap: #f8f4f0;
-  /* Ink on the map, which stays light in both schemes (attribution; src/map/palette.ts MAP_INK). */
+  /* Ink for text on the map's colour (attribution); light: src/map/palette.ts MAP_INK. */
   --map-ink: #2b2a27;
   --header-h: 3.5rem;
   /* The etched mark's zone lines: the band colours on cream, lighter tints of the same hues at
@@ -136,6 +137,8 @@
   --popover-foreground: #ece4d2;
   --primary: #7cbd89;
   --primary-foreground: #201811;
+  --basemap: #4d4439;
+  --map-ink: #ece4d2;
   --secondary: #33291f;
   --secondary-foreground: #ece4d2;
   --muted: #33291f;
@@ -172,6 +175,8 @@
     --popover-foreground: #ece4d2;
     --primary: #7cbd89;
     --primary-foreground: #201811;
+    --basemap: #4d4439;
+    --map-ink: #ece4d2;
     --secondary: #33291f;
     --secondary-foreground: #ece4d2;
     --muted: #33291f;

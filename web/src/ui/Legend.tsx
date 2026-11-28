@@ -5,7 +5,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { formatE4 } from "@/explain/templates";
 import { cn } from "@/lib/utils";
-import { BAND_FILL_OPACITY, BAND0_EDGE, OUTSIDE_EDGE, OUTSIDE_FILL_OPACITY, onBasemap, PALETTE } from "@/map/palette";
+import { bandSwatch, MAP_COLOURS, outsideSwatch } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 import ArchPlate from "./ArchPlate";
@@ -16,8 +16,7 @@ import { Hex } from "./CellHex";
 // band named under it and its fixed range in % (the manifest's band_thresholds_e4, the same for
 // every week). Then the two kinds of cell that carry no band, and what the colour means.
 
-// A small entry swatch: the cell drawn on a chip of the basemap's colour (the map stays light in
-// both schemes).
+// A small entry swatch: the cell drawn on a chip of the scheme's basemap colour.
 function Chip({ children }: { children: React.ReactNode }) {
   return (
     <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center bg-basemap ring-1 ring-border">
@@ -137,8 +136,8 @@ export default function Legend({
           >
             {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
             <Hex
-              fill={onBasemap(PALETTE[scheme][band], BAND_FILL_OPACITY)}
-              stroke={band === 0 ? BAND0_EDGE : undefined}
+              fill={bandSwatch(scheme, band)}
+              stroke={band === 0 ? MAP_COLOURS[scheme].band0Edge : undefined}
               className="aspect-square w-full"
             />
           </ArchPlate>
@@ -164,7 +163,7 @@ export default function Legend({
       <ul id={detailsId} className={cn("flex flex-col gap-1 text-sm leading-snug text-foreground", detail)}>
         <li className="flex items-center gap-2.5">
           <Chip>
-            <Hex fill={onBasemap(PALETTE.outside, OUTSIDE_FILL_OPACITY)} stroke={OUTSIDE_EDGE} className="size-5" />
+            <Hex fill={outsideSwatch(scheme)} stroke={MAP_COLOURS[scheme].outsideEdge} className="size-5" />
           </Chip>
           {ca.legend.outside}
         </li>
