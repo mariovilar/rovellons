@@ -27,7 +27,7 @@ access: "subscription"
 - Fixed-effects non-linear regression (no random effects).
 
 ## Key results
-- §3.2: `Lactarius = exp(−3.309 + 0.008·P_autumn + 0.106·T_autumn + 0.653·ln(Hdom) − 0.018·G)`
+- §3.2: \(\text{Lactarius} = \exp(-3.309 + 0.008\cdot P_\text{autumn} + 0.106\cdot T_\text{autumn} + 0.653\cdot\ln(\text{Hdom}) - 0.018\cdot G)\)
   - P_autumn = Aug+Sep+Oct precipitation (mm); T_autumn = sum of monthly mean temperatures Sep+Oct+Nov (°C); Hdom dominant height (m); G basal area (m²/ha).
   - **R² 0.261, RMSE 25.75 kg/ha/yr.** Mean ≈9 kg/ha/yr; good years >100.
 - Optimum dominant height 13–14 m (≈45 yr at site index 23).

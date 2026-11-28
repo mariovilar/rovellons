@@ -26,8 +26,8 @@
 
 | Term | Variables (from the [weekly table](../data/weekly-table.md)) |
 |---|---|
-| Unpenalised linear | `p_28d` + √`p_28d` (rain, 28 days; hump form from H3a). Originally a smooth of `p_28d` |
-| Unpenalised linear | `p_oct` + √`p_oct` in weeks starting November–December, 0 otherwise (October rain; from H3b). Originally absent |
+| Unpenalised linear | \(\texttt{p\_28d} + \sqrt{\texttt{p\_28d}}\) (rain, 28 days; hump form from H3a). Originally a smooth of `p_28d` |
+| Unpenalised linear | \(\texttt{p\_oct} + \sqrt{\texttt{p\_oct}}\) in weeks starting November–December, 0 otherwise (October rain; from H3b). Originally absent |
 | Smooth | `wet_28d` (rain days, 28 days) |
 | Smooth | `p_season` (rain since 1 August) |
 | Smooth | `tmax_14d`, `tmin_14d` (one smooth each) |
@@ -71,13 +71,13 @@ The owner approved two changes to M1's terms after the pre-registered H3 tests (
 
 | Fact (2026-11-05, training seasons) | Evidence |
 |---|---|
-| The hump form P + √P of the 28-day rain beats the linear and log forms (8 and 9 of 10 spatial folds) and ties the spline (5 of 10). Within the data it is mostly saturating, with an optimum of ≈136 mm | H3a `[DATA]` |
-| In weeks starting November–December, October rain as P + √P improves spatial-CV deviance by 1.2% (0.3532 → 0.3490). Its shape is a U with a minimum at ≈106 mm, not the published hump | H3b `[DATA]` |
+| The hump form \(P + \sqrt{P}\) of the 28-day rain beats the linear and log forms (8 and 9 of 10 spatial folds) and ties the spline (5 of 10). Within the data it is mostly saturating, with an optimum of ≈136 mm | H3a `[DATA]` |
+| In weeks starting November–December, October rain as \(P + \sqrt{P}\) improves spatial-CV deviance by 1.2% (0.3532 → 0.3490). Its shape is a U with a minimum at ≈106 mm, not the published hump | H3b `[DATA]` |
 
 Decision:
 
-1. Replace `s(p_28d)` with unpenalised `p_28d` + √`p_28d`.
-2. Add unpenalised `p_oct` + √`p_oct`, active in weeks starting November–December and 0 otherwise.
+1. Replace `s(p_28d)` with unpenalised \(\texttt{p\_28d} + \sqrt{\texttt{p\_28d}}\).
+2. Add unpenalised \(\texttt{p\_oct} + \sqrt{\texttt{p\_oct}}\), active in weeks starting November–December and 0 otherwise.
 
 The penalties are retuned with the same grid. Every test nested on M1 (H1, H2, H3, H14) and the `mgcv` check are rerun on the new definition. Their texts state the current results.
 

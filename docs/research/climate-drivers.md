@@ -7,7 +7,7 @@
 ### Catalan studies
 
 **[@bonet2012foreco](../literature/notes/bonet2012foreco.md)** — Poblet, *P. pinaster*; the only Catalan *Lactarius* model with thinning and rain together (§3) `[PR-FT, LAC]`.
-- Fitted model: *Lactarius* = exp(0.480 − 0.0932·G_rem + 0.874·ln G_rem + 0.0282·P_Aug+Sep).
+- Fitted model: *Lactarius* = \(\exp(0.480 - 0.0932\cdot G_\text{rem} + 0.874\cdot\ln G_\text{rem} + 0.0282\cdot P_\text{Aug+Sep})\).
 - Each extra 10 mm of August–September rain multiplies yield by **≈1.33** `[INF: e^0.282]`.
 - 2008 had the most August–November rain (306 mm) but the lowest yield (3.7 kg/ha), because August–September rain was the lowest (67 mm). `[INF]` The early window matters more than the late one. Caveat: only 3 years, and 2008 had 15 unthinned plots.
 
@@ -20,7 +20,7 @@
 | Occurrence, soil-moisture-based | AUC 0.93 | (SM_Sep + SM_Oct) **+6.847** (1.217); Tmax Oct **−0.624** (0.151); Tmin Nov +0.784 (0.204) |
 | Conditional yield, soil-moisture-based | RMSD 69.7 | log SM_Oct +1.859; Tmax Oct −0.285; Tmax Nov **+4.839** (1.661) |
 
-- The October-rain hump peaks at √P* = 1.006/(2·0.045), i.e. **P_Oct ≈ 125 mm**; above that, predicted yield falls `[INF]`. Domain: Poblet 2008–2015.
+- The October-rain hump peaks at \(\sqrt{P^*} = 1.006/(2\cdot 0.045)\), i.e. **P_Oct ≈ 125 mm**; above that, predicted yield falls `[INF]`. Domain: Poblet 2008–2015.
 - The +4.839 for November Tmax is disproportionate and sits next to a negative October Tmax: likely collinearity or overfitting with 8 years. Do not reuse as an effect size.
 - Authors: in all models precipitation acts **with a one-month lag**, and the number of rainy days is often more significant than accumulated rain (§4.2).
 - Total and edible groups show the same pattern (Tables S1–S2) `[PR-SUPP, AGR]`: September rain/rainy days (+), September–October Tmax (−), November–December Tmin (+).
@@ -42,7 +42,7 @@
 
 | Species / group | Climate variable | R² |
 |---|---|---|
-| *L. deliciosus* (LAC) | October rain, exp(−4.861 + 0.0679·P_Oct) | 0.27 |
+| *L. deliciosus* (LAC) | October rain, \(\exp(-4.861 + 0.0679\cdot P_\text{Oct})\) | 0.27 |
 | *L. sanguifluus* (LAC) | September water surplus | 0.22 |
 | Total production (AGR) | Sep–Oct P−PET + August soil Tmin | **0.66** |
 
@@ -57,7 +57,7 @@ The authors note that **both *Lactarius* species depend more on stand than on cl
 - "OR 1.275 per 10 mm" and "onset near 100 mm" (cited in v1) come from the **thesis** ([MEDfOR thesis](https://www.medfor.eu/sites/default/files/editor/zelalem_mengiste_medfor_thesis_final.pdf), key `taye2014msc`) `[THESIS]`, not the published paper.
 
 **[@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)** — Pinar Grande, *P. sylvestris* on acid soils, 18 plots, 1995–2009 (§3.2) `[PR-FT, LAC]`.
-- *Lactarius* = exp(−3.309 + 0.008·P_Aug–Oct + 0.106·ΣT_Sep–Nov + 0.653·ln H_dom − 0.018·G); **R² 0.261**, RMSE 25.75 kg/ha/yr.
+- *Lactarius* = \(\exp(-3.309 + 0.008\cdot P_\text{Aug--Oct} + 0.106\cdot\sum T_\text{Sep--Nov} + 0.653\cdot\ln H_\text{dom} - 0.018\cdot G)\); **R² 0.261**, RMSE 25.75 kg/ha/yr.
 - In this continental site the authors judge autumn temperature more influential than rain: a minimum rain amount first, then favorable temperatures.
 
 **Olano et al. 2020** (key `olano2020agrformet`, [*Agric. For. Meteorol.* 288–289:108015](https://uvadoc.uva.es/bitstream/handle/10324/73839/Primary-productivity-and-climate-control-mushroom-_2020_Agricultural-and-For.pdf?sequence=1)) `[PR-FT, LAC]`: best climate model for *L. deliciosus* **R²adj 0.122**.

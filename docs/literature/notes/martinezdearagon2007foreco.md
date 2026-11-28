@@ -29,13 +29,13 @@ access: "subscription"
 ## Key results
 - County median total 29.4 kg/ha/yr; marketed edible 6.16. Best year 1999 (49.8), worst 2001 (4.1).
 - By pine (total): Ps 60.3 > Pn 25.1 > Ph 15.2 kg/ha. Marketed edible: Ps 22.8, Pn 7.8, Ph 5.3 (p < 0.02).
-- Total production: `exp(−5.781 + 0.024·(P−PET)_Sep+Oct + 0.526·Tmin_soil_Aug)`, R² 0.66.
-- Marketed edible: `exp(1.374 + 0.015·(P−PET)_Sep+Oct)`, R² 0.40 (Table 4).
+- Total production: \(\exp(-5.781 + 0.024\cdot(P-\text{PET})_\text{Sep+Oct} + 0.526\cdot\text{Tmin}_\text{soil, Aug})\), R² 0.66.
+- Marketed edible: \(\exp(1.374 + 0.015\cdot(P-\text{PET})_\text{Sep+Oct})\), R² 0.40 (Table 4).
 - Species-level (Tables 4–5):
-  - *L. deliciosus* = `exp(−4.861 + 0.0679·P_Oct)`, R² 0.27, p 0.014 (climate).
-  - *L. deliciosus* = `exp(−3.626 + 0.004·Altitude)`, R² 0.24, p 0.019 (stand).
-  - *L. sanguifluus* = `exp(−1.3 + 0.0223·EXC_Sep)` (September water excess), R² 0.22, p 0.027.
-  - *L. sanguifluus* = `exp(0.88 − 0.064·Age + 1.293·LAI)`, **R² 0.53**, p < 0.001.
+  - *L. deliciosus* = \(\exp(-4.861 + 0.0679\cdot P_\text{Oct})\), R² 0.27, p 0.014 (climate).
+  - *L. deliciosus* = \(\exp(-3.626 + 0.004\cdot\text{Altitude})\), R² 0.24, p 0.019 (stand).
+  - *L. sanguifluus* = \(\exp(-1.3 + 0.0223\cdot\text{EXC}_\text{Sep})\) (September water excess), R² 0.22, p 0.027.
+  - *L. sanguifluus* = \(\exp(0.88 - 0.064\cdot\text{Age} + 1.293\cdot\text{LAI})\), **R² 0.53**, p < 0.001.
   - §3.5: both *Lactarius* species were more strongly linked to stand factors than to climate.
 - Qualitative field observations (Discussion): onset after a ground-penetrating rain, continuing until freezing; a severe dry-wind event makes sporocarps disappear within days. Not tested.
 

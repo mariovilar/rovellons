@@ -31,7 +31,7 @@ access: "subscription"
 - Spearman: only Aug and Sep precipitation correlated positively with ECM yield; ECM occurrence with Aug, Sep, Oct precipitation. No significant correlation with monthly mean temperature.
 - Thinning: strong immediate positive effect in 2009–2010; plots thinned ~35% had the highest ECM production (§3.1). In heavily thinned plots the LW–ECM relation turned negative.
 - Lags: strongest raw ECM–LW correlation at lag 0; controlling for September precipitation, strongest at lag 2.
-- Table 2: ECM occurrence logit = 1.833 + 0.434·ln(IADFs+0.01), AUC 0.93. Conditional ECM yield model RMSD 96.15 kg/ha/yr (CF 1.358).
+- Table 2: ECM occurrence \(\operatorname{logit} = 1.833 + 0.434\cdot\ln(\text{IADFs}+0.01)\), AUC 0.93. Conditional ECM yield model RMSD 96.15 kg/ha/yr (CF 1.358).
 - IADFs frequency correlates with September precipitation (Fig. 3E): dendro predictors largely proxy late-summer rain.
 
 ## Relevance for the model

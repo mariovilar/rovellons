@@ -29,7 +29,7 @@ access: "subscription"
 ## Key results
 - Table 2: *Lactarius* mean 20.64 kg/ha/yr (SD 35.11, max 303.95); occurrence 0.46. pH mean 6.01 (SD 0.49), **range 5.09–6.96**; sand 76.8–93.8%; stand age 9–151 yr.
 - Table 3, occurrence: intercept −10.543; **ln(P_Aug+Sep+Oct) +3.249** (SE 1.085; boot CI 1.500–6.075); **pH −0.888** (SE 0.337; CI −1.591 to −0.209).
-  - +10% Aug–Oct rain → odds × 1.10^3.249 ≈ 1.36 [INF].
+  - +10% Aug–Oct rain → odds \(\times\, 1.10^{3.249} \approx 1.36\) [INF].
 - Conditional yield: intercept −1.307; **ln(P_Sep+Oct) +1.032** (SE 0.479); **ln(Age) −0.346** (SE 0.101); loamy sand +0.588, sandy loam +0.960 vs sand (sandy loam ≈ ×2.6 [INF]).
 - AUC occurrence 81–90% (bootstrap range). Year random effect = 25% of conditional-yield variance for *Lactarius*.
 - Temperature not significant in any model.

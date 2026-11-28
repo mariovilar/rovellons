@@ -27,10 +27,10 @@ access: "unknown"
 ## Key results
 - Table I: marketed *Lactarius* mean **7.9 kg/ha** (SD 21.6, max 104.5).
 - Eq. 11, marketed *Lactarius* (all coefficients p < 0.05):
-  `ln y = −0.192 + 1.016·lnG − 0.106·G + 1.489·cos(Asp) − 0.0151·Slo^1.5`
+  \(\ln y = -0.192 + 1.016\cdot\ln G - 0.106\cdot G + 1.489\cdot\cos(\text{Asp}) - 0.0151\cdot\text{Slo}^{1.5}\)
   - Snowdon CF **12.472** (very large → poor fit of the fixed part); variances: plot 0.527, year 0.847, residual 1.659 (Table II).
   - Fixed-effect optimum G* = 1.016/0.106 = **9.6 m²/ha** [INF].
-- Other groups: total `ln y = 0.981 + 2.483 lnG − 0.128 G + 0.934 cos(Asp) − 0.0135 Slo^1.5` (optimum ≈19.4 [INF]); marketed `−6.236 + 1.246 lnG − 0.0599 G + 0.00459 Alt` (optimum ≈20.8 [INF]); edible includes altitude.
+- Other groups: total \(\ln y = 0.981 + 2.483 \ln G - 0.128\, G + 0.934 \cos(\text{Asp}) - 0.0135\, \text{Slo}^{1.5}\) (optimum ≈19.4 [INF]); marketed \(-6.236 + 1.246 \ln G - 0.0599\, G + 0.00459\, \text{Alt}\) (optimum ≈20.8 [INF]); edible includes altitude.
 - **Altitude is not in the *Lactarius* model**; it is significant only for edible and marketed totals.
 - Year factor vs autumn rain (Table III, total): 1995 +0.006 (60.0 mm), 1996 +0.564 (72.6 mm), 1997 −0.571 (33.2 mm).
 

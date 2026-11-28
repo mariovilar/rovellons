@@ -29,9 +29,9 @@ access: "subscription"
 - Undisturbed plots: 3.55 mg mycelium/g soil (CI95 1.35–9.1), ≈1758 kg/ha fresh mycelium (≤30 cm).
 - *L. deliciosus* yield, undisturbed: 1.32 (2008), 1.52 (2009), 5.97 kg/ha (2010); mean **2.9 kg/ha/yr** (CI95 1.8–9.6).
 - Table 1 (undisturbed, n = 22):
-  - Spo09 = 0.84·Myc − 4.24; R² **0.88**, p < 0.0001.
-  - Spo10 = 1.92·Myc + 1.12; R² **0.73**, p < 0.0001 (next-year fruiting).
-  - Thinning: MycR = 879·TI − 519 (p 0.011, R² 0.45); SpoR09 vs TI p 0.045 (R² 0.31); SpoR10 vs TI p 0.338 (n.s.).
+  - \(\text{Spo09} = 0.84\cdot\text{Myc} - 4.24\); R² **0.88**, p < 0.0001.
+  - \(\text{Spo10} = 1.92\cdot\text{Myc} + 1.12\); R² **0.73**, p < 0.0001 (next-year fruiting).
+  - Thinning: \(\text{MycR} = 879\cdot\text{TI} - 519\) (p 0.011, R² 0.45); SpoR09 vs TI p 0.045 (R² 0.31); SpoR10 vs TI p 0.338 (n.s.).
   - TI = ratio of basal area removed to basal area left.
 
 ## Relevance for the model

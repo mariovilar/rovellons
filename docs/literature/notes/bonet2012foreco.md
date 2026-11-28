@@ -32,10 +32,10 @@ access: "subscription"
 - Thinned − unthinned mean difference: **90.6 kg/ha (2009), 53.6 kg/ha (2010)**; ANOVA F = 6.97, p = 0.0106 (§3).
 - Table 1 group mean yield: 3.7 kg/ha (2008), 58.8 (2009), 105.9 (2010).
 - Model (all terms p < 0.05; RSE 87.65):
-  `Lactarius = exp(0.48026 − 0.09318·G_removed + 0.87365·ln(G_removed) + 0.02819·P_Aug+Sep)`
+  \(\text{Lactarius} = \exp(0.48026 - 0.09318\cdot G_\text{removed} + 0.87365\cdot\ln(G_\text{removed}) + 0.02819\cdot P_\text{Aug+Sep})\)
   - Optimum removal ≈ 0.87365/0.09318 = **9.4 m²/ha** [INF]; the paper says "about 10 m²/ha".
   - Above ~35 m²/ha removed, the model predicts less than unthinned (paper text).
-  - Each +10 mm of Aug+Sep rain multiplies yield by e^0.2819 ≈ **1.33** [INF].
+  - Each +10 mm of Aug+Sep rain multiplies yield by \(e^{0.2819}\) ≈ **1.33** [INF].
 - Pre- or post-thinning basal area was not significant once removed basal area was included.
 - 2008 had the highest Aug–Nov rain (306 mm) but the lowest yield [INF: early window matters more; 3 years only, confounded with the thinning period].
 

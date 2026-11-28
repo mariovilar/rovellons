@@ -28,7 +28,7 @@ access: "subscription"
 ## Key results
 - Mycorrhizal productivity 57.40 ± 46.41 kg/ha/yr (0.23–146.22); CV 79.7% (p. 3502).
 - Season (mycorrhizal): start week 41.7 ± 0.5, end 48 ± 0.5, length 6.3 ± 0.6 weeks (Fig. 3).
-- Table 1: mycorrhizal productivity = −23546.7 + 507.0·(September P) + 3000.9·(March Tmean); September P P < 0.001, March Tmean P = 0.071.
+- Table 1: \(\text{mycorrhizal productivity} = -23546.7 + 507.0\cdot(\text{September } P) + 3000.9\cdot(\text{March Tmean})\); September P P < 0.001, March Tmean P = 0.071.
 - Table 2: September water balance (P−ETo) 460.4 ± 95.6 (P < 0.001) + March Tmean, r² = 0.74.
 - Rainfall and water-balance predictions correlate r² = 0.96 over 1997–2011.
 - **No lagged (inter-annual) effect**: first/second-order autocorrelation of series and residuals not significant (p. 3505).

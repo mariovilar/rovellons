@@ -31,7 +31,7 @@ access: "open (web documentation; package licence GPL >= 2)"
     - The book writes "PO_p = 1 if POP_p < POP_crit", the reverse of Thornton (≥). The package behaves as Thornton: on its example data, the rule ≥ matches its occurrence on 88.8% of point-days, and < on 11.2% (`rovellons evaluate interp-check`, 2026-11-06) `[DATA]`. The book has a misprint.
 - **Precipitation amount:**
     - Regression of (P₁ − P₂)/(P₁ + P₂) on elevation difference, using a second weight set W_r (`alpha_PrecipitationAmount`, `N_PrecipitationAmount`) and a 5-day temporal window.
-    - Prediction: Pp = Σ W_o,i·**Pᵢ**·POᵢ·(1 + f)/(1 − f) / Σ W_o,i·POᵢ, with |f| capped at f_max (§3.5). This confirms the Pᵢ missing from Thornton's printed Eq. 4.
+    - Prediction: \(P_p = \sum W_{o,i}\cdot\mathbf{P_i}\cdot PO_i\cdot(1 + f)/(1 - f) / \sum W_{o,i}\cdot PO_i\), with |f| capped at f_max (§3.5). This confirms the Pᵢ missing from Thornton's printed Eq. 4.
 - **Topography:** precipitation uses elevation only; slope and aspect enter only the radiation calculation.
 
 ## Default parameters (`defaultInterpolationParams`, version 2.2.8)

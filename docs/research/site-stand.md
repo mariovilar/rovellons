@@ -48,11 +48,11 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 
 | Study | Group | Form | Optimum |
 |---|---|---|---|
-| [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md), *P. sylvestris*, central Pyrenees (Eq. 11) | Marketed *Lactarius* (LAC) | ln y = −0.192 + 1.016 lnG − 0.106 G + 1.489 cos(aspect) − 0.0151 slope^1.5 | **≈9.6 m²/ha** `[INF: 1.016/0.106]` |
-| [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) | Total / marketed (AGR) | lnG − G | ≈19.4 / ≈20.8 m²/ha |
-| [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md), *P. sylvestris*, *P. nigra*, *P. halepensis* (Table 2) | Marketed (AGR) | +2.635 lnG − 1.338 √G | **≈15.5 m²/ha** `[INF]`; paper says 10–20 (Results) and 15–20 (abstract), linked to the basal-area growth peak (20–40 years) |
+| [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md), *P. sylvestris*, central Pyrenees (Eq. 11) | Marketed *Lactarius* (LAC) | \(\ln y = -0.192 + 1.016 \ln G - 0.106\, G + 1.489 \cos(\text{aspect}) - 0.0151\, \text{slope}^{1.5}\) | **≈9.6 m²/ha** `[INF: 1.016/0.106]` |
+| [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) | Total / marketed (AGR) | \(\ln G - G\) | ≈19.4 / ≈20.8 m²/ha |
+| [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md), *P. sylvestris*, *P. nigra*, *P. halepensis* (Table 2) | Marketed (AGR) | \(+2.635 \ln G - 1.338 \sqrt{G}\) | **≈15.5 m²/ha** `[INF]`; paper says 10–20 (Results) and 15–20 (abstract), linked to the basal-area growth peak (20–40 years) |
 | [@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md), *P. sylvestris*, Soria | *Lactarius* (LAC) | **Linear negative** (−0.018 per m²/ha) | No optimum; high yields over a wide range |
-| [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), Catalonia | Marketed, 19 spp. (AGR) | β1·lnG + β2·√G; β2 = −0.846 (occurrence), β6 = −0.913 (yield) | **≈22 m²/ha** (occurrence), **≈16 m²/ha** (yield), fixed effects `[INF: √G* = −2β1/β2 (occurrence), −2β5/β6 (yield)]`; by forest type the paper gives 10–15 (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) |
+| [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), Catalonia | Marketed, 19 spp. (AGR) | \(\beta_1\cdot\ln G + \beta_2\cdot\sqrt{G}\); β2 = −0.846 (occurrence), β6 = −0.913 (yield) | **≈22 m²/ha** (occurrence), **≈16 m²/ha** (yield), fixed effects `[INF: √G* = −2β1/β2 (occurrence), −2β5/β6 (yield)]`; by forest type the paper gives 10–15 (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) |
 | [@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md), *P. pinaster*, Soria | Production | Spearman correlation n.s. | — |
 
 - [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) warn that basal area correlates with site index, age and tree size; effects cannot be separated.
@@ -78,10 +78,10 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 ### Stand age and dominant height: mixed
 
 - **Young stands.** Almazán: *L. deliciosus* **7.0 kg/ha/yr** on average and **18.9 kg/ha/yr in 11–20-year stands**, vs 3.1 at 0–10 years and 2.4–6.7 in older classes ([@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md), Table 3) `[PR-FT, LAC]`. Post-hoc tests support the difference only against 0–10 and 41–60 years, not "all others" as the discussion claims.
-- Yield scales with age^−0.346 ([@taye2016funeco](../literature/notes/taye2016funeco.md)) `[PR-FT, LAC]`.
+- Yield scales with \(\text{age}^{-0.346}\) ([@taye2016funeco](../literature/notes/taye2016funeco.md)) `[PR-FT, LAC]`.
 - Optimum dominant height 13–14 m, ≈45 years ([@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)) `[PR-FT, LAC]`.
 - Pyrenees: no significant age preference; *Lactarius* in all age classes from 5 to 84 years ([@bonet2004foreco](../literature/notes/bonet2004foreco.md), §3.3) `[PR-FT, LAC]`.
-- *L. sanguifluus* = exp(0.88 − 0.064·age + 1.293·LAI), R² 0.53, the strongest relation in [@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md): younger stands with more foliage `[PR-FT, LAC]`.
+- *L. sanguifluus* = \(\exp(0.88 - 0.064\cdot\text{age} + 1.293\cdot\text{LAI})\), R² 0.53, the strongest relation in [@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md): younger stands with more foliage `[PR-FT, LAC]`.
 
 ## 3. Clear-cuts and fire
 
@@ -100,8 +100,8 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 **Altitude — a proxy.**
 - **Not in** the *Lactarius* model of [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) (the abstract overgeneralizes).
 - [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md): ln(altitude) +3.956 for marketed, range 530–1,528 m; authors warn it cannot be generalized and probably acts via water availability `[PR-FT, AGR]`. `[INF]` With the fixed part, 500 → 1,500 m multiplies marketed yield by ≈77 — not credible to extrapolate.
-- *L. deliciosus* = exp(−3.626 + 0.004·altitude), R² 0.24, cross-sectional, n≈22 ([@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md)) `[PR-FT, LAC]`.
-- [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md): marketed hump in altitude, 0.575·√Alt − 0.009·Alt, optimum ≈1,020 m with fixed effects `[INF]`; positive in *P. halepensis*, humped in *P. sylvestris* and *P. nigra*, explained by more rain with altitude and frost at the upper limit `[PR-FT, AGR]`.
+- *L. deliciosus* = \(\exp(-3.626 + 0.004\cdot\text{altitude})\), R² 0.24, cross-sectional, n≈22 ([@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md)) `[PR-FT, LAC]`.
+- [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md): marketed hump in altitude, \(0.575\cdot\sqrt{\text{Alt}} - 0.009\cdot\text{Alt}\), optimum ≈1,020 m with fixed effects `[INF]`; positive in *P. halepensis*, humped in *P. sylvestris* and *P. nigra*, explained by more rain with altitude and frost at the upper limit `[PR-FT, AGR]`.
 - Alday 2017 *Sci. Rep.*: no overall altitude effect in *P. sylvestris*, but interannual variability increases with it `[PR-FT, AGR]`.
 - `[INF]` If climate is already in the model, altitude adds little.
 

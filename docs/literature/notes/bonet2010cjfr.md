@@ -28,10 +28,10 @@ access: "subscription"
 ## Key results
 - Table 1 means: marketed 16.7 kg/ha/yr (SD 33.0, max 211.7); total 68.7; edible 40.0. G mean 21.8 (1–57).
 - Marketed model (Table 2): β0 −28.362; lnG +2.635; √G −1.338; ln(Ele) +3.956; ln(Slo+1)·cos(Asp) +0.219 (**p = 0.0987, n.s.**).
-  - Optimum √G* = −2β1/β2 → G* ≈ **15.5 m²/ha** [INF] (paper: 10–20 in Results, 15–20 in Abstract).
+  - Optimum \(\sqrt{G^*} = -2\beta_1/\beta_2\) → G* ≈ **15.5 m²/ha** [INF] (paper: 10–20 in Results, 15–20 in Abstract).
   - Variances: plot 1.882, year 2.179, residual 4.464. Snowdon CF 4.665 (fixed part).
 - Plot factor (Table 3, marketed): planted −0.985, Slo^1.5 −0.008, *P. sylvestris* +1.628 (R² 0.243). Natural stands > plantations; *P. sylvestris* > *P. nigra*/*P. halepensis*.
-- Year factor: `u_j = −21.490 + 4.025·ln(AutumnRain_Aug–Nov)`, R² 0.756 (marketed), **n = 8 years**.
+- Year factor: \(u_j = -21.490 + 4.025\cdot\ln(\text{AutumnRain}_\text{Aug--Nov})\), R² 0.756 (marketed), **n = 8 years**.
 - Text: total production rises >10× from 500 to 1500 m (Fig. 3).
 
 ## Relevance for the model

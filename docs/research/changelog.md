@@ -2,6 +2,10 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 28 November — formulas
+
+- **Changed: formulas are typeset with self-hosted KaTeX.** The model equations and functional forms in the synthesis, modeling, ADR, study and literature-note pages were plain Unicode text; they are now LaTeX (`\( … \)` inline, `\[ … \]` display), rendered by KaTeX served from the docs site itself (`web/scripts/build-docs.sh`), not from a CDN. No number changed: a numeric-token check over every changed page found the same numbers before and after `[INF]`. Evidence labels such as `[INF: √G* = −2β1/β2]`, coefficient lists and single values stay as text.
+
 ## 27 November — first cloud run
 
 - **Added: the first cloud run, recorded.** [ADR-0022](../adr/0022-cloud-hosting.md) and [ADR-0023](../adr/0023-live-operation.md) (both still Proposed) gained a "First cloud run (2026-11-26/27)" section each: rebuild ≈ 95 min and peak 5.22 GB, the R2 sizes, the update job time, the live archive seeding, the launch URL checks, the failure path and the overlap check `[DATA]` (runs 45906572087, 46038032856, 46044971415, 46045543484, 46045547635). The XEMA terms are in [sources](../data/sources.md) (commit 49f9686).

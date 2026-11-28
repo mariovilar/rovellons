@@ -29,7 +29,7 @@ Tests of register entries ([hypotheses](hypotheses.md)) built as models nested o
 ### Specification (pre-registered 2026-11-05)
 
 - **Rows:** cell-weeks whose week starts October–December. September has closed, so `p_sep` is the full September total.
-- **Model M1-H14:** M1 plus an unpenalised step term β · 1[`p_sep` ≥ *b*].
+- **Model M1-H14:** M1 plus an unpenalised step term \(\beta \cdot 1[\texttt{p\_sep} \ge b]\).
 - **Breakpoint:**
     - *b* is profiled over 20, 30, …, 200 mm; b̂ is the value with the lowest deviance.
     - **Profile interval:** every *b* whose deviance is within 3.84 of the minimum. This is approximate, because breakpoints violate the regularity the χ² rule assumes.
@@ -60,8 +60,8 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
 | Form | Term(s) | Literature analogue |
 |---|---|---|
 | linear | `p_28d` | exponential in mm: yield ×1.33 per +10 mm Aug+Sep [@bonet2012foreco](../literature/notes/bonet2012foreco.md) `[PR-FT]` |
-| log | log(1 + `p_28d`) | ln P in occurrence [@taye2016funeco](../literature/notes/taye2016funeco.md), [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md) `[PR-FT]` |
-| hump | `p_28d` + √`p_28d` | −0.045·P + 1.006·√P for October rain [@karavani2018agrformet](../literature/notes/karavani2018agrformet.md) `[PR-SUPP]` |
+| log | \(\log(1 + \texttt{p\_28d})\) | ln P in occurrence [@taye2016funeco](../literature/notes/taye2016funeco.md), [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md) `[PR-FT]` |
+| hump | \(\texttt{p\_28d} + \sqrt{\texttt{p\_28d}}\) | \(-0.045\cdot P + 1.006\cdot\sqrt{P}\) for October rain [@karavani2018agrformet](../literature/notes/karavani2018agrformet.md) `[PR-SUPP]` |
 | spline | `s(p_28d)` (M1 itself) | flexible reference |
 
 - The literature forms concern seasonal sums (Aug–Sep, Aug–Oct, October). Applying them to the 28-day rolling sum is our analogue, not a replication `[INF]`.
@@ -75,14 +75,14 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
 #### H3b: the October hump (optimum ≈125 mm)
 
 - **Rows:** training cell-weeks with effort, weeks starting November–December. October has closed, so `p_oct` is the full October total. 1,632 rows, 81 with a presence.
-- **Model:** M1 plus unpenalised β₁·`p_oct` + β₂·√`p_oct`. The hump's optimum is P* = (β₂ / (2·|β₁|))², with a delta-method 95% interval.
+- **Model:** M1 plus unpenalised \(\beta_1\cdot\texttt{p\_oct} + \beta_2\cdot\sqrt{\texttt{p\_oct}}\). The hump's optimum is \(P^* = (\beta_2 / (2\cdot|\beta_1|))^2\), with a delta-method 95% interval.
 - **Preconditions:**
     - at least 30 presence cell-weeks (81: met);
     - the 90th percentile of `p_oct` ≥ 175 mm, so there are data beyond the claimed optimum (220 mm: met).
 - **Decision:**
-    - **Supported:** β₁ < 0 and β₂ > 0, both intervals excluding 0; P* inside the 10th–90th percentile of `p_oct` (39–220 mm); and P*'s interval overlaps 75–175 mm and is at most 150 mm wide.
+    - **Supported:** \(\beta_1 < 0\) and \(\beta_2 > 0\), both intervals excluding 0; P* inside the 10th–90th percentile of `p_oct` (39–220 mm); and P*'s interval overlaps 75–175 mm and is at most 150 mm wide.
     - **Not supported as stated:** a clear hump (as above), but P*'s interval excludes 75–175 mm. The location is reported.
-    - **Not supported:** the fitted effect still rises beyond 125 mm. That is, the contrast f(220 mm) − f(125 mm), with f = β₁·P + β₂·√P, has an interval whose lower bound is > 0.
+    - **Not supported:** the fitted effect still rises beyond 125 mm. That is, the contrast \(f(220\text{ mm}) - f(125\text{ mm})\), with \(f = \beta_1\cdot P + \beta_2\cdot\sqrt{P}\), has an interval whose lower bound is > 0.
     - **Inconclusive:** any other outcome, including no clear curvature.
 - **Also reported, not used in the decisions:** spatial-CV deviance (November–December) of the H3b model vs M1 on the same rows. The decision does not use it, because a hump can be real without improving prediction at this sample size `[INF]`.
 
@@ -131,8 +131,8 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
 
 - **Rows:** training cell-weeks with effort, weeks starting October–December, with a defined `tmax_octnov` (mean daily Tmax since 1 October, up to the cutoff). 3,306 rows, 187 with a presence.
 - **Temperature quantity: the anomaly `A`** = `tmax_octnov` minus the cell's mean `tmax_octnov` for the same ISO week over the training seasons (weather only). An anomaly separates "a warmer autumn than usual here" from "a warm place". `clim_tmax` already carries the latter.
-- **Model M1-H4:** M1 plus unpenalised β_a·A + β_b·A·(`clim_tmax` − 21.32).
-- **Slopes:** s(c) = 1.3·(β_a + β_b·(c − 21.32)) is the effect of a +1 s.d. (1.3 K) warmer autumn in cells with climate c, logit scale, with a 95% interval.
+- **Model M1-H4:** M1 plus unpenalised \(\beta_a\cdot A + \beta_b\cdot A\cdot(\texttt{clim\_tmax} - 21.32)\).
+- **Slopes:** \(s(c) = 1.3\cdot(\beta_a + \beta_b\cdot(c - 21.32))\) is the effect of a +1 s.d. (1.3 K) warmer autumn in cells with climate c, logit scale, with a 95% interval.
     - Cold cells: s_cold at c = 17.52 °C.
     - Warm cells: s_warm at c = 22.60 °C.
     - Their difference: Δ = s_warm − s_cold.
@@ -167,12 +167,12 @@ H3 asks which published form of the rain effect fits our data ([hypotheses](hypo
 
 **Model:** a binomial GLM of the share (`n_pres_obsdays` of `n_bg_obsdays`), unpenalised, fitted by IRLS:
 
-logit p = β₀ + β₁t + β₂t² + β_E·E + β_C·C + β_EE·E² + β_CC·C² + β_EC·E·C + γ_E·t·E + γ_C·t·C
+\[ \operatorname{logit} p = \beta_0 + \beta_1 t + \beta_2 t^2 + \beta_E\cdot E + \beta_C\cdot C + \beta_{EE}\cdot E^2 + \beta_{CC}\cdot C^2 + \beta_{EC}\cdot E\cdot C + \gamma_E\cdot t\cdot E + \gamma_C\cdot t\cdot C \]
 
-- **Peak week:** with β₂ < 0 the share is a hump in t, peaking at μ(E, C) = −(β₁ + γ_E·E + γ_C·C) / (2β₂).
+- **Peak week:** with \(\beta_2 < 0\) the share is a hump in t, peaking at \(\mu(E, C) = -(\beta_1 + \gamma_E\cdot E + \gamma_C\cdot C) / (2\beta_2)\).
 - **Shape assumption `[INF]`:** the width is the same at every site, so the onset moves with the peak. Onset is not tested on its own.
 
-**Primary quantity:** Δ = μ(low coastal) − μ(high inland), in weeks.
+**Primary quantity:** \(\Delta = \mu(\text{low coastal}) - \mu(\text{high inland})\), in weeks.
 
 - **Low coastal:** the 10th percentile of E and the 10th percentile of C.
 - **High inland:** the 90th percentiles of both.
@@ -183,7 +183,7 @@ logit p = β₀ + β₁t + β₂t² + β_E·E + β_C·C + β_EE·E² + β_CC·C�
 
 **Decision** (margin: 1 week):
 
-- **Inconclusive** if β₂ ≥ 0 in the full fit, or in more than 2.5% of the resamples: there is no hump to place a peak on.
+- **Inconclusive** if \(\beta_2 \ge 0\) in the full fit, or in more than 2.5% of the resamples: there is no hump to place a peak on.
 - **Not supported** if the upper bound of Δ is below 1 week, so a delay of ≥ 1 week at low coastal sites is excluded.
 - **Supported**, otherwise, if the lower bound of Δ is above 0.
 - **Inconclusive** in any other case.
@@ -241,12 +241,12 @@ logit p = β₀ + β₁t + β₂t² + β_E·E + β_C·C + β_EE·E² + β_CC·C�
 
 **Model:** H5's binomial GLM of the share, fitted by IRLS, plus three terms:
 
-logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β_NE·N·E + β_Nt·N·t
+\[ \operatorname{logit} p = [\text{H5 terms: } 1, t, t^2, E, C, E^2, C^2, E\cdot C, t\cdot E, t\cdot C] + \beta_N\cdot N + \beta_{NE}\cdot N\cdot E + \beta_{Nt}\cdot N\cdot t \]
 
-- **North contrast** ν(E, t) = ΔN·(β_N + β_NE·E + β_Nt·t), with ΔN = N₉₀ − N₁₀: the logit change from a cell at the 10th to one at the 90th percentile of N, at elevation E and week t.
-- **H8a, altitude:** D_E = ν(E₉₀, t) − ν(E₁₀, t) = ΔN·β_NE·(E₉₀ − E₁₀). It is the same for every t.
-- **H8b, season:** D_t = ν(E, t_late) − ν(E, t_early) = ΔN·β_Nt·(t_late − t_early).
-    - t_early = 45/7 (Monday ≈ 15 September); t_late = 106/7 (≈ 15 November).
+- **North contrast** \(\nu(E, t) = \Delta N\cdot(\beta_N + \beta_{NE}\cdot E + \beta_{Nt}\cdot t)\), with \(\Delta N = N_{90} - N_{10}\): the logit change from a cell at the 10th to one at the 90th percentile of N, at elevation E and week t.
+- **H8a, altitude:** \(D_E = \nu(E_{90}, t) - \nu(E_{10}, t) = \Delta N\cdot\beta_{NE}\cdot(E_{90} - E_{10})\). It is the same for every t.
+- **H8b, season:** \(D_t = \nu(E, t_\text{late}) - \nu(E, t_\text{early}) = \Delta N\cdot\beta_{Nt}\cdot(t_\text{late} - t_\text{early})\).
+    - \(t_\text{early} = 45/7\) (Monday ≈ 15 September); \(t_\text{late} = 106/7\) (≈ 15 November).
     - Together they span the bulk of the presences (September 75, October 107, November 67).
 - **Percentiles** of N and E are taken over the distinct cells in the rows, as in H5.
 
@@ -272,7 +272,7 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β
 
 **Also reported (no verdict):**
 
-- ν at the four corners (E₁₀ or E₉₀ × t_early or t_late) and at the middle (median E, t = 75.5/7, ≈ 15 October), with bootstrap intervals. The middle one answers whether there is any north-facing effect on average.
+- ν at the four corners (E₁₀ or E₉₀ × t_early or t_late) and at the middle (median E, \(t = 75.5/7\), ≈ 15 October), with bootstrap intervals. The middle one answers whether there is any north-facing effect on average.
 - **Sensitivity on the M1 base:** M1 plus unpenalised linear E, N, N·E and N·t.
     - Reported: D_E and D_t with model-based intervals, flagged as too narrow.
     - Also reported: spatial-CV deviance (September–December) against M1, with folds won.
@@ -332,7 +332,7 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β
 
 **Rows:** training cell-weeks with fungal effort, seasons 2001–2022, with A defined. Both models are fitted on all the weeks of these rows and scored on weeks starting September–December.
 
-**Model M1-H6:** M1 with its tuned penalties, plus an unpenalised linear term β_A·A. M1 is refitted on the same rows for the comparison.
+**Model M1-H6:** M1 with its tuned penalties, plus an unpenalised linear term \(\beta_A\cdot A\). M1 is refitted on the same rows for the comparison.
 
 **Scores:**
 
@@ -378,7 +378,7 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β
 
 - **On the same Pyrenean plots,** the *Lactarius* yield model peaks at a basal area of ≈9.6 m²/ha, the total-mushroom model at ≈19.4 m²/ha ([@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) `[PR-FT]`, Eq. 11; optima from the coefficients). Other optima for broader groups lie at ≈15–22 m²/ha ([site and stand](../research/site-stand.md)).
 - **Our response is a share** of fungal records (ADR-0015). If rovellons peak at lower basal area than fungi as a whole, the share falls as basal area rises. That is the form the owner chose for H7 (2026-11-08, [ADR-0019](../adr/0019-h7-basal-area.md)).
-- **Size of the prediction.** Subtracting Bonet's total model from the *Lactarius* one gives −1.467 ln G + 0.022 G. That falls with G up to ≈67 m²/ha. Between the 10th and 90th percentiles of our cells (below), it amounts to a log-ratio of yields of about −0.65. A log-ratio of yields is only a rough scale for the logit of a small share.
+- **Size of the prediction.** Subtracting Bonet's total model from the *Lactarius* one gives \(-1.467 \ln G + 0.022\, G\). That falls with G up to ≈67 m²/ha. Between the 10th and 90th percentiles of our cells (below), it amounts to a log-ratio of yields of about −0.65. A log-ratio of yields is only a rough scale for the logit of a small share.
 
 **What had been seen before this was written** `[DATA]`, from `h3r7_basal_area.parquet`, the elevation table and the H7 rows (2026-11-08). Only covariates and counts were examined; G was never set against the response.
 
@@ -404,9 +404,9 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + β_N·N + β
 
 **Model:** H5's binomial GLM of the share, fitted by IRLS, plus two terms in the form of the literature:
 
-logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b₁·ln G + b₂·G
+\[ \operatorname{logit} p = [\text{H5 terms: } 1, t, t^2, E, C, E^2, C^2, E\cdot C, t\cdot E, t\cdot C] + b_1\cdot\ln G + b_2\cdot G \]
 
-- **Contrast** D = logit p(G₉₀) − logit p(G₁₀) = b₁·ln(G₉₀/G₁₀) + b₂·(G₉₀ − G₁₀). G₁₀ and G₉₀ are the 10th and 90th percentiles of G over the distinct cells in the rows.
+- **Contrast** \(D = \operatorname{logit} p(G_{90}) - \operatorname{logit} p(G_{10}) = b_1\cdot\ln(G_{90}/G_{10}) + b_2\cdot(G_{90} - G_{10})\). G₁₀ and G₉₀ are the 10th and 90th percentiles of G over the distinct cells in the rows.
 - D is the same at every week and site, because G has no interactions.
 - **Conditioning on site:** the H5 terms in E and C carry elevation and distance to the coast, so D compares cells at the same E and C.
 
@@ -473,9 +473,9 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b₁·ln G +
 
 **Model:** H5's binomial GLM of the share, fitted by IRLS, plus two terms:
 
-logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b_S·S + b_K·K
+\[ \operatorname{logit} p = [\text{H5 terms: } 1, t, t^2, E, C, E^2, C^2, E\cdot C, t\cdot E, t\cdot C] + b_S\cdot S + b_K\cdot K \]
 
-- **Contrast** D = b_S − b_K: the logit difference between a cell whose forest lies wholly over siliceous rock and one wholly over carbonate rock, at the same week, elevation and distance to the coast.
+- **Contrast** \(D = b_S - b_K\): the logit difference between a cell whose forest lies wholly over siliceous rock and one wholly over carbonate rock, at the same week, elevation and distance to the coast.
 
 **Interval:** a cluster bootstrap over H3 res-5 blocks: 2,000 resamples, seed 0, percentile 95% interval. If more than 2.5% of the resamples fail to converge, the decision is inconclusive.
 
@@ -545,10 +545,10 @@ logit p = [H5 terms: 1, t, t², E, C, E², C², E·C, t·E, t·C] + b_S·S + b_K
 
 **Model M1-H11:** M1 with its tuned penalties, refitted on these rows, plus three unpenalised linear terms:
 
-logit p = [M1] + b_D·`dwi_7d` + b_C·cos θ + b_S·sin θ
+\[ \operatorname{logit} p = [\text{M1}] + b_D\cdot\texttt{dwi\_7d} + b_C\cdot\cos\theta + b_S\cdot\sin\theta \]
 
-- **H11a:** D_a = b_D·(DWI₉₀ − DWI₁₀) = b_D·(5.19 − 1.08). It is the logit change from a calm week before to a dry, windy one, at equal rain and temperature.
-- **H11b:** D_b = logit p(full moon) − logit p(new moon) = −2·b_C.
+- **H11a:** \(D_a = b_D\cdot(\text{DWI}_{90} - \text{DWI}_{10}) = b_D\cdot(5.19 - 1.08)\). It is the logit change from a calm week before to a dry, windy one, at equal rain and temperature.
+- **H11b:** \(D_b = \operatorname{logit} p(\text{full moon}) - \operatorname{logit} p(\text{new moon}) = -2\cdot b_C\).
 
 **Intervals:** a cluster bootstrap over weeks, because all cells of a week share its weather.
 
@@ -569,7 +569,7 @@ logit p = [M1] + b_D·`dwi_7d` + b_C·cos θ + b_S·sin θ
 
 **Also reported (no verdict):**
 
-- 2·b_S, the first-quarter vs last-quarter contrast, with its interval.
+- \(2\cdot b_S\), the first-quarter vs last-quarter contrast, with its interval.
 - Spatial-CV deviance (September–December) of M1-H11 against M1, with folds won.
 - No test-season run of the index is planned: nothing about it and the response had been seen. The binary episode has its own test-season run (next section).
 
@@ -588,7 +588,7 @@ Run **once**, at the final evaluation, on the test seasons (weeks whose Monday f
 - **Episode** (`ep90_7d`): one or more of the 7 days before the week had both daily max VPD and daily mean wind at or above the grid point's 90th percentiles. The percentiles are taken over September–December days of the training seasons.
 - **Rows:** test-season cell-weeks with fungal effort, weeks starting September–December.
 - **Frozen reference model:** M1 fitted on the training seasons only. Its linear predictor enters each test row as a fixed offset.
-- **Primary quantity:** β in logit p = offset + β·`ep90_7d`, by binomial maximum likelihood on the test rows, with a Wald 95% interval.
+- **Primary quantity:** β in \(\operatorname{logit} p = \text{offset} + \beta\cdot\texttt{ep90\_7d}\), by binomial maximum likelihood on the test rows, with a Wald 95% interval.
 - **Preconditions,** checked before β is looked at:
     - at least 20 test rows after an episode;
     - at least 20 presence cell-weeks among the test rows.
@@ -637,9 +637,9 @@ Run **once**, at the final evaluation, on the test seasons (weeks whose Monday f
 
 **Rows:** training cell-weeks with fungal effort, weeks starting September–December, with `stress_days` defined (4,442).
 
-**Model M1-H12:** M1 with its tuned penalties, refitted on these rows, plus an unpenalised b_D·`stress_days`.
+**Model M1-H12:** M1 with its tuned penalties, refitted on these rows, plus an unpenalised \(b_D\cdot\texttt{stress\_days}\).
 
-- **Contrast** D = b_D·(SD₉₀ − SD₁₀) = b_D·(22 − 0): the logit change from a summer without stress days to one with 22, at equal autumn rain and temperature.
+- **Contrast** \(D = b_D\cdot(\text{SD}_{90} - \text{SD}_{10}) = b_D\cdot(22 - 0)\): the logit change from a summer without stress days to one with 22, at equal autumn rain and temperature.
 
 **Interval:** a cluster bootstrap over seasons, because all cells of a season share its summer.
 
@@ -713,9 +713,9 @@ The training-season test of H14 is `inconclusive` (owner, 2026-11-05) and those 
 
 - **Rows:** test-season cell-weeks with fungal effort, weeks starting October–December. September has closed, so `p_sep` is the full September total.
 - **Frozen reference model:** M1 as defined in ADR-0016 (its terms and the amended two-penalty tuning), fitted on the training seasons only. Its linear predictor for each test row enters as a fixed offset. Nothing is refitted on test data except β.
-- **Primary quantity:** β in logit P = offset + β · 1[`p_sep` ≥ 70 mm], estimated by binomial maximum likelihood on the test rows, with a Wald 95% interval.
+- **Primary quantity:** β in \(\operatorname{logit} P = \text{offset} + \beta \cdot 1[\texttt{p\_sep} \ge 70\text{ mm}]\), estimated by binomial maximum likelihood on the test rows, with a Wald 95% interval.
     - The breakpoint is fixed at **70 mm** (the literature midpoint of ≈60–80 mm, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md) `[PR-SUPP]`, visual reading Fig. S2). It is not estimated.
-- **Practical margin:** an odds ratio of 1.25 (β = log 1.25 ≈ 0.223) is the smallest step that counts as a threshold `[INF]`.
+- **Practical margin:** an odds ratio of 1.25 (\(\beta = \log 1.25 \approx 0.223\)) is the smallest step that counts as a threshold `[INF]`.
 - **Preconditions,** checked before β is looked at:
     - at least 10% of test rows on each side of 70 mm;
     - at least 20 presence cell-weeks among the test rows.
@@ -933,7 +933,7 @@ Run 2026-11-06 (`rovellons evaluate h8`, output `data/processed/h8.json`).
 
 **Not pre-registered (post hoc, for reading only):**
 
-- **Peak shift.** In this GLM, D_t is a shift of the season peak: −β_Nt·ΔN/(2β₂). North-facing cells peak 2.3 weeks earlier than south-facing ones (−3.8, −0.3; same bootstrap).
+- **Peak shift.** In this GLM, D_t is a shift of the season peak: \(-\beta_{Nt}\cdot\Delta N/(2\beta_2)\). North-facing cells peak 2.3 weeks earlier than south-facing ones (−3.8, −0.3; same bootstrap).
 - **Clustering.** The model-based s.e. of D_t in the GLM is 0.45, against a bootstrap s.e. of ≈0.40. N·t is identified within cells across weeks, so clustering does not widen its interval.
 - **By N tercile of the cells** (weighted mean week from 1 August):
 
@@ -1014,7 +1014,7 @@ Run 2026-11-08 (`rovellons evaluate h7`, output `data/processed/h7.json`), after
 |---|---|---|---|---|
 | Change | −0.15 (−1.05, +0.27) | −0.05 (−0.42, +0.14) | −0.00 (−0.28, +0.23) | −0.06 (−0.78, +0.36) |
 
-- **Spatial CV, September–December, M1 base:** M1 + ln G + G has deviance 0.4746, against 0.4684 for M1 (R = −1.33%). It wins 2 of 10 folds.
+- **Spatial CV, September–December, M1 base:** \(\text{M1} + \ln G + G\) has deviance 0.4746, against 0.4684 for M1 (R = −1.33%). It wins 2 of 10 folds.
 
 **Reading `[INF]`:**
 
@@ -1076,7 +1076,7 @@ Run 2026-11-09 (`rovellons evaluate h11`, output `data/processed/h11.json`), aft
 |---|---|---|---|
 | **H11a**, dry wind: D_a, DWI₉₀ vs DWI₁₀ | **−0.48 (−1.14, −0.01)** | (−1.01, +0.06) | **supported** |
 | **H11b**, moon: D_b, full vs new | +0.25 (−0.11, +0.62) | (−0.10, +0.60) | **inconclusive** |
-| First vs last quarter (2·b_S) | −0.13 (−0.54, +0.28) | (−0.48, +0.22) | no verdict |
+| First vs last quarter (\(2\cdot b_S\)) | −0.13 (−0.54, +0.28) | (−0.48, +0.22) | no verdict |
 
 - **Spatial CV, September–December:** M1-H11 has deviance 0.3685, against 0.3679 for M1 (R = −0.15%). It wins 5 of 10 folds.
 
@@ -1285,4 +1285,4 @@ Run once on 2026-11-11, at the [final evaluation](final-evaluation.md), by the s
 - **Check a covariate's spread at the cell scale before borrowing plot-scale reference points.** In H7, no cell averaged the published optimum (10 m²/ha), so the contrast had to move to the cells' own percentiles.
 - **Keep exploratory tables free of the response.** In H11, a frequency table of a candidate covariate carried the presence count by mistake, and that covariate had to move to a test-season run. Count rows and cells, never presences, by a covariate before its pre-registration.
 - **Leave-season-out win counts need seasons with presences.** In H6, two of 22 seasons had no September–December presence, so the model that predicted the lower share won them. State a minimum number of presences per counted season, or rest the rule on the pooled R.
-- **Inspect the fitted shape before naming it.** A "hump" form P + √P can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.
+- **Inspect the fitted shape before naming it.** A "hump" form \(P + \sqrt{P}\) can be monotone, a hump or a U depending on the signs. H3a's hump is mostly saturating within the data, and H3b's is a U.

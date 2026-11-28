@@ -45,7 +45,7 @@
         | Weights in the amount mean | W_o (book §3.5) | W_r (the amount weights, N = 20) |
         | Pairs in the regression | not stated | every pair of the day's stations, dry ones included |
         | Temporal smoothing | 5-day window (Thornton: tapered) | ±5 days (11), equal weights on wet days |
-        | Regression formula | weighted least squares | means from Σ(W·x)/n with n the number of all pairs, variance from normalised weights: not standard least squares |
+        | Regression formula | weighted least squares | means from \(\sum(W\cdot x)/n\) with n the number of all pairs, variance from normalised weights: not standard least squares |
         | Distances | metres | planar in the coordinates' units, while the initial radius is in metres |
 
         - **Trap: data in degrees.** With station data in degrees (WGS 84), as in the package's own example, every station falls inside the radius with almost equal weight, and the interpolation becomes a regional mean. In this case, leave-one-out daily MAE is 1.76 mm and r = 0.59. Projected to ETRS89 / UTM 31N: 0.70 mm and r = 0.93.
