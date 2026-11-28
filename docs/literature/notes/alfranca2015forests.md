@@ -25,8 +25,8 @@ access: "open (CC BY)"
 - Vector error-correction model (price–quantity cointegration), general-to-specific selection; climate contemporaneous only.
 
 ## Key results (Table 6)
-- Harvest equation Δln(quantity): weekly mean temperature **+0.605** (t = 3.07, p < 0.01); mean weekly rainfall +0.105 (t = 0.627, n.s.); Δln(quantity)t−1 −0.619; Δln(price)t−1 −0.236; adj. R² 0.176.
-- Price equation: rainfall −0.104 (p < 0.10); temperature n.s.; adj. R² 0.208.
+- Harvest equation \(\Delta\ln(\text{quantity})\): weekly mean temperature **+0.605** (\(t = 3.07\), \(p < 0.01\)); mean weekly rainfall +0.105 (\(t = 0.627\), n.s.); \(\Delta\ln(\text{quantity})_{t-1}\) −0.619; \(\Delta\ln(\text{price})_{t-1}\) −0.236; adj. \(R^2\) 0.176.
+- Price equation: rainfall −0.104 (\(p < 0.10\)); temperature n.s.; adj. \(R^2\) 0.208.
 - Long-run quantity–price elasticity 0.799; harvest Granger-causes price strongly.
 
 ## Relevance for the model

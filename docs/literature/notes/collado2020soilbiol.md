@@ -17,7 +17,7 @@ access: "subscription"
 ---
 # Above- vs below-ground responses to thinning (Collado 2020)
 
-**One-line takeaway.** At guild level, mushroom yield was **negatively** correlated with soil fungal biomass (r −0.18 to −0.39), and thinning reduced mycelium for years while boosting fruiting — so a guild-level mycelium proxy would carry the wrong sign. [PR-FT, AGR]
+**One-line takeaway.** At guild level, mushroom yield was **negatively** correlated with soil fungal biomass (\(r\) −0.18 to −0.39), and thinning reduced mycelium for years while boosting fruiting — so a guild-level mycelium proxy would carry the wrong sign. [PR-FT, AGR]
 
 ## Design
 - Poblet, *P. pinaster* 60 yr, 594–1013 m.
@@ -27,9 +27,9 @@ access: "subscription"
 - Response at guild level (total fungi, ECM); not *Lactarius*-specific.
 
 ## Key results
-- Thinning decreased mycelium: total 3.4 → 2.6 mg/g (P = 0.01); ECM 2.2 → 1.4 mg/g (P = 0.04). ECM mycelium lowest in the thinning year (1.1), maximum 2.4 in years 4–5.
-- Table 2, ECM belowground model: thinning intensity −0.623 (R²m 0.07, R²c 0.64).
-- Yield vs mycelial biomass: total fungi −0.18 (controls, P = 0.004), −0.24 (thinned, P = 0.003); ECM −0.25 (P = 0.001), −0.39 (P < 0.001).
+- Thinning decreased mycelium: total 3.4 → 2.6 mg/g (\(P = 0.01\)); ECM 2.2 → 1.4 mg/g (\(P = 0.04\)). ECM mycelium lowest in the thinning year (1.1), maximum 2.4 in years 4–5.
+- Table 2, ECM belowground model: thinning intensity −0.623 (\(R^2_\text{m}\) 0.07, \(R^2_\text{c}\) 0.64).
+- Yield vs mycelial biomass: total fungi −0.18 (controls, \(P = 0.004\)), −0.24 (thinned, \(P = 0.003\)); ECM −0.25 (\(P = 0.001\)), −0.39 (\(P < 0.001\)).
 - Above/below-ground ratio increases with thinning intensity and fades with time (ECM ratio model: intensity +2.902, time −0.310, intensity × time −0.874).
 - 2013 poor season (ECM sporocarps ≈0.25 kg/ha in Oct–Nov).
 
@@ -38,7 +38,7 @@ access: "subscription"
 
 ## Caveats and inconsistencies
 - Plot counts (26; 26–71%) differ from bonet2012foreco (30; 0–77%) for the same experiment.
-- November-only yield variable; correlations are weak (|r| ≤ 0.39).
+- November-only yield variable; correlations are weak (\(\vert r\vert \le 0.39\)).
 - [INF] Not directly contradictory with liu2016foreco: species-specific qPCR vs guild ergosterol, and carbon allocation may decouple after disturbance.
 
 ## Data availability

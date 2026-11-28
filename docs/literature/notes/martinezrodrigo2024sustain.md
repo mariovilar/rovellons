@@ -19,7 +19,7 @@ access: "unknown"
 **One-line takeaway.** ANN/RF presence–absence models for *L. deliciosus* (accuracy ≈0.72–0.75 in validation); December frosts stop production; zero-yield years are common.
 
 ## Design
-- 17 *P. pinaster* plots, 1997–2021; monthly climate (Tmax, Tmean, Tmin, P, RH; 60 variables/yr) plus forest structure and Landsat indices.
+- 17 *P. pinaster* plots, 1997–2021; monthly climate (Tmax, Tmean, Tmin, \(P\), RH; 60 variables/yr) plus forest structure and Landsat indices.
 - ANN and random forest for presence/absence and yield.
 
 ## Key results

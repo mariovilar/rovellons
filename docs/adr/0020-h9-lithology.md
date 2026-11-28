@@ -5,10 +5,10 @@
 
 ## Context
 
-- **H9:** the complex is calcicolous, so occurrence drops on clearly acid soils (pH < 5), where only *L. quieticolor* would occur ([hypotheses](../modeling/hypotheses.md); [taxonomy and hosts](../research/taxonomy-hosts.md)).
+- **H9:** the complex is calcicolous, so occurrence drops on clearly acid soils (\(\text{pH} < 5\)), where only *L. quieticolor* would occur ([hypotheses](../modeling/hypotheses.md); [taxonomy and hosts](../research/taxonomy-hosts.md)).
     - The monograph places every species of the complex under pine on neutral to calcareous soils, except *L. quieticolor* ([@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md) `[PR-FT]`, qualitative).
     - At Poblet, *L. vinosus* dominates on siliceous soil at pH 6.1–6.6 ([@castano2017soilbiol](../literature/notes/castano2017soilbiol.md) `[PR-FT]`). Siliceous rock is therefore not the same as clearly acid soil.
-- **SoilGrids cannot test the pH < 5 threshold** `[DATA]`, checked 2026-11-08 on the 191,027 MODIS forest pixels of H6 (CORINE 312/313 in study cells).
+- **SoilGrids cannot test the \(\text{pH} < 5\) threshold** `[DATA]`, checked 2026-11-08 on the 191,027 MODIS forest pixels of H6 (CORINE 312/313 in study cells).
     - SoilGrids 2.0 `phh2o` mean, 0–5 cm: 1st / 50th / 90th percentiles 5.8 / 6.9 / 7.5. No pixel is below 5.5.
     - The 5–15 cm layer gives the same picture.
     - Either Catalan pine soils are rarely that acid, or the 250 m model smooths them away. SoilGrids explains 30–70% of the variance of its properties (ISRIC FAQ) `[INST]`.
@@ -33,7 +33,7 @@
 ## Consequences
 
 - **One new source** in [sources](../data/sources.md). The SoilGrids check is recorded there too.
-- **H9 tests lithology, not soil pH.** A siliceous effect, if found, would not show that pH < 5 matters. A null would not rule out an effect of truly acid soils, which the maps do not resolve.
+- **H9 tests lithology, not soil pH.** A siliceous effect, if found, would not show that \(\text{pH} < 5\) matters. A null would not rule out an effect of truly acid soils, which the maps do not resolve.
 - **Mixed groups dominate:** 63% of the forest pixels, against 20% siliceous and 17% carbonate `[DATA]`. The contrast rests on the cells at either end.
 - **Scale:** 1:250,000 polygons and 5 km² cells smooth over local outcrops and soil depth `[INF]`.
 

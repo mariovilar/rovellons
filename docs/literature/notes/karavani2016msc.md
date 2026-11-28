@@ -26,9 +26,9 @@ access: "open (MEDfOR website; licence not stated)"
 
 ## Key results
 - *Lactarius* spp. = **79%** of marketed fresh weight at Poblet (39% of edible, 34% of total). The published paper gives 80%.
-- Marketed occurrence, climate model: AUC 0.96; rainy days Sept β 0.466 (SE 0.079); log(Oct precipitation) β 1.144 (SE 0.286); Nov Tmin β 0.369 (SE 0.148).
-- Marketed occurrence, soil-moisture model: AUC 0.93; Sep+Oct soil moisture β 6.847 (SE 1.217); Oct Tmax β −0.624; Nov Tmin β 0.784.
-- Marketed yield: climate model RMSD 51.3 kg/ha/yr (rainy days Aug+Sep β 0.127; hump-shaped Oct rain); soil-moisture model RMSD 69.7.
+- Marketed occurrence, climate model: AUC 0.96; rainy days Sept \(\beta\) 0.466 (SE 0.079); \(\log(\text{Oct precipitation})\) \(\beta\) 1.144 (SE 0.286); Nov Tmin \(\beta\) 0.369 (SE 0.148).
+- Marketed occurrence, soil-moisture model: AUC 0.93; Sep+Oct soil moisture \(\beta\) 6.847 (SE 1.217); Oct Tmax \(\beta\) −0.624; Nov Tmin \(\beta\) 0.784.
+- Marketed yield: climate model RMSD 51.3 kg/ha/yr (rainy days Aug+Sep \(\beta\) 0.127; hump-shaped Oct rain); soil-moisture model RMSD 69.7.
 - Lags: precipitation significant one month before season start (August for marketed); soil moisture one month after precipitation.
 - Another specification: Sep–Oct Tmax −0.225 and Nov–Dec Tmin +0.259.
 

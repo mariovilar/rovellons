@@ -60,10 +60,10 @@ The owner approved replacing the single shared penalty after the `mgcv` cross-ch
 
 | Fact (2026-11-05) | Evidence |
 |---|---|
-| With λ = 100 for all terms, `pygam` gives the week × climate tensor 4.7 effective degrees of freedom. `mgcv` REML, with one penalty per term and the same bases, gives it 13.9, and shrinks `wet_28d`, `p_season` and `tmax_14d` to straight lines | `reference/m1/m1_crosscheck.R` `[DATA]` |
+| With \(\lambda = 100\) for all terms, `pygam` gives the week × climate tensor 4.7 effective degrees of freedom. `mgcv` REML, with one penalty per term and the same bases, gives it 13.9, and shrinks `wet_28d`, `p_season` and `tmax_14d` to straight lines | `reference/m1/m1_crosscheck.R` `[DATA]` |
 | The M1 conclusions moved with the smoothing. The 28-day rain contrast fell from +1.15 to +0.79 (interval reaching 0), and warmer fortnights turned from −0.65 (not clear) to −1.88 (clear) | same `[DATA]` |
 
-Decision: tune λ_smooth ∈ {10, 100, 1000, 10000} × λ_tensor ∈ {0.1, 1, 10, 100} under environmental CV. Result `[DATA]`: λ_smooth = 100, λ_tensor = 1. The tensor gets 6.4 effective degrees of freedom, environmental-CV deviance falls from 0.3760 to 0.3725, and the `pygam`–`mgcv` fitted logits correlate at 0.985 (from 0.962) ([M1](../modeling/m1.md)). Effects and hypothesis tests read the chosen pair from the tuning output, so they cannot drift from it. One penalty per term would be finer but needs a 6-D search; it stays an option if the `mgcv` check still disagrees.
+Decision: tune \(\lambda_\text{smooth} \in \{10, 100, 1000, 10000\} \times \lambda_\text{tensor} \in \{0.1, 1, 10, 100\}\) under environmental CV. Result `[DATA]`: \(\lambda_\text{smooth} = 100\), \(\lambda_\text{tensor} = 1\). The tensor gets 6.4 effective degrees of freedom, environmental-CV deviance falls from 0.3760 to 0.3725, and the `pygam`–`mgcv` fitted logits correlate at 0.985 (from 0.962) ([M1](../modeling/m1.md)). Effects and hypothesis tests read the chosen pair from the tuning output, so they cannot drift from it. One penalty per term would be finer but needs a 6-D search; it stays an option if the `mgcv` check still disagrees.
 
 ## Amendment 2 (2026-11-05): parametric rain terms
 
@@ -88,7 +88,7 @@ Consequences:
 
 Result `[DATA]` ([M1](../modeling/m1.md)):
 
-- **Retuned penalties:** λ_smooth = 1000, λ_tensor = 1.
+- **Retuned penalties:** \(\lambda_\text{smooth} = 1000\), \(\lambda_\text{tensor} = 1\).
 - **Spatial-CV deviance:** unchanged (0.3658).
 - **Environmental-CV deviance:** 0.3725 → 0.3713.
 - **`pygam` vs `mgcv`:** they now agree on the rain effect (+1.41 vs +1.25). Fitted logits correlate at 0.986.

@@ -54,7 +54,7 @@ Held-out seasons 2023–2025, scored once on 2026-11-11 by a pre-registered prot
 
 ## Known limitations (from the literature review)
 
-- **Weather explains little on its own**: climate-only models for *Lactarius* reach R² ≈ 0.12–0.3 in Soria (Olano et al. 2020; Martínez-Rodrigo et al. 2022) `[PR-FT]`; interannual CV ≈ 142% (Olano et al. 2020) `[PR-FT]`.
+- **Weather explains little on its own**: climate-only models for *Lactarius* reach \(R^2\) ≈ 0.12–0.3 in Soria (Olano et al. 2020; Martínez-Rodrigo et al. 2022) `[PR-FT]`; interannual CV ≈ 142% (Olano et al. 2020) `[PR-FT]`.
 - **No production data on calcareous soils**, although the taxonomic monograph places all pine species of the complex except *L. quieticolor* on neutral to calcareous soils [@nuytinck2005mycotaxon] `[PR-FT]`.
 - **Presence-only training is biased** toward roads and popular areas, and identification is noisy (popular names map inconsistently to species) `[INF]`.
 - **Phenology varies by region**: peak shifts ≈6–7 weeks from montane to meso-Mediterranean [@morera2024ecoinf] (Fig. 2, visual reading) `[PR-FT]`.

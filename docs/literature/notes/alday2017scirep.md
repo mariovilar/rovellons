@@ -22,10 +22,10 @@ access: "unknown"
 - 19 *P. sylvestris* plots (684–1615 m), weekly Sep–Dec 2007–2014; mycorrhizal biomass; GAMMs.
 
 ## Key results
-- Aug–Oct precipitation coefficient 6.17 ± 2.88 (P < 0.05); mean temperature 1.60 ± 0.54 (P < 0.01).
+- Aug–Oct precipitation coefficient 6.17 ± 2.88 (\(P < 0.05\)); mean temperature 1.60 ± 0.54 (\(P < 0.01\)).
 - Variance: year 44%, plot 34%.
 - Fitted mycorrhizal biomass ≈129 ± 21 (2009), ≈17 ± 8 (2011), ≈241 ± 34 kg/ha (2014).
-- No overall elevation effect; interannual variability increases with elevation (slope 0.03 ± 0.01, P = 0.026); precipitation also increases with elevation (~1107 mm at 500–850 m vs ~1660 mm >1500 m).
+- No overall elevation effect; interannual variability increases with elevation (slope 0.03 ± 0.01, \(P = 0.026\)); precipitation also increases with elevation (~1107 mm at 500–850 m vs ~1660 mm >1500 m).
 - Suggested 5–7-year pulses (not validated).
 
 ## Relevance for the model

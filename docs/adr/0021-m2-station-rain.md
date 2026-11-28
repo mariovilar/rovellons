@@ -20,7 +20,7 @@ All facts below are from the training seasons (≤ 2022); the test seasons are u
 1. **M1 stays frozen** as defined in [ADR-0016](0016-first-model.md), with amendment 2 and the penalties chosen in `m1.json`.
     - It stays the reference model of the pre-registered confirmatory runs (H14 and the H11 binary episode).
     - It is scored at the final evaluation.
-2. **M2 is M1 with all its rain inputs from XEMA:** `p_28d`, √`p_28d`, `wet_28d`, `p_season`, and the October terms.
+2. **M2 is M1 with all its rain inputs from XEMA:** `p_28d`, \(\sqrt{\texttt{p\_28d}}\), `wet_28d`, `p_season`, and the October terms.
     - **Rain product:** the arm-B method of ADR-0017, with its calibration unchanged, applied to XEMA alone from 1 August 1996 to 31 July 2026. It is written to `data/processed/rain_xema.nc` by `rovellons build rain-xema`.
     - **Stations:** XEMA stations with ≥ 1,000 valid days in that span, the H10 threshold. Over 1996–2022 the product can therefore differ slightly from H10's arm B: a station that reaches 1,000 days only by counting 2023–2026 enters it.
     - **Unchanged from M1:** temperatures and `clim_tmax` stay ERA5-Land, and the terms and bases are M1's.
@@ -51,13 +51,13 @@ Details in [M2](../modeling/m2.md).
 - **Decision: M2 is M2-lean.** Its pooled deviance is below M2-full's in all three schemes: −0.15% spatial, −0.50% environmental, −0.05% leave-one-season-out.
 - **M2 against M1 (no verdict):** −1.26% spatial (7 of 10 folds), −2.08% environmental (8 of 9), −1.68% leave-one-season-out (17 of 23 seasons with presences).
 - **Test seasons ([final evaluation](../modeling/final-evaluation.md#results-2026-11-11-data), 2026-11-11):**
-    - M2 vs M1 is **inconclusive**: R = +0.49% (−3.9%, +7.1%).
+    - M2 vs M1 is **inconclusive**: \(R = +0.49\%\) (−3.9%, +7.1%).
     - Both models beat all three ADR-0008 baselines.
 
 ## Decision (owner, 2026-11-11): M2 is the live model
 
 - **Live forecasts use M2,** as frozen for the final evaluation (`m2.json`, XEMA rain).
-- **Why `[INF]`:** on the test seasons M2 ties M1 on deviance (R +0.49%, −3.9% to +7.1%) and beats all three ADR-0008 baselines. It is also better calibrated (slope 1.07 vs 1.36) and simpler, with two smooths fewer.
+- **Why `[INF]`:** on the test seasons M2 ties M1 on deviance (\(R\) +0.49%, −3.9% to +7.1%) and beats all three ADR-0008 baselines. It is also better calibrated (slope 1.07 vs 1.36) and simpler, with two smooths fewer.
 - **M1 stays frozen** as the reference model of the H-tests nested on it.
 
 ## Consequences

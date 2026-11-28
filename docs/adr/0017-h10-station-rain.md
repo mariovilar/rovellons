@@ -35,26 +35,26 @@
 | D | ROCIO_IBEB v2 (AEMET), external reference |
 
 2. **Sources:** the Daymet method ([@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) `[PR-FT]`) and `meteoland`'s documentation ([@decaceres2023meteolandbook](../literature/notes/decaceres2023meteolandbook.md) `[INST]`), both read 2026-11-06. Nothing comes from memory or from the GPL source.
-    - Two documentation inconsistencies are checked against the package's behaviour before coding: the direction of the POPcrit test in the book, and f_max (0.95 in the book, 0.6 in the package).
+    - Two documentation inconsistencies are checked against the package's behaviour before coding: the direction of the \(\text{POP}_\text{crit}\) test in the book, and \(f_\text{max}\) (0.95 in the book, 0.6 in the package).
     - **Check against `meteoland` 2.2.8, run 2026-11-06** (`reference/interp/meteoland_check.R [utm|wgs84]`, `rovellons evaluate interp-check`) `[DATA]`. Data: `meteoland`'s own example, 189 XEMA stations, April 2022.
         - **Source code read** (owner's decision, 2026-11-06), to explain differences from its documentation. Nothing is copied: the differences are re-implemented as options of `interp.Params`, and `Params.meteoland()` sets them all.
 
         | Point | Documentation | `meteoland` 2.2.8 code |
         |---|---|---|
-        | POPcrit test | book: wet if POP < POPcrit | wet if POP ≥ POPcrit (as Thornton); the book misprints it |
-        | Weights in the amount mean | W_o (book §3.5) | W_r (the amount weights, N = 20) |
+        | \(\text{POP}_\text{crit}\) test | book: wet if \(\text{POP} < \text{POP}_\text{crit}\) | wet if \(\text{POP} \ge \text{POP}_\text{crit}\) (as Thornton); the book misprints it |
+        | Weights in the amount mean | \(W_o\) (book §3.5) | \(W_r\) (the amount weights, \(N = 20\)) |
         | Pairs in the regression | not stated | every pair of the day's stations, dry ones included |
         | Temporal smoothing | 5-day window (Thornton: tapered) | ±5 days (11), equal weights on wet days |
-        | Regression formula | weighted least squares | means from \(\sum(W\cdot x)/n\) with n the number of all pairs, variance from normalised weights: not standard least squares |
+        | Regression formula | weighted least squares | means from \(\sum(W\cdot x)/n\) with \(n\) the number of all pairs, variance from normalised weights: not standard least squares |
         | Distances | metres | planar in the coordinates' units, while the initial radius is in metres |
 
-        - **Trap: data in degrees.** With station data in degrees (WGS 84), as in the package's own example, every station falls inside the radius with almost equal weight, and the interpolation becomes a regional mean. In this case, leave-one-out daily MAE is 1.76 mm and r = 0.59. Projected to ETRS89 / UTM 31N: 0.70 mm and r = 0.93.
+        - **Trap: data in degrees.** With station data in degrees (WGS 84), as in the package's own example, every station falls inside the radius with almost equal weight, and the interpolation becomes a regional mean. In this case, leave-one-out daily MAE is 1.76 mm and \(r = 0.59\). Projected to ETRS89 / UTM 31N: 0.70 mm and \(r = 0.93\).
         - **Replication:** `Params.meteoland()` with the package's planar distances reproduces it.
-            - Without elevation correction: exactly, MAE 0.000 mm, r = 1.000, in both coordinate systems.
-            - With it: MAE 0.012 mm, r = 0.9997 (UTM).
+            - Without elevation correction: exactly, MAE 0.000 mm, \(r = 1.000\), in both coordinate systems.
+            - With it: MAE 0.012 mm, \(r = 0.9997\) (UTM).
         - **Leave-one-out skill, UTM, defaults:**
 
-        | Implementation | Daily MAE (mm) | Bias (mm) | r | Wet-day agreement (≥ 1 mm) |
+        | Implementation | Daily MAE (mm) | Bias (mm) | \(r\) | Wet-day agreement (≥ 1 mm) |
         |---|---|---|---|---|
         | `meteoland` | 0.70 | +0.01 | 0.93 | 0.96 |
         | Ours, documented method, unique pairs | 0.79 | +0.13 | 0.90 | 0.96 |
@@ -65,35 +65,35 @@
     - **Calibration rules (fixed 2026-11-06, before running):**
         - **Days:** a fixed sample of 600 days from 1996-08-01 to 2022-12-31, 50 per stratum of season (DJF, MAM, JJA, SON) × period (1996–2004, 2005–2013, 2014–2022), seed 0.
         - **Leave-one-out:** every XEMA station that reports that day is predicted from all the others. Its own distance is set to infinity, so it drops out of the radius, the weights and the regression pairs.
-        - **Stage 1, occurrence:** N_event ∈ {3, 5, 10, 20} × α_event ∈ {2, 5, 8}, POPcrit 0.5. Chosen by the share of station-days whose wet (> 0 mm) or dry state is right. Ties go to the smaller N.
+        - **Stage 1, occurrence:** \(N_\text{event} \in \{3, 5, 10, 20\} \times \alpha_\text{event} \in \{2, 5, 8\}\), \(\text{POP}_\text{crit}\) 0.5. Chosen by the share of station-days whose wet (> 0 mm) or dry state is right. Ties go to the smaller \(N\).
         - **Stage 2, amount**, with stage 1's choice:
             - variants: documented with unique pairs; documented with ordered pairs; `meteoland`'s code; `meteoland`'s code with weighted least squares and ordered pairs;
-            - grid: N_amount ∈ {10, 20, 30} × α_amount ∈ {2, 5, 8} × f_max ∈ {0.6, 0.95};
+            - grid: \(N_\text{amount} \in \{10, 20, 30\} \times \alpha_\text{amount} \in \{2, 5, 8\} \times f_\text{max} \in \{0.6, 0.95\}\);
             - chosen by daily MAE (mm) over all station-days. Ties within 0.5% go to the variant listed first, then to the defaults.
         - **Fixed after this:** the choice is fixed for arms B, B′ and C and for H10b. Arm B′ (XEMA + AEMET) and arm C use the same parameters.
-        - **Deviation, added 2026-11-06 after the first run, before any use:** the first run chose values at the edges of the grids (N_event 20, N_amount 30, α_amount 2). Following the [lessons](../modeling/lessons.md), each grid is extended one step beyond every edge reached, and the stage is rerun. This repeats until no choice sits on an edge, for at most two extensions:
-            - N_event {20, 30, 40};
-            - N_amount {30, 40, 60};
-            - α_amount {0.5, 1, 2}.
-            - A second extension, if needed: N_event {60, 80}, N_amount {90, 120}, α_amount {0.25}; α_event {1, 10} and then {0.5, 15} if it reaches an edge.
+        - **Deviation, added 2026-11-06 after the first run, before any use:** the first run chose values at the edges of the grids (\(N_\text{event}\) 20, \(N_\text{amount}\) 30, \(\alpha_\text{amount}\) 2). Following the [lessons](../modeling/lessons.md), each grid is extended one step beyond every edge reached, and the stage is rerun. This repeats until no choice sits on an edge, for at most two extensions:
+            - \(N_\text{event}\) {20, 30, 40};
+            - \(N_\text{amount}\) {30, 40, 60};
+            - \(\alpha_\text{amount}\) {0.5, 1, 2}.
+            - A second extension, if needed: \(N_\text{event}\) {60, 80}, \(N_\text{amount}\) {90, 120}, \(\alpha_\text{amount}\) {0.25}; \(\alpha_\text{event}\) {1, 10} and then {0.5, 15} if it reaches an edge.
             - The other values and the tie rules are unchanged. The calibration uses station rain only, never the response.
         - **Result (2026-11-06, `rovellons evaluate armb-calibration`, 230 XEMA stations, 600 days)** `[DATA]`:
 
-        | Round | Occurrence: N_event, α_event (share right) | Amount: N_amount, α_amount, f_max | LOO daily MAE (mm) |
+        | Round | Occurrence: \(N_\text{event}\), \(\alpha_\text{event}\) (share right) | Amount: \(N_\text{amount}\), \(\alpha_\text{amount}\), \(f_\text{max}\) | LOO daily MAE (mm) |
         |---|---|---|---|
         | 1 (grids as fixed) | 20, 5 (0.8993) | 30, 2, 0.6 | 0.834 |
         | 2 (first extension) | 30, 8 (0.8994) | 60, 5, 0.6 | 0.830 |
         | 3 (second extension) | 30, 8 (0.8994) | **90, 8, 0.6** | **0.830** |
 
-            - **Fixed for arms B, B′, C and H10b:** documented method with ordered pairs; N_event 30, α_event 8, POPcrit 0.5; N_amount 90, α_amount 8, f_max 0.6; St 5 (tapered); initial radius 140 km, 3 iterations. Stored in `data/processed/h10_armb_calibration.json`.
-            - **Still on an edge after the two allowed extensions:** α_amount (8, top of its grid) and f_max (0.6, the lower of the two values tried). The rule stops here. From round 1 to round 3 the MAE fell by only 0.5%, so the optimum is flat and a further step is unlikely to matter `[INF]`.
+            - **Fixed for arms B, B′, C and H10b:** documented method with ordered pairs; \(N_\text{event}\) 30, \(\alpha_\text{event}\) 8, \(\text{POP}_\text{crit}\) 0.5; \(N_\text{amount}\) 90, \(\alpha_\text{amount}\) 8, \(f_\text{max}\) 0.6; St 5 (tapered); initial radius 140 km, 3 iterations. Stored in `data/processed/h10_armb_calibration.json`.
+            - **Still on an edge after the two allowed extensions:** \(\alpha_\text{amount}\) (8, top of its grid) and \(f_\text{max}\) (0.6, the lower of the two values tried). The rule stops here. From round 1 to round 3 the MAE fell by only 0.5%, so the optimum is flat and a further step is unlikely to matter `[INF]`.
             - The documented method with ordered pairs won in every round.
 3. **Elevation:** the ICGC 15 × 15 m terrain model, read at 90 m through ICGC's WCS (nearest neighbour; 12 MB). It is aggregated to each H3 cell (mean, and centroid height) and sampled at the stations.
     - Done 2026-11-06 `[DATA]`: recorded station altitudes match it with a median |difference| of 1.5 m (XEMA) and 1.9 m (AEMET), and none differs by more than 100 m. No station relocation is needed, unlike in [@thornton1997jhydrol](../literature/notes/thornton1997jhydrol.md) (p. 226).
 4. **Common period:** training seasons up to 31 December 2022 (ROCIO_IBEB ends then).
-    - **Day boundaries differ** (`rovellons evaluate day-alignment`, 2026-11-06) `[DATA]`. Each series was correlated with ERA5-Land day D and with the mix 17/24·D + 7/24·D+1 (≈ a 07–07 UTC day):
+    - **Day boundaries differ** (`rovellons evaluate day-alignment`, 2026-11-06) `[DATA]`. Each series was correlated with ERA5-Land day \(D\) and with the mix \(17/24\cdot D + 7/24\cdot D+1\) (≈ a 07–07 UTC day):
 
-    | Series | Behaves as | Median r with D / with the mix | Series where the mix beats D |
+    | Series | Behaves as | Median \(r\) with \(D\) / with the mix | Series where the mix beats \(D\) |
     |---|---|---|---|
     | ERA5-Land | 00–24 UTC (ADR-0013) | — | — |
     | XEMA (229 stations) | **00–24 UTC** | 0.688 / 0.666 | 2% |
@@ -126,7 +126,7 @@
 - **Other EMF-CREAF packages** are assessed in [EMF-CREAF packages](../data/emf-creaf-tools.md).
 - **Arm D may not be independent of XEMA:** ROCIO v2 uses all of AEMET's observations, and whether those include Meteocat's is unknown. A data diagnostic was inconclusive ([H10a](../modeling/hypothesis-tests.md#h10a-all-arms-data)). The owner decided not to ask AEMET (2026-11-07): we work with what we have, and the caveat stays attached to D.
 - **Arms built (2026-11-06, `rovellons build rain-arm --arm B|Bp|C`)** `[DATA]`: daily rain for 6,455 H3 cells, 1996-08-01 to 2022-12-31 (9,649 consecutive days, no missing values), in `data/processed/rain_arm_<arm>.nc`. Mean annual rain over the cells: 650 mm (B), 645 mm (B′), 666 mm (C). Build time: about 46 min (B), 49 min (B′), 6 min (C).
-- **The elevation factor amplifies extremes** `[DATA]`: (1 + f)/(1 − f) reaches ×4 at f_max 0.6. The highest daily value at any XEMA station in the period is 336 mm. Arm B's maximum is 647 mm, in one cell on 23 October 2000. Arm B has 78 cell-days above 300 mm, on 2 days. The XEMA stations have 2 station-days above 300 mm. These values follow from the calibrated method and are kept, as pre-registered. They enter only a few weekly windows `[INF]`.
+- **The elevation factor amplifies extremes** `[DATA]`: \((1 + f)/(1 - f)\) reaches ×4 at \(f_\text{max}\) 0.6. The highest daily value at any XEMA station in the period is 336 mm. Arm B's maximum is 647 mm, in one cell on 23 October 2000. Arm B has 78 cell-days above 300 mm, on 2 days. The XEMA stations have 2 station-days above 300 mm. These values follow from the calibrated method and are kept, as pre-registered. They enter only a few weekly windows `[INF]`.
 
 ## Alternatives considered
 

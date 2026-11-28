@@ -5,7 +5,7 @@
 ## Concepts to review
 
 - [ ] CART: impurity (Gini/entropy) vs squared error; greedy recursive partitioning
-- [ ] Cost-complexity pruning and its CV choice of α
+- [ ] Cost-complexity pruning and its CV choice of \(\alpha\)
 - [ ] Instability: bootstrap the tree and look at the distribution of split points
 - [ ] Trees for zero-heavy outcomes; trees as a quick interaction detector
 - [ ] Conditional inference trees (unbiased variable selection) as a contrast

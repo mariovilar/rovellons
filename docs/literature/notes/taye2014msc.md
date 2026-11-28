@@ -24,16 +24,16 @@ access: "unknown"
 - Mixed logistic occurrence model + log-scale conditional yield model.
 
 ## Key results
-- Occurrence: (Aug+Sep+Oct precipitation)/10, β = 0.2431 (SE 0.0805, p = 0.0025) → **OR 1.275 per 10 mm** (95% CI 1.089–1.493); soil pH β = −0.8845 (OR 0.412); AIC 279.8; year random variance 2.049. Temperature not significant. Occurrence appears to begin at ~**100 mm** autumn rain.
-- Conditional yield: Sep+Oct precipitation β = 0.007566/mm (SE 0.00328, p = 0.05); texture (loamy/sandy loam > sandy); oldest-tree age β = −0.004144; Snowdon CF 1.77.
-- *Lactarius* mean 20.6 kg/ha/yr (SD 35.1; max 303.95; N = 118 plot-years).
+- Occurrence: (Aug+Sep+Oct precipitation)/10, \(\beta = 0.2431\) (SE 0.0805, \(p = 0.0025\)) → **OR 1.275 per 10 mm** (95% CI 1.089–1.493); soil pH \(\beta = -0.8845\) (OR 0.412); AIC 279.8; year random variance 2.049. Temperature not significant. Occurrence appears to begin at ~**100 mm** autumn rain.
+- Conditional yield: Sep+Oct precipitation \(\beta = 0.007566\)/mm (SE 0.00328, \(p = 0.05\)); texture (loamy/sandy loam > sandy); oldest-tree age \(\beta = -0.004144\); Snowdon CF 1.77.
+- *Lactarius* mean 20.6 kg/ha/yr (SD 35.1; max 303.95; \(N = 118\) plot-years).
 - Simulations: the distribution of Sept and Oct rain, not only the total, affects yield.
 
 ## Relevance for the model
 - Useful as a hypothesis source (H3: ~100 mm threshold), not as published evidence.
 
 ## Caveats and inconsistencies
-- Thesis specification differs from the published one (published uses ln(P); see taye2016funeco). Cite the published values for effect sizes.
+- Thesis specification differs from the published one (published uses \(\ln(P)\); see taye2016funeco). Cite the published values for effect sizes.
 - Note: the citekey says 2015, but research notes date the thesis 2014 ("Taye 2014 MSc thesis"); some notes write "2015/16". Year to verify against the PDF.
 
 ## Data availability

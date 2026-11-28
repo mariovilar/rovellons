@@ -23,11 +23,11 @@ access: "subscription"
 - Tables S1 (total), S2 (edible), S3 (marketed). Eq. 1 = occurrence (logistic); Eq. 3 = conditional yield. Months 8–11 = Aug–Nov. Parent: [karavani2018agrformet](karavani2018agrformet.md).
 
 ## Key results (Table S3, marketed; estimate (SE))
-- Precipitation-based occurrence: intercept −7.589 (1.591); raindays Sep **+0.466** (0.079); log(P Oct) **+1.144** (0.286); Tmin Nov **+0.369** (0.148, p = 0.013).
-- Precipitation-based yield: intercept −9.236 (1.634); raindays Aug + raindays Sep **+0.127** (0.021); P Oct **−0.045** (0.007); √P Oct **+1.006** (0.137); log(T Nov) **+2.823** (0.626).
-- Soil-moisture occurrence: intercept 1.909 (2.258, p = 0.398); SM Sep + SM Oct **+6.847** (1.217); Tmax Oct **−0.624** (0.151); Tmin Nov **+0.784** (0.204).
-- Soil-moisture yield: intercept −3.099 (2.491); log(SM Oct) **+1.859** (0.446); Tmax Oct −0.285 (0.127); Tmax Nov **+4.839** (1.661).
-- October-rain optimum in the yield model: \(\sqrt{P^*} = 1.006 / (2\cdot 0.045)\) → **P_Oct ≈ 125 mm** [INF]; domain Poblet 2008–2015.
+- Precipitation-based occurrence: intercept −7.589 (1.591); raindays Sep **+0.466** (0.079); \(\log(P_\text{Oct})\) **+1.144** (0.286); Tmin Nov **+0.369** (0.148, \(p = 0.013\)).
+- Precipitation-based yield: intercept −9.236 (1.634); raindays Aug + raindays Sep **+0.127** (0.021); \(P_\text{Oct}\) **−0.045** (0.007); \(\sqrt{P_\text{Oct}}\) **+1.006** (0.137); \(\log(T_\text{Nov})\) **+2.823** (0.626).
+- Soil-moisture occurrence: intercept 1.909 (2.258, \(p = 0.398\)); \(\text{SM}_\text{Sep} + \text{SM}_\text{Oct}\) **+6.847** (1.217); Tmax Oct **−0.624** (0.151); Tmin Nov **+0.784** (0.204).
+- Soil-moisture yield: intercept −3.099 (2.491); \(\log(\text{SM}_\text{Oct})\) **+1.859** (0.446); Tmax Oct −0.285 (0.127); Tmax Nov **+4.839** (1.661).
+- October-rain optimum in the yield model: \(\sqrt{P^*} = 1.006 / (2\cdot 0.045)\) → **\(P_\text{Oct} \approx \mathbf{125}\) mm** [INF]; domain Poblet 2008–2015.
 - Tables S1–S2 (AGR) show the same pattern: September rain/raindays (+), Sep–Oct Tmax (−), Nov–Dec Tmin (+).
 
 ## Relevance for the model

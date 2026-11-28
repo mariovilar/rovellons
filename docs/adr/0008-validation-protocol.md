@@ -5,7 +5,7 @@
 
 ## Context
 
-In the Morera thesis, the same random forest shows RMSE ≈110 kg/ha/yr under random k-fold and ≈141 under environmental CV (Ch. I, Table 2, p. 51; `[INF]` √MSE) [@morera2024phd]. More predictors increase extrapolation (Ch. I §3.3). The current benchmark for *L. deliciosus* is RMSE 30.03 kg/ha/yr under 10-fold environmental CV at annual-per-plot scale [@morera2024ecoinf] (Table S3) `[PR-SUPP]`.
+In the Morera thesis, the same random forest shows RMSE ≈110 kg/ha/yr under random k-fold and ≈141 under environmental CV (Ch. I, Table 2, p. 51; `[INF]` \(\sqrt{\text{MSE}}\)) [@morera2024phd]. More predictors increase extrapolation (Ch. I §3.3). The current benchmark for *L. deliciosus* is RMSE 30.03 kg/ha/yr under 10-fold environmental CV at annual-per-plot scale [@morera2024ecoinf] (Table S3) `[PR-SUPP]`.
 
 ## Decision
 

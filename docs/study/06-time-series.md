@@ -22,7 +22,7 @@
 1. DLNM on simulated data: does the estimated lag-response curve recover the planted lag? With what uncertainty?
 2. Let the lag depend on temperature (cold weeks slower) and test whether the model detects it.
 3. Weekly forecast with baselines: (i) climatological weekly mean per region, (ii) simple rain rule, (iii) your model; rolling-origin CV by season.
-4. Summer soil stress (**H12**): lagged effect of weeks with soil T > 20 °C and VWC < 0.10 on the following autumn.
+4. Summer soil stress (**H12**): lagged effect of weeks with soil \(T > 20\) °C and \(\text{VWC} < 0.10\) on the following autumn.
 
 ## Deliverable
 

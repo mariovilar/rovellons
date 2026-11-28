@@ -23,10 +23,10 @@ Until v3 this documentation stated, from MITECO `[INST]` and a Funga Nordica sum
 - The full *L. quieticolor* account (missing from our scan of the monograph) is in the thesis version. It reads: with *Pinus*, August–October, on "acid, often sandy, sometimes wet soils" (p. 83), but with **no Iberian collection** among those examined (pp. 83–84). The thesis overview says most European species "seem to prefer" a somewhat calcareous soil (p. 11) ([@nuytinck2005phd](../literature/notes/nuytinck2005phd.md)) `[THESIS]`. The monograph's collection lists also include *L. semisanguifluus* on acidic soil (p. 159) ([@nuytinck2005mycotaxon](../literature/notes/nuytinck2005mycotaxon.md)) `[PR-FT]`.
 - `[INF]` This strengthens the *L. quieticolor* reading of the Soria acid sands, but does not show that the species occurs in Catalonia. It also makes the calcareous preference a tendency, not an exclusion, which favours a soft acid-soil flag (H9) over a hard mask.
 - **Remaining uncertainty:** no production study has sampled calcareous soils; the monograph's habitat statements are qualitative, with no pH values.
-- `[INF]` Within pH 5–8, pH is probably weak. The real question is whether clearly acid soils (pH < 5) are worse for the calcicolous species (hypothesis H9). Texture and water retention remain defensible, consistent with a water-limited system.
+- `[INF]` Within pH 5–8, pH is probably weak. The real question is whether clearly acid soils (\(\text{pH} < 5\)) are worse for the calcicolous species (hypothesis H9). Texture and water retention remain defensible, consistent with a water-limited system.
 
 ## Mycelium thresholds in soil
 
-Soil temperature > 20 °C and VWC < 0.10 m³/m³ reduce *L. vinosus* mycelium ([@castano2017soilbiol](../literature/notes/castano2017soilbiol.md)) `[PR-FT, LAC]` — see [climate-drivers.md §3](climate-drivers.md#3-soil-moisture-proximate-driver-not-the-best-predictor).
+Soil temperature > 20 °C and \(\text{VWC} < 0.10\) m³/m³ reduce *L. vinosus* mycelium ([@castano2017soilbiol](../literature/notes/castano2017soilbiol.md)) `[PR-FT, LAC]` — see [climate-drivers.md §3](climate-drivers.md#3-soil-moisture-proximate-driver-not-the-best-predictor).
 
 Modeling consequences: lithology mask + continuous texture/pH from SoilGrids in [../modeling/predictors.md](../modeling/predictors.md); taxonomy context in [taxonomy-hosts.md](taxonomy-hosts.md).

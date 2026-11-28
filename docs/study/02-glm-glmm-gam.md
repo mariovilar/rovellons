@@ -4,8 +4,8 @@
 
 ## Concepts to review
 
-- [ ] Exponential family, link vs variance function; Gaussian on log(y) vs Gamma(log) vs Tweedie
-- [ ] Back-transformation bias: why de-Miguel et al. multiply by a Snowdon factor (CF = 2.301 for marketed; 12.47 in Bonet 2008's *Lactarius* model signals poor fit) — [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md)
+- [ ] Exponential family, link vs variance function; Gaussian on \(\log(y)\) vs Gamma(log) vs Tweedie
+- [ ] Back-transformation bias: why de-Miguel et al. multiply by a Snowdon factor (\(\text{CF} = 2.301\) for marketed; 12.47 in Bonet 2008's *Lactarius* model signals poor fit) — [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md)
 - [ ] Zero-inflated vs hurdle (two-part) models; Tweedie as a single-model alternative for zero-heavy continuous data
 - [ ] Random intercepts and slopes; crossed random effects (plot, year); partial pooling; ICC
 - [ ] GLMM estimation: Laplace / adaptive quadrature vs variational Bayes vs MCMC; priors, R-hat, effective sample size, posterior predictive checks
@@ -29,7 +29,7 @@ Simulation (module 00) with random year and plot effects; later CTFC–UdL data.
 | Task | Tool |
 |---|---|
 | GLMs (log-normal, Gamma, Tweedie) | `statsmodels` `GLM` |
-| Gaussian mixed model on log(y) | `statsmodels` `MixedLM` (crossed effects via `vc_formula`) |
+| Gaussian mixed model on \(\log(y)\) | `statsmodels` `MixedLM` (crossed effects via `vc_formula`) |
 | Hurdle / two-part model with crossed plot and year effects | `bambi`, family `hurdle_lognormal` or `hurdle_gamma`: the de-Miguel/Karavani two-stage structure as a single model |
 | Fast approximate GLMM (cross-check) | `statsmodels` `BinomialBayesMixedGLM` |
 | GAM | `statsmodels` `GLMGam` or `pygam`; `CyclicCubicSplines` for week of year |

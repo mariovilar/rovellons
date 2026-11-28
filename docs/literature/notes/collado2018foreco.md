@@ -40,7 +40,7 @@ access: "subscription"
 - Intermediate thinning (~30–35%) best for total ECM.
 
 ## Caveats and inconsistencies
-- Eq. 6 extraction is garbled (whether IADFs enters as ln(IADFs+0.01)); check the PDF before reuse.
+- Eq. 6 extraction is garbled (whether IADFs enters as \(\ln(\text{IADFs}+0.01)\)); check the PDF before reuse.
 - Site climate given as 659 mm / 11.8 °C here vs 524 mm / 14 °C in collado2021ecolind (same station, different altitude stated).
 - Plot counts differ from bonet2012foreco (14 vs 17 controls).
 

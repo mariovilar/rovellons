@@ -26,7 +26,7 @@ access: "subscription"
 - Linear discriminant classification into 4 production classes.
 
 ## Key results
-- Observed means: **edible mycorrhizal unburned 61.6 vs burned 0.5 kg/ha/yr** (p < 0.001); total 87.5 vs 67.6 (n.s.).
+- Observed means: **edible mycorrhizal unburned 61.6 vs burned 0.5 kg/ha/yr** (\(p < 0.001\)); total 87.5 vs 67.6 (n.s.).
 - *L. deliciosus* appears only in Table 3 (4.5% of biomass, in one column, very likely unburned).
 - Mycorrhizal production predicted in the lowest class (IV) in all 4 post-fire years.
 

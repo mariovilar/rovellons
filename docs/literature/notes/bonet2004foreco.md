@@ -29,7 +29,7 @@ access: "subscription"
 - "Marketed *Lactarius*" = *L. deliciosus* + *L. sanguifluus* + *L. semisanguifluus*: mean **1.79 kg fw/ha/yr (95% CI 0.81–3.30)**.
   - *L. deliciosus* 1.36 (0.54–2.63), in 17 plots.
   - *L. sanguifluus* 0.05 (4 plots).
-  - *L. semisanguifluus* 0.64 (6 plots); weak age association (p < 0.10), most frequent in 65–74-yr stands.
+  - *L. semisanguifluus* 0.64 (6 plots); weak age association (\(p < 0.10\)), most frequent in 65–74-yr stands.
 - **No significant age or aspect preference** for marketed *Lactarius* (§3.3, §4.4).
 - Year: 1996 best (149.4 kg/ha total), 1997 worst (27.5).
 - Authors suggest canopy cover, not age, as the likely driver.

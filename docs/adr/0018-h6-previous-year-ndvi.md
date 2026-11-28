@@ -10,7 +10,7 @@
     - Choose the better of ERA5-Land previous-year soil moisture and satellite NDVI; a new account and a new ADR are acceptable.
     - Score H6 under spatial CV and under leave-season-out CV ([ADR-0008 amendment](0008-validation-protocol.md#amendment-2026-11-07-leave-season-out-cv-for-year-level-covariates)).
 - **Evidence for a previous-year term:**
-    - *L. deliciosus* in Soria: previous-year Jul–Dec soil moisture plus the previous-year Landsat NDVI increment give R²adj 0.551. Sep–Oct rain plus previous-year NDVI gives 0.484 ([@olano2020agrformet](../literature/notes/olano2020agrformet.md) `[PR-FT]`, Key results).
+    - *L. deliciosus* in Soria: previous-year Jul–Dec soil moisture plus the previous-year Landsat NDVI increment give \(R^2_\text{adj}\) 0.551. Sep–Oct rain plus previous-year NDVI gives 0.484 ([@olano2020agrformet](../literature/notes/olano2020agrformet.md) `[PR-FT]`, Key results).
     - Previous-year summer GNDVI and winter NDVI rank among the top predictors ([@martinezrodrigo2024sustain](../literature/notes/martinezrodrigo2024sustain.md) `[PR-FT]`).
 - **Evidence against:**
     - No inter-annual autocorrelation in the series or the residuals ([@agreda2015gcb](../literature/notes/agreda2015gcb.md) `[PR-FT]`, p. 3505).

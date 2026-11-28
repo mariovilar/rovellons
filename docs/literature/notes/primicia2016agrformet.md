@@ -21,7 +21,7 @@ access: "subscription"
 
 ## Design
 - 19 of the 107 CTFC plots, chosen in "highly productive fungal areas" (not representative): Solsonès 13 plots (1997–2001 + 2007–2014), Prades 6 plots (2008–2014); 530–1502 m; 10 × 10 m; weekly Sep–Dec.
-- Climate from E-OBS 0.25° (same climate for all Solsonès plots); Spearman correlations, n = 6–13 years per plot.
+- Climate from E-OBS 0.25° (same climate for all Solsonès plots); Spearman correlations, \(n\) = 6–13 years per plot.
 - Response: mycorrhizal fungi yield (>90% of total). *Lactarius* not analysed separately.
 
 ## Key results
@@ -29,7 +29,7 @@ access: "subscription"
 - Table 1 means: Solsonès *P. sylvestris* 79.1, *P. nigra* 105.1, *P. halepensis* 38.0; Prades *P. sylvestris* 228.5, *P. pinaster* 79.1 kg/ha/yr.
 - Table A1 (supplement): *L. deliciosus* among the 10 most abundant species in all five site × pine combinations (incl. *P. halepensis*); *L. sanguifluus* top-10 in Solsonès *P. sylvestris*; *L. vinosus* top-10 in Prades *P. pinaster*.
 - Humid Aug–Sep increases yield at xeric Prades.
-- Latewood (same year) vs yield positive mainly in Prades *P. pinaster* (r = 0.75–0.82, n = 7).
+- Latewood (same year) vs yield positive mainly in Prades *P. pinaster* (\(r\) = 0.75–0.82, \(n = 7\)).
 
 ## Relevance for the model
 - Broad host range of *L. deliciosus* → don't restrict habitat to one pine species.
@@ -37,7 +37,7 @@ access: "subscription"
 
 ## Caveats and inconsistencies
 - Table 4 significance legend malformed; stars not reliably readable.
-- Single-plot correlations with n = 7 are fragile; non-representative plot selection.
+- Single-plot correlations with \(n = 7\) are fragile; non-representative plot selection.
 
 ## Data availability
 None stated.

@@ -23,8 +23,8 @@ access: "unknown"
 - Pinar Grande (Soria), *P. sylvestris*, 1995–2023; mixed models with standardized predictors.
 
 ## Key results
-- Total *Lactarius* fruit-body weight (standardized): Sep precipitation +0.98 (SE 0.09); Oct temperature +0.42; Jul precipitation +0.36; Jun precipitation +0.35; **Aug temperature −0.43** (all p < 0.001).
-- Season length: mean **23.7 ± 11.8 days/yr**; estimated change −12.0 days over 1995–2023 (n.s., p = 0.20). Longer with Aug precipitation (+2.43) and Sep precipitation (+2.12) and warmer Sep–Oct; shorter with a warm June (−1.11).
+- Total *Lactarius* fruit-body weight (standardized): Sep precipitation +0.98 (SE 0.09); Oct temperature +0.42; Jul precipitation +0.36; Jun precipitation +0.35; **Aug temperature −0.43** (all \(p < 0.001\)).
+- Season length: mean **23.7 ± 11.8 days/yr**; estimated change −12.0 days over 1995–2023 (n.s., \(p = 0.20\)). Longer with Aug precipitation (+2.43) and Sep precipitation (+2.12) and warmer Sep–Oct; shorter with a warm June (−1.11).
 - Onset and end dates are shown only in figures.
 
 ## Relevance for the model

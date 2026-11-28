@@ -29,7 +29,7 @@ access: "subscription"
 - ECM concentrated Aug–Oct, maximum September (Fig. 2A); Russulaceae and Tricholomataceae mostly mid-August to end of September.
 - Russulaceae 44% of ECM productivity; *Lactarius* 4%.
 - Table B1 relative abundance: *L. deliciosus* 0.12%, *L. semisanguifluus* 0.01%, *L. deterrimus* 0.79%.
-- Table 3: ECM productivity + Aug&Sep rain (+0.02***), + November mean T (+0.28***).
+- Table 3: ECM productivity + Aug&Sep rain (+0.02***), + November mean \(T\) (+0.28***).
 - Season descriptors (Table 2): first 50 mm after 1 August at week 34 ± 2; first frost week 42 ± 2.
 
 ## Relevance for the model

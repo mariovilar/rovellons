@@ -20,7 +20,7 @@ Cell geometry (H3 v4 library, `average_hexagon_area`, `cell_area` at 41.7° N 1.
 | **7** | **5.16** | **1.41** | **1.22** | **6,453** | **≈18** |
 | 8 | 0.74 | 0.53 | 0.46 | 45,221 | ≈125 |
 
-Misassignment of a 1 km-square centroid (true point uniform in the square, Monte Carlo n = 200,000): it falls in a different cell from the true point in **≈8% (res 6), ≈20% (res 7), ≈50% (res 8)** of cases `[INF]`.
+Misassignment of a 1 km-square centroid (true point uniform in the square, Monte Carlo \(n = 200{,}000\)): it falls in a different cell from the true point in **≈8% (res 6), ≈20% (res 7), ≈50% (res 8)** of cases `[INF]`.
 
 ## Decision
 

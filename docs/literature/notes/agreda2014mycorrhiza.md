@@ -26,7 +26,7 @@ access: "subscription"
 
 ## Key results
 - *L. deliciosus* mean **7.0 kg/ha/yr** (35% of edible biomass); *L. sanguifluus* 0.06, *L. semisanguifluus* 0.04 kg/ha/yr.
-- By age class (Table 3, kg/ha/yr): 0–10: 3.05; PT: 8.92; **11–20: 18.87**; 21–40: 3.50; 41–60: 2.43; 61–90: 5.48; >90: 6.71. Friedman χ² = 26.04, df 6, p = 0.0002.
+- By age class (Table 3, kg/ha/yr): 0–10: 3.05; PT: 8.92; **11–20: 18.87**; 21–40: 3.50; 41–60: 2.43; 61–90: 5.48; >90: 6.71. Friedman \(\chi^2 = 26.04\), df 6, \(p = 0.0002\).
 - Post-hoc letters: 11–20 differs from 0–10 and 41–60 only.
 - Zero *L. deliciosus* years (no sporocarp in any plot): **2004, 2005, 2007, 2011**; maxima 2006 (21.8) and 1999 (17.0).
 - Phenology: edible production starts week 41 in most seasons, peak weeks 43–46; **L. deliciosus peak week 45, season ~10 weeks**.

@@ -52,7 +52,7 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 | [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) | Total / marketed (AGR) | \(\ln G - G\) | ≈19.4 / ≈20.8 m²/ha |
 | [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md), *P. sylvestris*, *P. nigra*, *P. halepensis* (Table 2) | Marketed (AGR) | \(+2.635 \ln G - 1.338 \sqrt{G}\) | **≈15.5 m²/ha** `[INF]`; paper says 10–20 (Results) and 15–20 (abstract), linked to the basal-area growth peak (20–40 years) |
 | [@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md), *P. sylvestris*, Soria | *Lactarius* (LAC) | **Linear negative** (−0.018 per m²/ha) | No optimum; high yields over a wide range |
-| [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), Catalonia | Marketed, 19 spp. (AGR) | \(\beta_1\cdot\ln G + \beta_2\cdot\sqrt{G}\); β2 = −0.846 (occurrence), β6 = −0.913 (yield) | **≈22 m²/ha** (occurrence), **≈16 m²/ha** (yield), fixed effects `[INF: √G* = −2β1/β2 (occurrence), −2β5/β6 (yield)]`; by forest type the paper gives 10–15 (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) |
+| [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md), Catalonia | Marketed, 19 spp. (AGR) | \(\beta_1\cdot\ln G + \beta_2\cdot\sqrt{G}\); \(\beta_2 = -0.846\) (occurrence), \(\beta_6 = -0.913\) (yield) | **≈22 m²/ha** (occurrence), **≈16 m²/ha** (yield), fixed effects `[INF: √G* = −2β1/β2 (occurrence), −2β5/β6 (yield)]`; by forest type the paper gives 10–15 (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) |
 | [@agreda2014mycorrhiza](../literature/notes/agreda2014mycorrhiza.md), *P. pinaster*, Soria | Production | Spearman correlation n.s. | — |
 
 - [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) warn that basal area correlates with site index, age and tree size; effects cannot be separated.
@@ -64,11 +64,11 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 [@bonet2012foreco](../literature/notes/bonet2012foreco.md) (Poblet) `[PR-FT, LAC]`: thinning multiplies *Lactarius* group yield **×5 in year 1 and ×2 in year 2**. 30 plots of 100 m² (17 unthinned, 13 thinned), 0–77% of basal area removed; thinned–unthinned differences 90.6 kg/ha (2009) and 53.6 kg/ha (2010).
 - Optimum removal ≈**9.4 m²/ha** of basal area `[INF: 0.874/0.0932]` (paper: "about 10"). **Removing more than ~35 m²/ha predicts less yield than no thinning.**
 - Multiplicative with August–September rain: larger absolute gains in wet years.
-- **Unresolved:** the equation contains ln(G_rem), undefined at G_rem = 0 (17 unthinned plots); the paper does not explain the treatment. Do not reuse without the data.
+- **Unresolved:** the equation contains \(\ln(G_\text{rem})\), undefined at \(G_\text{rem} = 0\) (17 unthinned plots); the paper does not explain the treatment. Do not reuse without the data.
 
 **The effect is transient.**
 - [@collado2021ecolind](../literature/notes/collado2021ecolind.md) follow the plots for 11 years (2009–2019) `[PR-FT, LAC]`. In 2009 the change in fruit-body composition was driven by ***L. vinosus* and *L. deliciosus*** under both light and heavy thinning; in 2010 it persisted only under light thinning (20–30% basal area removed); **by 2011 it had disappeared**. Mean September–October temperature modulated the thinning effect; rain did not.
-- For *L. deliciosus* s.s., [@liu2016foreco](../literature/notes/liu2016foreco.md) detect the effect in 2009 (p ≈ 0.045) but **not in 2010** (p = 0.34) `[PR-FT, LAC]`.
+- For *L. deliciosus* s.s., [@liu2016foreco](../literature/notes/liu2016foreco.md) detect the effect in 2009 (\(p \approx 0.045\)) but **not in 2010** (\(p = 0.34\)) `[PR-FT, LAC]`.
 - **Species composition at Poblet.** [@castano2017soilbiol](../literature/notes/castano2017soilbiol.md): *Lactarius* fruit bodies there are "mainly *L. vinosus*", ~15 kg/ha/yr (authors' unpublished data); [@liu2016foreco](../literature/notes/liu2016foreco.md) give 2.9 kg/ha/yr for *L. deliciosus* s.s. `[PR-FT]`. `[INF]` The year-2 ×2 of Bonet 2012 plausibly comes mainly from *L. vinosus*, which is why Liu 2016 does not detect it in *L. deliciosus* s.s. Castaño 2017 does not analyze thinning: an explanation, not a proof.
 - [@collado2020soilbiol](../literature/notes/collado2020soilbiol.md): thinning reduces soil fungal mycelium for years (mycorrhizal 2.2 → 1.4 mg/g); the above/below-ground ratio rises with thinning intensity and fades with time `[PR-FT, AGR]`. Authors read it as a resource shift toward reproduction after disturbance.
 - Below ground, thinning **does not alter the soil fungal community** ([@castano2018foreco](../literature/notes/castano2018foreco.md)) `[PR-FT, AGR]`.
@@ -81,7 +81,7 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 - Yield scales with \(\text{age}^{-0.346}\) ([@taye2016funeco](../literature/notes/taye2016funeco.md)) `[PR-FT, LAC]`.
 - Optimum dominant height 13–14 m, ≈45 years ([@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)) `[PR-FT, LAC]`.
 - Pyrenees: no significant age preference; *Lactarius* in all age classes from 5 to 84 years ([@bonet2004foreco](../literature/notes/bonet2004foreco.md), §3.3) `[PR-FT, LAC]`.
-- *L. sanguifluus* = \(\exp(0.88 - 0.064\cdot\text{age} + 1.293\cdot\text{LAI})\), R² 0.53, the strongest relation in [@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md): younger stands with more foliage `[PR-FT, LAC]`.
+- *L. sanguifluus* = \(\exp(0.88 - 0.064\cdot\text{age} + 1.293\cdot\text{LAI})\), \(R^2\) 0.53, the strongest relation in [@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md): younger stands with more foliage `[PR-FT, LAC]`.
 
 ## 3. Clear-cuts and fire
 
@@ -94,13 +94,13 @@ The only *L. deliciosus*-specific map is [@morera2024ecoinf](../literature/notes
 - [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) *Lactarius* model: cos(aspect) **+1.489**, slope negative `[PR-FT, LAC]`.
 - [@bonet2004foreco](../literature/notes/bonet2004foreco.md), with **the same sampling years** (1995–1997) and a superset of plots (36 vs 24), finds **no aspect preference** `[PR-FT, LAC]`. Landowners' belief in SW slopes is not confirmed.
 - [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md): occurrence increases toward north, especially on steep slopes; data up to 38% slope `[PR-FT, AGR]`.
-- [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md): aspect not significant for the marketed group (cos(aspect)·ln(slope+1) = +0.219, p = 0.099); no *Lactarius* model, so **it does not resolve the conflict** `[PR-FT, AGR]`.
+- [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md): aspect not significant for the marketed group (\(\cos(\text{aspect})\cdot\ln(\text{slope}+1) = +0.219\), \(p = 0.099\)); no *Lactarius* model, so **it does not resolve the conflict** `[PR-FT, AGR]`.
 - `[INF]` A north-aspect effect is probably real for the marketed group; for *Lactarius* it depends on the model specification.
 
 **Altitude — a proxy.**
 - **Not in** the *Lactarius* model of [@bonet2008annforsci](../literature/notes/bonet2008annforsci.md) (the abstract overgeneralizes).
-- [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md): ln(altitude) +3.956 for marketed, range 530–1,528 m; authors warn it cannot be generalized and probably acts via water availability `[PR-FT, AGR]`. `[INF]` With the fixed part, 500 → 1,500 m multiplies marketed yield by ≈77 — not credible to extrapolate.
-- *L. deliciosus* = \(\exp(-3.626 + 0.004\cdot\text{altitude})\), R² 0.24, cross-sectional, n≈22 ([@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md)) `[PR-FT, LAC]`.
+- [@bonet2010cjfr](../literature/notes/bonet2010cjfr.md): \(\ln(\text{altitude})\) +3.956 for marketed, range 530–1,528 m; authors warn it cannot be generalized and probably acts via water availability `[PR-FT, AGR]`. `[INF]` With the fixed part, 500 → 1,500 m multiplies marketed yield by ≈77 — not credible to extrapolate.
+- *L. deliciosus* = \(\exp(-3.626 + 0.004\cdot\text{altitude})\), \(R^2\) 0.24, cross-sectional, \(n \approx 22\) ([@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md)) `[PR-FT, LAC]`.
 - [@demiguel2014foreco](../literature/notes/demiguel2014foreco.md): marketed hump in altitude, \(0.575\cdot\sqrt{\text{Alt}} - 0.009\cdot\text{Alt}\), optimum ≈1,020 m with fixed effects `[INF]`; positive in *P. halepensis*, humped in *P. sylvestris* and *P. nigra*, explained by more rain with altitude and frost at the upper limit `[PR-FT, AGR]`.
 - Alday 2017 *Sci. Rep.*: no overall altitude effect in *P. sylvestris*, but interannual variability increases with it `[PR-FT, AGR]`.
 - `[INF]` If climate is already in the model, altitude adds little.

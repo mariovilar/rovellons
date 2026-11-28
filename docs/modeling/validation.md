@@ -8,7 +8,7 @@ How the model will be evaluated, and why. The protocol is fixed before any model
 
 Chapter I of the Morera thesis [@morera2024phd] (Table 2, p. 51; published as Morera et al. 2021, *Forest Ecosystems* 8:21) compares resampling schemes for total mushroom productivity. With a random forest and 15 predictors:
 
-| Scheme | MSE | RMSE (kg/ha/yr) `[INF]` = √MSE |
+| Scheme | MSE | RMSE (kg/ha/yr) `[INF]` \(= \sqrt{\text{MSE}}\) |
 |---|---|---|
 | Random k-fold | 12,148 | ≈110 |
 | Spatial CV | 18,356 | ≈135 |
@@ -26,7 +26,7 @@ Going from 5 to 15 predictors increased the area with low and medium climatic si
 
 The only published, species-specific Catalan model for *L. deliciosus* [@morera2024ecoinf] (thesis Ch. III, §2.2, pp. 127–128):
 
-- Random forest (`ranger`), monthly P and mean Tmax for August–November (8 predictors).
+- Random forest (`ranger`), monthly \(P\) and mean Tmax for August–November (8 predictors).
 - Predictor selection by importance, Spearman correlation and prior knowledge; same subset for all species.
 - Hyperparameters tuned by Bayesian optimisation (`mlr3mbo`) minimising RMSE under **10-fold environmental CV**.
 - Daily Meteocat (SMC) and AEMET station data, interpolated and altitude-corrected to 1 km with `meteoland`.
@@ -37,7 +37,7 @@ The only published, species-specific Catalan model for *L. deliciosus* [@morera2
 To claim we beat the benchmark (hypothesis H13):
 
 1. **Same response scale.** Aggregate weekly predictions to **annual kg/ha per plot** before computing RMSE.
-2. **Same scheme.** 10-fold **environmental** CV with blocks defined in the same predictor space (Aug–Nov monthly P and Tmax). Also report spatial-block CV.
+2. **Same scheme.** 10-fold **environmental** CV with blocks defined in the same predictor space (Aug–Nov monthly \(P\) and Tmax). Also report spatial-block CV.
 3. **Same population.** Plots and years covered by the CTFC network subset we receive; report overlap with 1997–2022.
 4. A weekly RMSE, or any RMSE from random k-fold, is **not** comparable with 30.03 and must not be presented as such.
 5. **Two references.** Report the error against the published 30.03 *and* against our replication of the benchmark with its original tools (`ranger`, `mlr3mbo`, `meteoland`) in `reference/` ([ADR-0010](../adr/0010-r-verification.md)). Until the replication exists, list the implementation differences (`scikit-learn`, `optuna`, our weather inputs) next to any comparison.
@@ -65,7 +65,7 @@ Without CTFC plot data, H13 cannot be tested; the model is then evaluated on pre
 ### Baselines (the model must beat all of them)
 
 1. **Climatology**: mean weekly productivity/occurrence by region and week of year (e.g. from the regional calendar in [@morera2024ecoinf] Fig. 2).
-2. **Simple rain rule**: "≥ X mm in the last N days" with X, N tuned on training data only.
+2. **Simple rain rule**: "\(\ge X\) mm in the last \(N\) days" with \(X\), \(N\) tuned on training data only.
 3. **Heuristic score**: a literature-weighted score without fitting (the approach of apps like the one that inspired this project). Defined in [heuristic](heuristic.md).
 
 Reporting a model that does not beat the rain rule is acceptable and will be published as such.

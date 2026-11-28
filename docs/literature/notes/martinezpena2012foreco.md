@@ -17,7 +17,7 @@ access: "subscription"
 ---
 # Yield models for Lactarius group deliciosus in Soria Scots pine (Martínez-Peña 2012)
 
-**One-line takeaway.** *Lactarius* yield rises with Aug–Oct rain and Sep–Nov temperature, peaks at dominant height 13–14 m and **falls linearly with basal area** (no hump); R² 0.261. [PR-FT, LAC]
+**One-line takeaway.** *Lactarius* yield rises with Aug–Oct rain and Sep–Nov temperature, peaks at dominant height 13–14 m and **falls linearly with basal area** (no hump); \(R^2\) 0.261. [PR-FT, LAC]
 
 ## Design
 - Pinar Grande (Soria), 18 permanent fenced plots in pure even-aged *P. sylvestris*, 1089–1159 m, stand age 5–122 yr.
@@ -27,9 +27,9 @@ access: "subscription"
 - Fixed-effects non-linear regression (no random effects).
 
 ## Key results
-- §3.2: \(\text{Lactarius} = \exp(-3.309 + 0.008\cdot P_\text{autumn} + 0.106\cdot T_\text{autumn} + 0.653\cdot\ln(\text{Hdom}) - 0.018\cdot G)\)
-  - P_autumn = Aug+Sep+Oct precipitation (mm); T_autumn = sum of monthly mean temperatures Sep+Oct+Nov (°C); Hdom dominant height (m); G basal area (m²/ha).
-  - **R² 0.261, RMSE 25.75 kg/ha/yr.** Mean ≈9 kg/ha/yr; good years >100.
+- §3.2: \(\text{Lactarius} = \exp(-3.309 + 0.008\cdot P_\text{autumn} + 0.106\cdot T_\text{autumn} + 0.653\cdot\ln(H_\text{dom}) - 0.018\cdot G)\)
+  - \(P_\text{autumn}\) = Aug+Sep+Oct precipitation (mm); \(T_\text{autumn}\) = sum of monthly mean temperatures Sep+Oct+Nov (°C); \(H_\text{dom}\) dominant height (m); \(G\) basal area (m²/ha).
+  - **\(R^2\) 0.261, RMSE 25.75 kg/ha/yr.** Mean ≈9 kg/ha/yr; good years >100.
 - Optimum dominant height 13–14 m (≈45 yr at site index 23).
 - **Basal area linear negative** (−0.018): no optimum for *Lactarius*; the 40–45 m²/ha optimum in this paper is for *Boletus edulis*.
 - Authors: temperature "seems to be more crucial than rainfall" at this continental site; Aug–Oct rain then Sep–Nov temperature read as a one-month delay.
@@ -41,7 +41,7 @@ access: "subscription"
 - Texture/water retention as soil features; pH uninformative within pH 4–5.
 
 ## Caveats and inconsistencies
-- Modest fit (R² 0.26); no random effects despite repeated measures.
+- Modest fit (\(R^2\) 0.26); no random effects despite repeated measures.
 - Group includes *L. quieticolor* — acid-soil species per nuytinck2005mycotaxon.
 
 ## Data availability

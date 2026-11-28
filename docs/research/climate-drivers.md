@@ -1,6 +1,6 @@
 # Climate drivers
 
-**Verdict.** Late-summer rain (August–September, then October) is the dominant driver, acting with roughly a one-month lag at monthly resolution. Late-summer heat hurts; a mild autumn extends the season until frost. The *direction* of these effects is well replicated; their *predictive power* from climate alone is modest (R² 0.12–0.40), and no published model works at weekly resolution.
+**Verdict.** Late-summer rain (August–September, then October) is the dominant driver, acting with roughly a one-month lag at monthly resolution. Late-summer heat hurts; a mild autumn extends the season until frost. The *direction* of these effects is well replicated; their *predictive power* from climate alone is modest (\(R^2\) 0.12–0.40), and no published model works at weekly resolution.
 
 ## 1. Rain is the main signal
 
@@ -15,12 +15,12 @@
 
 | Model | Fit | Terms (SE) |
 |---|---|---|
-| Occurrence, precipitation-based | AUC **0.96** | intercept −7.589; rainy days Sep **+0.466** (0.079); log P_Oct **+1.144** (0.286); Tmin Nov **+0.369** (0.148) |
-| Conditional yield, precipitation-based | RMSD **51.3 kg/ha/yr** | intercept −9.236; rainy days Aug+Sep **+0.127** (0.021); P_Oct **−0.045** (0.007); √P_Oct **+1.006** (0.137); log T_Nov +2.823 (0.626) |
-| Occurrence, soil-moisture-based | AUC 0.93 | (SM_Sep + SM_Oct) **+6.847** (1.217); Tmax Oct **−0.624** (0.151); Tmin Nov +0.784 (0.204) |
-| Conditional yield, soil-moisture-based | RMSD 69.7 | log SM_Oct +1.859; Tmax Oct −0.285; Tmax Nov **+4.839** (1.661) |
+| Occurrence, precipitation-based | AUC **0.96** | intercept −7.589; rainy days Sep **+0.466** (0.079); \(\log P_\text{Oct}\) **+1.144** (0.286); Tmin Nov **+0.369** (0.148) |
+| Conditional yield, precipitation-based | RMSD **51.3 kg/ha/yr** | intercept −9.236; rainy days Aug+Sep **+0.127** (0.021); \(P_\text{Oct}\) **−0.045** (0.007); \(\sqrt{P_\text{Oct}}\) **+1.006** (0.137); \(\log T_\text{Nov}\) +2.823 (0.626) |
+| Occurrence, soil-moisture-based | AUC 0.93 | \((\text{SM}_\text{Sep} + \text{SM}_\text{Oct})\) **+6.847** (1.217); Tmax Oct **−0.624** (0.151); Tmin Nov +0.784 (0.204) |
+| Conditional yield, soil-moisture-based | RMSD 69.7 | \(\log \text{SM}_\text{Oct}\) +1.859; Tmax Oct −0.285; Tmax Nov **+4.839** (1.661) |
 
-- The October-rain hump peaks at \(\sqrt{P^*} = 1.006/(2\cdot 0.045)\), i.e. **P_Oct ≈ 125 mm**; above that, predicted yield falls `[INF]`. Domain: Poblet 2008–2015.
+- The October-rain hump peaks at \(\sqrt{P^*} = 1.006/(2\cdot 0.045)\), i.e. **\(P_\text{Oct} \approx \mathbf{125}\) mm**; above that, predicted yield falls `[INF]`. Domain: Poblet 2008–2015.
 - The +4.839 for November Tmax is disproportionate and sits next to a negative October Tmax: likely collinearity or overfitting with 8 years. Do not reuse as an effect size.
 - Authors: in all models precipitation acts **with a one-month lag**, and the number of rainy days is often more significant than accumulated rain (§4.2).
 - Total and edible groups show the same pattern (Tables S1–S2) `[PR-SUPP, AGR]`: September rain/rainy days (+), September–October Tmax (−), November–December Tmin (+).
@@ -38,30 +38,30 @@
 
 **Alday et al. 2017, *Sci. Rep.*** (19 *P. sylvestris* plots; key `alday2017scirep`, [PMC5382911](https://pmc.ncbi.nlm.nih.gov/articles/PMC5382911)) `[PR-FT, AGR]`: August–October precipitation coefficient on mycorrhizal biomass 6.17 ± 2.88, about four times the temperature coefficient.
 
-**[@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md)** — Solsonès, 23 plots of 400 m², 1997–2001, cross-sectional regressions on 5-year medians, n≈22 (Tables 4–5) `[PR-FT]`:
+**[@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md)** — Solsonès, 23 plots of 400 m², 1997–2001, cross-sectional regressions on 5-year medians, \(n \approx 22\) (Tables 4–5) `[PR-FT]`:
 
-| Species / group | Climate variable | R² |
+| Species / group | Climate variable | \(R^2\) |
 |---|---|---|
 | *L. deliciosus* (LAC) | October rain, \(\exp(-4.861 + 0.0679\cdot P_\text{Oct})\) | 0.27 |
 | *L. sanguifluus* (LAC) | September water surplus | 0.22 |
-| Total production (AGR) | Sep–Oct P−PET + August soil Tmin | **0.66** |
+| Total production (AGR) | Sep–Oct \(P - \text{PET}\) + August soil Tmin | **0.66** |
 
 The authors note that **both *Lactarius* species depend more on stand than on climate**.
 
 ### Soria studies: same direction, low predictive power
 
 **[@taye2016funeco](../literature/notes/taye2016funeco.md)** — Almazán, *P. pinaster* on sands, 15 plots of 150 m², 1997–2013 (Table 3) `[PR-FT, LAC]`.
-- Occurrence: ln(P_Aug–Oct) **+3.249** (SE 1.085); a 10% rain increase multiplies the odds by ≈1.36 `[INF]`. pH −0.888 (see [soils.md](soils.md)).
-- Conditional yield: ln(P_Sep+Oct) +1.032; ln(age) −0.346; texture matters.
+- Occurrence: \(\ln(P_\text{Aug--Oct})\) **+3.249** (SE 1.085); a 10% rain increase multiplies the odds by ≈1.36 `[INF]`. pH −0.888 (see [soils.md](soils.md)).
+- Conditional yield: \(\ln(P_\text{Sep+Oct})\) +1.032; \(\ln(\text{age})\) −0.346; texture matters.
 - **Temperature not significant** in any model. Occurrence AUC 81–90%.
 - "OR 1.275 per 10 mm" and "onset near 100 mm" (cited in v1) come from the **thesis** ([MEDfOR thesis](https://www.medfor.eu/sites/default/files/editor/zelalem_mengiste_medfor_thesis_final.pdf), key `taye2014msc`) `[THESIS]`, not the published paper.
 
 **[@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)** — Pinar Grande, *P. sylvestris* on acid soils, 18 plots, 1995–2009 (§3.2) `[PR-FT, LAC]`.
-- *Lactarius* = \(\exp(-3.309 + 0.008\cdot P_\text{Aug--Oct} + 0.106\cdot\sum T_\text{Sep--Nov} + 0.653\cdot\ln H_\text{dom} - 0.018\cdot G)\); **R² 0.261**, RMSE 25.75 kg/ha/yr.
+- *Lactarius* = \(\exp(-3.309 + 0.008\cdot P_\text{Aug--Oct} + 0.106\cdot\sum T_\text{Sep--Nov} + 0.653\cdot\ln H_\text{dom} - 0.018\cdot G)\); **\(R^2\) 0.261**, RMSE 25.75 kg/ha/yr.
 - In this continental site the authors judge autumn temperature more influential than rain: a minimum rain amount first, then favorable temperatures.
 
-**Olano et al. 2020** (key `olano2020agrformet`, [*Agric. For. Meteorol.* 288–289:108015](https://uvadoc.uva.es/bitstream/handle/10324/73839/Primary-productivity-and-climate-control-mushroom-_2020_Agricultural-and-For.pdf?sequence=1)) `[PR-FT, LAC]`: best climate model for *L. deliciosus* **R²adj 0.122**.
-**Martínez-Rodrigo et al. 2022** (key `martinezrodrigo2022remotesens`, [*Remote Sens.* 14:5025](https://www.mdpi.com/2072-4292/14/19/5025/html)) `[PR-FT, LAC]`: R² ≈ 0.3; yield takes off above **~150 mm** of September–November rain.
+**Olano et al. 2020** (key `olano2020agrformet`, [*Agric. For. Meteorol.* 288–289:108015](https://uvadoc.uva.es/bitstream/handle/10324/73839/Primary-productivity-and-climate-control-mushroom-_2020_Agricultural-and-For.pdf?sequence=1)) `[PR-FT, LAC]`: best climate model for *L. deliciosus* **\(R^2_\text{adj}\) 0.122**.
+**Martínez-Rodrigo et al. 2022** (key `martinezrodrigo2022remotesens`, [*Remote Sens.* 14:5025](https://www.mdpi.com/2072-4292/14/19/5025/html)) `[PR-FT, LAC]`: \(R^2 \approx 0.3\); yield takes off above **~150 mm** of September–November rain.
 
 **Verdict.** Direction established and replicated. Functional form varies: exponential-linear in mm ([@bonet2012foreco](../literature/notes/bonet2012foreco.md), [@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)), logarithmic ([@taye2016funeco](../literature/notes/taye2016funeco.md)), humped for October rain ([@karavani2018agrformet](../literature/notes/karavani2018agrformet.md)). The only published mm threshold (~150 mm) is from Soria.
 
@@ -94,11 +94,11 @@ Both figures are images; read from screenshots, so values are approximate (±1 p
 - November temperature positive at Poblet ([@karavani2018agrformet](../literature/notes/karavani2018agrformet.md)).
 - Sum of Sep–Nov temperatures positive at cold, continental Pinar Grande ([@martinezpena2012foreco](../literature/notes/martinezpena2012foreco.md)) `[PR-FT, LAC]`.
 - Temperature not significant at Almazán ([@taye2016funeco](../literature/notes/taye2016funeco.md)) `[PR-FT, LAC]`.
-- Sep–Oct Tmin r = 0.46 with *L. deliciosus* yield in Soria (Olano 2020) `[PR-FT, LAC]`.
+- Sep–Oct Tmin \(r = 0.46\) with *L. deliciosus* yield in Soria (Olano 2020) `[PR-FT, LAC]`.
 
 `[INF]` Autumn warmth helps where it is cold and hurts where it is warm → model a temperature × bioclimatic-region (or altitude) interaction.
 
-**Market data.** Weekly Mercabarna data (2002–2007): same-week mean temperature **+0.605 (t = 3.07)** on the change in log quantity arriving; rain not significant; no climate lags in the model ([@alfranca2015forests](../literature/notes/alfranca2015forests.md), Table 6) `[PR-FT, LAC, market data]`. 48% of supply comes from provinces outside the climate calculation, so this is not forest production.
+**Market data.** Weekly Mercabarna data (2002–2007): same-week mean temperature **+0.605 (\(t = 3.07\))** on the change in log quantity arriving; rain not significant; no climate lags in the model ([@alfranca2015forests](../literature/notes/alfranca2015forests.md), Table 6) `[PR-FT, LAC, market data]`. 48% of supply comes from provinces outside the climate calculation, so this is not forest production.
 
 **End of season.** Frost ends it (Martínez-Rodrigo 2024, key `martinezrodrigo2024sustain`, [*Sustainability* 16:5656](https://www.mdpi.com/2071-1050/16/13/5656)) `[PR-FT, LAC]`. [@martinezdearagon2007foreco](../literature/notes/martinezdearagon2007foreco.md) observes it qualitatively in Solsonès: fruiting starts after a soaking rain and continues until frosts.
 
@@ -106,9 +106,9 @@ No published threshold in °C exists. The only number found is a Castilian bulle
 
 ## 3. Soil moisture: proximate driver, not the best predictor
 
-- At Poblet, combined Sep+Oct soil moisture enters occurrence at β = +6.847 (supplement Table S3; AUC 0.93). **But precipitation models predict better**: RMSD 51.3 vs 69.7 kg/ha/yr ([@karavani2018agrformet](../literature/notes/karavani2018agrformet.md), §3.4, §4.4) `[PR-FT, ≈LAC]`. Authors: moisture is the proximate driver, rain the better predictor.
+- At Poblet, combined Sep+Oct soil moisture enters occurrence at \(\beta = +6.847\) (supplement Table S3; AUC 0.93). **But precipitation models predict better**: RMSD 51.3 vs 69.7 kg/ha/yr ([@karavani2018agrformet](../literature/notes/karavani2018agrformet.md), §3.4, §4.4) `[PR-FT, ≈LAC]`. Authors: moisture is the proximate driver, rain the better predictor.
 - Caveat: Decagon probes ran only from April 2013; the rest of the series was reconstructed with the *medfate* model.
-- For the mycorrhizal guild, P−ETo and rain give near-identical predictions over the observed period (r² = 0.96) ([@agreda2015gcb](../literature/notes/agreda2015gcb.md), §3) `[PR-FT, AGR]` — but diverge strongly when projected (see §6).
+- For the mycorrhizal guild, \(P - \text{ETo}\) and rain give near-identical predictions over the observed period (\(r^2 = 0.96\)) ([@agreda2015gcb](../literature/notes/agreda2015gcb.md), §3) `[PR-FT, AGR]` — but diverge strongly when projected (see §6).
 
 **Soil thresholds for *L. vinosus* mycelium.** [@castano2017soilbiol](../literature/notes/castano2017soilbiol.md) quantify extramatrical mycelium of *L. vinosus* by qPCR at Poblet, monthly June 2013–May 2014, probes at 10 cm `[PR-FT, LAC: L. vinosus]`.
 - Mycelium peaks in March (261 kg/ha), minimum in November (44 kg/ha); rises September→October with the first autumn rains, collapses in November.
@@ -122,14 +122,14 @@ No *Lactarius* study using Sentinel-1/2, SMAP, SMOS or SPEI was found.
 ## 4. Prior-year productivity: evidence is split
 
 **For:**
-- Remote-sensing-only model for *L. deliciosus* in Soria: **R²adj 0.551**, using prior-year ESA CCI soil moisture and NDVI (Olano 2020) `[PR-FT, LAC]`.
-- Soil mycelium of *L. deliciosus* (Poblet, Nov 2009) predicts same-year fruiting (**R² 0.88**) and next-year fruiting (**R² 0.73**), n = 22 ([@liu2016foreco](../literature/notes/liu2016foreco.md), Table 1) `[PR-FT, LAC]`. Limits: one sampling date, gel-band quantification, few plots.
+- Remote-sensing-only model for *L. deliciosus* in Soria: **\(R^2_\text{adj}\) 0.551**, using prior-year ESA CCI soil moisture and NDVI (Olano 2020) `[PR-FT, LAC]`.
+- Soil mycelium of *L. deliciosus* (Poblet, Nov 2009) predicts same-year fruiting (**\(R^2\) 0.88**) and next-year fruiting (**\(R^2\) 0.73**), \(n = 22\) ([@liu2016foreco](../literature/notes/liu2016foreco.md), Table 1) `[PR-FT, LAC]`. Limits: one sampling date, gel-band quantification, few plots.
 
 **Against:**
 - No prior-year effect in first/second-order autocorrelation of mycorrhizal-yield residuals ([@agreda2015gcb](../literature/notes/agreda2015gcb.md), §3) `[PR-FT, AGR]`.
 - Rain–production cross-correlation significant only at lag 0 ([@alday2017funeco](../literature/notes/alday2017funeco.md)) `[PR-FT, AGR]`.
 - [@collado2018foreco](../literature/notes/collado2018foreco.md): total ECM fungi linked to **same-year** latewood (a proxy for September rain); no evidence that prior-year growth predicts *Lactarius* `[PR-FT, AGR]`.
-- [@primicia2016agrformet](../literature/notes/primicia2016agrformet.md): 19 high-productivity CTFC plots in Solsonès and Prades; positive link with **same-year** latewood, especially dry *P. pinaster* at Prades (r = 0.75–0.82, n = 7); no one-year lag tested `[PR-FT, AGR]`.
+- [@primicia2016agrformet](../literature/notes/primicia2016agrformet.md): 19 high-productivity CTFC plots in Solsonès and Prades; positive link with **same-year** latewood, especially dry *P. pinaster* at Prades (\(r\) = 0.75–0.82, \(n = 7\)); no one-year lag tested `[PR-FT, AGR]`.
 - [@collado2020soilbiol](../literature/notes/collado2020soilbiol.md): **negative** correlation between mycelial biomass and yield at Poblet (−0.18 to −0.39 by guild and treatment) `[PR-FT, AGR]`. Mycelium as guild-level ergosterol; November yield only. `[INF]` Does not directly contradict Liu 2016 (species-specific qPCR), but suggests a guild-level "soil fungal biomass" proxy would likely carry the wrong sign.
 
 **Verdict.** Plausible mechanism (mycelial reserves), contradictory evidence, more split than in v2. Positive signals come from species-specific measures or remote sensing; null/negative from guild-level data. Tested as H6 ([hypotheses](../modeling/hypotheses.md)): in Catalonia, previous-year April–October forest NDVI adds no skill to the cell-week model, under spatial or leave-season-out CV ([results](../modeling/hypothesis-tests.md#h6-data) `[DATA]`). That is a null at ≈ 5 km² and for the share of fungal records; plot-scale carry-over stays open.

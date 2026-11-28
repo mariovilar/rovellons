@@ -16,13 +16,13 @@ access: "unknown"
 ---
 # TLS + Landsat and *Lactarius* yields (Martínez-Rodrigo et al. 2022)
 
-**One-line takeaway.** A GAMM for *L. deliciosus* reaches R² ≈ 0.3; yield takes off once Sep–Nov precipitation exceeds ≈150 mm.
+**One-line takeaway.** A GAMM for *L. deliciosus* reaches \(R^2 \approx 0.3\); yield takes off once Sep–Nov precipitation exceeds ≈150 mm.
 
 ## Design
-- Soria *P. pinaster*, 17 plots, 2012–2021; GAMM with f(Sep–Nov precipitation) + f(TLS biomass volume × Landsat NDVIdiff) + f(basal area).
+- Soria *P. pinaster*, 17 plots, 2012–2021; GAMM with \(f(\text{Sep--Nov precipitation}) + f(\text{TLS biomass volume} \times \text{Landsat NDVIdiff}) + f(\text{basal area})\).
 
 ## Key results
-- R² ≈ 0.3 (linear version R² 0.2).
+- \(R^2 \approx 0.3\) (linear version \(R^2\) 0.2).
 - Yield rises once autumn (Sep–Nov) precipitation exceeds ≈150 mm.
 - NDVIdiff = summer (15 Aug) minus winter (14 Feb) Landsat NDVI, 30 m.
 

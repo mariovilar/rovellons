@@ -19,7 +19,7 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 |---|---|
 | Constant, climatology, climatology by cluster × week, rain rule, heuristic | The baselines of [ADR-0015](../adr/0015-presence-only-validation.md) ([baselines](baselines.md)) |
 | **M1** | [ADR-0016](../adr/0016-first-model.md) with amendment 2: ERA5-Land rain, penalties from `m1.json` |
-| **M2** | [ADR-0021](../adr/0021-m2-station-rain.md): XEMA rain, terms and penalties from `m2.json`. Selected 2026-11-10 as M2-lean, λ = (1000, 1) ([M2](m2.md)) |
+| **M2** | [ADR-0021](../adr/0021-m2-station-rain.md): XEMA rain, terms and penalties from `m2.json`. Selected 2026-11-10 as M2-lean, \(\lambda = (1000, 1)\) ([M2](m2.md)) |
 
 ## Rows
 
@@ -42,7 +42,7 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 
 - **Method:** cluster bootstrap over weeks (`week_start`), 2,000 resamples, seed 0, percentile 95% intervals.
     - **Why weeks `[INF]`:** all cells of a week share its weather, and weather is where the models differ.
-- **Quantity compared:** the relative difference R(a, b) = (D_a − D_b) / D_b of pooled deviances, primary window. R < 0 means a fits better than b.
+- **Quantity compared:** the relative difference \(R(a, b) = (D_a - D_b) / D_b\) of pooled deviances, primary window. \(R < 0\) means \(a\) fits better than \(b\).
 
 ## Decision rules
 
@@ -50,7 +50,7 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 
 | Verdict | Condition |
 |---|---|
-| **M2 better** | the interval of R(M2, M1) lies below 0, and R̂ ≤ −0.5% |
+| **M2 better** | the interval of \(R(\text{M2}, \text{M1})\) lies below 0, and \(\hat{R} \le -0.5\%\) |
 | **M2 not better** | the interval's lower bound is above −0.5%, so a gain of ≥ 0.5% is excluded |
 | **Inconclusive** | any other outcome |
 
@@ -60,7 +60,7 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 
 | Verdict, per pair | Condition |
 |---|---|
-| **Beats** | the interval of R(model, baseline) lies below 0 |
+| **Beats** | the interval of \(R(\text{model}, \text{baseline})\) lies below 0 |
 | **Worse** | the interval lies above 0 |
 | **Tie** | any other outcome |
 
@@ -82,7 +82,7 @@ Every model is fitted once, on all training cell-weeks with fungal effort (seaso
 - **Data versions:** the output records the GBIF DOIs and the weather files named in the table manifest, and the creation dates of `rain_xema.nc`, `m1.json` and `m2.json`.
 - **Check before running:** the code is checked against this text before the run.
     - **Dry run (2026-11-10):** the whole code path ran on training seasons only, fitted on seasons ≤ 2019 and scored on 2020–2022. These data had been seen, so the run is no evidence. It found one bug, a presence count on a Boolean column, which was fixed before any test-season row was loaded.
-- **Clarification (2026-11-10, before the run):** in H14 and the H11 binary episode, the maximum-likelihood fit of β may not converge. For example, no presence among the episode rows sends β̂ to −∞, and then there is no Wald interval. The outcome is then `inconclusive (not converged)`, and β̂ is reported. The dry run met this case for the H11 episode on 2020–2022 rows. The original texts had not covered it.
+- **Clarification (2026-11-10, before the run):** in H14 and the H11 binary episode, the maximum-likelihood fit of \(\beta\) may not converge. For example, no presence among the episode rows sends \(\hat{\beta}\) to \(-\infty\), and then there is no Wald interval. The outcome is then `inconclusive (not converged)`, and \(\hat{\beta}\) is reported. The dry run met this case for the H11 episode on 2020–2022 rows. The original texts had not covered it.
 
 ## Results (2026-11-11) `[DATA]`
 
@@ -99,7 +99,7 @@ Run once, with `rovellons evaluate final --final-evaluation` at commit d6fe199. 
 
 ### Scores, primary window (weeks starting September–December)
 
-| Model | Deviance per observer-day | R vs M1 | AUC | Boyce | Calibration intercept, slope |
+| Model | Deviance per observer-day | \(R\) vs M1 | AUC | Boyce | Calibration intercept, slope |
 |---|---|---|---|---|---|
 | Constant | 0.3167 | +9.6% | 0.50 | — | — |
 | Climatology | 0.3139 | +8.6% | 0.51 | 0.42 | −1.19, 0.68 |
@@ -109,12 +109,12 @@ Run once, with `rovellons evaluate final --final-evaluation` at commit d6fe199. 
 | **M1** | **0.2889** | — | **0.73** | 0.30 | 0.77, 1.36 |
 | **M2** | 0.2903 | +0.5% | **0.73** | 0.60 | 0.10, 1.07 |
 
-- **R vs M1** is (D_model − D_M1) / D_M1, for orientation only. The verdicts below use the bootstrap.
+- **\(R\) vs M1** is \((D_\text{model} - D_\text{M1}) / D_\text{M1}\), for orientation only. The verdicts below use the bootstrap.
 - **Missing values:** the Boyce index is undefined for the constant and the rain rule, whose predictions take one or two values only. The constant has no slope to fit.
 
 ### Verdicts (pre-registered rules)
 
-| Comparison | R̂ | 95% interval (week bootstrap) | Verdict |
+| Comparison | \(\hat{R}\) | 95% interval (week bootstrap) | Verdict |
 |---|---|---|---|
 | **(a) M2 vs M1** | +0.49% | (−3.92%, +7.08%) | **Inconclusive** |
 | (b) M1 vs climatology | −7.96% | (−11.54%, −4.26%) | Beats |
@@ -127,7 +127,7 @@ Run once, with `rovellons evaluate final --final-evaluation` at commit d6fe199. 
 - **M1 and M2 each beat all three baselines** of [ADR-0008](../adr/0008-validation-protocol.md).
 - **Reported only, no verdict:**
 
-    | Pair | R̂ | 95% interval |
+    | Pair | \(\hat{R}\) | 95% interval |
     |---|---|---|
     | M1 vs constant | −8.77% | (−13.67%, −2.72%) |
     | M1 vs cluster climatology | −5.91% | (−11.66%, +0.05%) |
@@ -169,15 +169,15 @@ Details in [hypothesis tests](hypothesis-tests.md#confirmatory-runs-on-the-test-
 
 | Test | Preconditions | Estimate (95% interval) | Verdict |
 |---|---|---|---|
-| H5: peak later at low coastal sites | — (hump in the fit and in all resamples) | Δ = +5.5 weeks (+1.9, +10.2) | **Supported** |
-| H14: September step at 70 mm, M1 offset | met: 23% of rows below 70 mm, 44 presence cell-weeks | β = −0.21 (−0.53, +0.11) | **Not supported** |
-| H11 binary episode, M1 offset | met: 86 episode rows, 61 presence cell-weeks | β = −0.80 (−2.21, +0.61) | **Inconclusive** |
+| H5: peak later at low coastal sites | — (hump in the fit and in all resamples) | \(\Delta = +5.5\) weeks (+1.9, +10.2) | **Supported** |
+| H14: September step at 70 mm, M1 offset | met: 23% of rows below 70 mm, 44 presence cell-weeks | \(\beta = -0.21\) (−0.53, +0.11) | **Not supported** |
+| H11 binary episode, M1 offset | met: 86 episode rows, 61 presence cell-weeks | \(\beta = -0.80\) (−2.21, +0.61) | **Inconclusive** |
 
 ### Reading `[INF]`
 
 - **Both models beat the baselines on unseen seasons.** The gap to the climatology holds from training CV to the test seasons: about 8% in deviance. AUC rises from 0.51 (climatology) and 0.70 (cluster climatology) to 0.73.
 - **Station rain did not show its gain on the test seasons.**
-    - M2 is better in 2023 and 2024, but worse in 2025, so it ends level with M1 overall. The interval of R runs from −3.9% to +7.1%. It cannot exclude the 1–2% gain seen in training, or a loss of similar size.
+    - M2 is better in 2023 and 2024, but worse in 2025, so it ends level with M1 overall. The interval of \(R\) runs from −3.9% to +7.1%. It cannot exclude the 1–2% gain seen in training, or a loss of similar size.
     - As expected, (a) is inconclusive: with 61 presence cell-weeks the interval is several times wider than the gain sought.
 - **M2 is better calibrated.**
     - Its calibration slope is 1.07, against M1's 1.36, and its Boyce index is higher (0.60 vs 0.30).

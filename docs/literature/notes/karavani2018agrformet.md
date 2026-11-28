@@ -29,7 +29,7 @@ access: "subscription"
 
 ## Key results
 - Marketed, precipitation-based occurrence: rainy days in September (+), October rainfall (+), November mean Tmin (+); **AUC 0.96** (§3.4).
-- Marketed, precipitation-based yield: October rainfall hump-shaped (increase then decrease), November mean T (+); **RMSD 51.3 kg/ha/yr**.
+- Marketed, precipitation-based yield: October rainfall hump-shaped (increase then decrease), November mean \(T\) (+); **RMSD 51.3 kg/ha/yr**.
 - Marketed, soil-moisture-based: occurrence Sep+Oct soil moisture (+), Nov Tmin (+), Oct Tmax (−), AUC 0.93; yield RMSD 69.7.
 - **Precipitation-based models out-predict soil-moisture models** in every group (total RMSD 83.2 vs 98.7; marketed 51.3 vs 69.7).
 - One-month lag: "precipitation … exhibited a one-month time lag" (§4.2); soil moisture becomes significant one month after precipitation.

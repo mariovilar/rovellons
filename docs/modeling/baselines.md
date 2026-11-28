@@ -41,9 +41,9 @@ These are not fixed by ADR-0015.
 
 | Choice | Rule |
 |---|---|
-| Climate space | ADR-0015 names "monthly P for August–November and mean Tmax for August–November". Read as 8 variables, as in Morera et al. 2024: monthly P and monthly mean Tmax for each of the four months |
+| Climate space | ADR-0015 names "monthly \(P\) for August–November and mean Tmax for August–November". Read as 8 variables, as in Morera et al. 2024: monthly \(P\) and monthly mean Tmax for each of the four months |
 | Shrinkage | Every group share is shrunk towards its parent share with the weight of 1 observer-day: cluster × week towards week, week towards overall. No share is ever exactly 0 |
-| Rain-rule tuning | N and X minimise the in-sample deviance on each outer training set; no nested CV. The held-out fold never enters the choice |
+| Rain-rule tuning | \(N\) and \(X\) minimise the in-sample deviance on each outer training set; no nested CV. The held-out fold never enters the choice |
 | Cluster × week climatology | Implemented for the spatial split only. ADR-0015 also allows it in a temporal split, which does not exist yet inside the training seasons |
 | Rank metrics | AUC and Boyce are computed within each fold, then averaged. Pooled across folds, they would rank one fold's model against another's: a constant scored AUC 0.31 that way. Folds with fewer than 5 presence cell-weeks are left out of the mean |
 | Boyce | Undefined for fewer than 3 distinct scores, so it is undefined for the constant and the rain rule |

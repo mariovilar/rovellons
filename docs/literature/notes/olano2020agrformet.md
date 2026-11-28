@@ -16,7 +16,7 @@ access: "unknown"
 ---
 # Primary productivity, climate and mushroom yields (Olano et al. 2020)
 
-**One-line takeaway.** For *L. deliciosus*, climate alone explains little (R²adj 0.122), while previous-year soil moisture and NDVI raise it to 0.551 — the main evidence for a prior-year predictor.
+**One-line takeaway.** For *L. deliciosus*, climate alone explains little (\(R^2_\text{adj}\) 0.122), while previous-year soil moisture and NDVI raise it to 0.551 — the main evidence for a prior-year predictor.
 
 ## Design
 - Soria dry *P. pinaster*, ~1000–1200 m; 18 plots of 150 m², ~22 years of weekly autumn sampling.
@@ -24,10 +24,10 @@ access: "unknown"
 - Title as given in the repository PDF filename; verify against the article.
 
 ## Key results
-- *L. deliciosus* best climate model: accumulated Sep–Oct precipitation, **R²adj 0.122** (P = 0.063, n = 22).
-- Sep–Oct Tmin vs yield r = 0.46 (P = 0.033).
-- Remote-sensing model: previous-year Jul–Dec soil moisture + previous-year Landsat NDVI increment, **R²adj 0.551** (P = 0.001); combined Sep–Oct precipitation + previous-year NDVI R²adj 0.484.
-- ESA CCI Jul–Dec soil moisture vs yield r = 0.49 (P = 0.037, n = 18).
+- *L. deliciosus* best climate model: accumulated Sep–Oct precipitation, **\(R^2_\text{adj}\) 0.122** (\(P = 0.063\), \(n = 22\)).
+- Sep–Oct Tmin vs yield \(r = 0.46\) (\(P = 0.033\)).
+- Remote-sensing model: previous-year Jul–Dec soil moisture + previous-year Landsat NDVI increment, **\(R^2_\text{adj}\) 0.551** (\(P = 0.001\)); combined Sep–Oct precipitation + previous-year NDVI \(R^2_\text{adj}\) 0.484.
+- ESA CCI Jul–Dec soil moisture vs yield \(r = 0.49\) (\(P = 0.037\), \(n = 18\)).
 - Interannual CV of *Lactarius* 141.7%; current-year NDVI not significant.
 - Proposed mechanism: prior-year primary productivity loads carbon reserves; fruiting-season climate converts them to sporocarps.
 
@@ -36,7 +36,7 @@ access: "unknown"
 
 ## Caveats and inconsistencies
 - Acid-sand Soria site; taxon may include *L. quieticolor* (see [nuytinck2005mycotaxon](nuytinck2005mycotaxon.md)) [INF].
-- Small n; not in local corpus (read via UVaDOC open copy).
+- Small \(n\); not in local corpus (read via UVaDOC open copy).
 
 ## Data availability
 Not extracted.

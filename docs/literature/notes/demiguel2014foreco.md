@@ -27,7 +27,7 @@ access: "repository-copy"
 - Projected onto 3,272 NFI plots (1 km grid) under four 30-yr management scenarios.
 
 ## Key results
-- Table 3 (marketed; fixed effects β, random effects b): occurrence β0 −0.858, ln(G) **+1.988**, √G **−0.846**, cos(aspect)·ln(slope+1) +0.171; conditional yield β4 −8.313, ln(G) +1.849, √G **−0.913**, √Alt +0.575, Alt −0.009; CF 2.301.
+- Table 3 (marketed; fixed effects \(\beta\), random effects \(b\)): occurrence \(\beta_0\) −0.858, \(\ln(G)\) **+1.988**, \(\sqrt{G}\) **−0.846**, \(\cos(\text{aspect})\cdot\ln(\text{slope}+1)\) +0.171; conditional yield \(\beta_4\) −8.313, \(\ln(G)\) +1.849, \(\sqrt{G}\) **−0.913**, \(\sqrt{\text{Alt}}\) +0.575, Alt −0.009; CF 2.301.
 - Fixed-effect basal-area optima: occurrence ≈22 m²/ha, yield ≈16 m²/ha [INF: √G* = −2β1/β2 for occurrence, −2β5/β6 for yield]; paper reports ecosystem-specific optima from 10–15 m²/ha (*P. halepensis*) to 35–40 m²/ha (*P. pinaster*) (§3.1, Fig. 1c).
 - Fixed-effect altitude optimum for conditional yield ≈1020 m [INF]; positive for Ph and Pn–Ph, hump for Ps/Pn, none for Pp (Fig. 1d).
 - North aspect raises occurrence; effect grows with slope (data max slope 38%).

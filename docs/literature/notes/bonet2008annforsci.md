@@ -21,15 +21,15 @@ access: "unknown"
 
 ## Design
 - Same 1995–1997 mushroom data as bonet2004foreco, restricted to the 24 of 36 plots intact in 2006; stand variables back-calculated from 2006 measurements and growth cores.
-- Elevation 846–1528 m; G 1.0–54.8 m²/ha (mean 20.6); age 10–55 yr.
-- Mixed models on ln(annual yield) with random plot and year effects.
+- Elevation 846–1528 m; \(G\) 1.0–54.8 m²/ha (mean 20.6); age 10–55 yr.
+- Mixed models on \(\ln(\text{annual yield})\) with random plot and year effects.
 
 ## Key results
 - Table I: marketed *Lactarius* mean **7.9 kg/ha** (SD 21.6, max 104.5).
-- Eq. 11, marketed *Lactarius* (all coefficients p < 0.05):
+- Eq. 11, marketed *Lactarius* (all coefficients \(p < 0.05\)):
   \(\ln y = -0.192 + 1.016\cdot\ln G - 0.106\cdot G + 1.489\cdot\cos(\text{Asp}) - 0.0151\cdot\text{Slo}^{1.5}\)
   - Snowdon CF **12.472** (very large → poor fit of the fixed part); variances: plot 0.527, year 0.847, residual 1.659 (Table II).
-  - Fixed-effect optimum G* = 1.016/0.106 = **9.6 m²/ha** [INF].
+  - Fixed-effect optimum \(G^* = 1.016/0.106 = \mathbf{9.6}\) **m²/ha** [INF].
 - Other groups: total \(\ln y = 0.981 + 2.483 \ln G - 0.128\, G + 0.934 \cos(\text{Asp}) - 0.0135\, \text{Slo}^{1.5}\) (optimum ≈19.4 [INF]); marketed \(-6.236 + 1.246 \ln G - 0.0599\, G + 0.00459\, \text{Alt}\) (optimum ≈20.8 [INF]); edible includes altitude.
 - **Altitude is not in the *Lactarius* model**; it is significant only for edible and marketed totals.
 - Year factor vs autumn rain (Table III, total): 1995 +0.006 (60.0 mm), 1996 +0.564 (72.6 mm), 1997 −0.571 (33.2 mm).

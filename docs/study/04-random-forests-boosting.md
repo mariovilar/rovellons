@@ -16,7 +16,7 @@ The study work is in Python: `scikit-learn` instead of `ranger`, `optuna` instea
 
 ## Exercises
 
-1. Reproduce the benchmark setup on simulated annual plot data: RF on monthly P and Tmax Aug–Nov, environmental 10-fold CV.
+1. Reproduce the benchmark setup on simulated annual plot data: RF on monthly \(P\) and Tmax Aug–Nov, environmental 10-fold CV.
 2. Show how much k-fold CV flatters the error on the same data.
 3. Weekly model → aggregate to annual per plot → compare with 30.03 only under identical scale and CV (**H13**).
 4. Boosting vs RF; then add stand and soil covariates that Morera's model did not use.
