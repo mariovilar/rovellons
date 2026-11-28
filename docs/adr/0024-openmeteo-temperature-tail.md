@@ -52,13 +52,33 @@ The ERA5-Land copy matches our data but has the same delay. The forecast models 
 - **Without the per-point offset,** the range error at \(k = 4\) is 0.45–0.50 K MAE, about 50% larger.
 - **The full table**, with Tmax and Tmin separately and \(k = 2\), is the script's output.
 
-### What these errors do to M2 `[INF]`
+### What these errors do to M2 (2026-11-28) `[DATA]`
 
-M2's own sensitivity has not been measured yet. The estimate below uses M1's contrasts ([M1](../modeling/m1.md)):
+**Setup** (`scripts/weather/m2_temp_sensitivity.py`, read only on the data clone):
 
-- **Diurnal range:** +1.45 logit over 5.5 → 11.8 K, about 0.23 logit per K. With 4 corrected days, the p95 range error of 0.74 K gives about 0.17 logit.
-- **Warmer fortnight:** −0.71 logit over 16 K (−1.92 in `mgcv`), 0.04–0.12 logit per K. The p95 mean error of 0.38 K gives at most 0.05 logit.
-- **For scale:** M2's 28-day rain contrast is +1.99 logit `[DATA]`.
+- The frozen M2 is evaluated on real inputs, then with `tmax_14d` and `tmin_14d` shifted by the errors IFS 9 km actually made in 2025 when it filled the last \(k\) days. The errors are joint (Tmax, Tmin) pairs after per-point offsets fitted on 2024; 20 random pairs per row.
+- **Autumn rows:** all forest cells, weeks starting 1 September–30 November of seasons 2023–2025: 132,093 cell-weeks, after training.
+- **Reference rows:** the 200 rows of `reference.json` (all months) give the same logit changes; their band changes are about half as frequent (5.3% at \(k = 4\)).
+
+| \(k\) filled days | \(\lvert\Delta \operatorname{logit} p\rvert\) mean / p95 / max | Band changed | Tmax or Tmin push changed |
+|---|---|---|---|
+| 1 | 0.03 / 0.07 / 0.12 | 3.7% | 5.7% |
+| 2 | 0.05 / 0.11 / 0.21 | 6.1% | 9.5% |
+| 3 | 0.06 / 0.15 / 0.29 | 8.3% | 12.8% |
+| 4 | 0.08 / 0.19 / 0.34 | 10.4% | 15.9% |
+
+**For scale, same autumn rows:**
+
+- The model's own 95% interval has a median half-width of 0.42 logit (p95 0.72).
+- From one week to the next, logit \(p\) changes by a median 0.31, and 46% of forest cells change band.
+- M2's 28-day rain contrast is +1.99 logit.
+
+**Reading** `[INF]`:
+
+- With the usual gap of 4 days, one forest cell in ten would show a band next to the one ERA5-Land would give. A change of at most 0.34 logit can only move a cell to an adjacent band.
+- The error is about half the model's own uncertainty, and smaller than a normal week's change.
+- Because live files are write-once, those bands stay as published. The live check can separate them through the recorded number of filled days (decision 4).
+- The estimate from M1's slopes (0.17 logit at p95, range only) was close to the measured 0.19.
 
 ## Decision (proposed)
 
@@ -77,7 +97,7 @@ M2's own sensitivity has not been measured yet. The estimate below uses M1's con
 
 ### Before acceptance
 
-- **M2's sensitivity:** perturb `tmax_14d` and `tmin_14d` by the observed errors on the frozen model's reference rows (`reference.json`) and report the change in logit and in band.
+- **M2's sensitivity:** done 2026-11-28, see "What these errors do to M2". The owner weighs the 10% of band changes at \(k = 4\) against publishing about 4 days earlier.
 - **Live against archive:** record Open-Meteo values on publication days and compare them later with the archive. The check above used the archive, which need not equal what the live API served `[INF]`.
 
 ## Consequences

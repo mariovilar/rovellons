@@ -10,6 +10,7 @@ The research synthesis was built in versions as more full texts became available
     - Its forecast models reach the current day.
     - Four of M2's 14 temperature days filled from IFS 9 km, after a per-point offset, change the 14-day diurnal range by 0.31 K (MAE; p95 0.74 K).
 - **ICGC land-cover map 2024** `[INST]`: 1 m raster; coniferous classes 221 and 225, which do not separate pines from fir; a class for recent burns; CC BY 4.0. CORINE 2018 has 25 ha units and no fires after 2018.
+- **M2's sensitivity to the filled days, measured** `[DATA]`: with 4 days from IFS 9 km, logit \(p\) changes by 0.08 on average (p95 0.19, max 0.34), and 10.4% of autumn forest cell-weeks of 2023–2025 change to an adjacent band (`scripts/weather/m2_temp_sensitivity.py`). This replaces ADR-0024's estimate from M1's slopes (0.17 logit at p95).
 - **Owner's choices** (2026-11-28), recorded in both ADRs, which stay Proposed until their checks run: at most 4 filled days, per-point offsets, IFS 9 km; open conifer forest (225) counts; pine species are not separated unless the mask checks call for it.
 - No finding or number of earlier entries changed.
 
