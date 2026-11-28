@@ -63,6 +63,9 @@ markdown_extensions:
       permalink: true
   - pymdownx.arithmatex:
       generic: true
+      # Only \( … \) and \[ … \]: a dollar sign in prose never turns into math.
+      inline_syntax: [round]
+      block_syntax: [square]
 nav:
   - Home: index.md
   - Research:

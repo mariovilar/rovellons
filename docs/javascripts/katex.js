@@ -14,9 +14,9 @@
   function render() {
     if (typeof window.renderMathInElement !== "function") return;
     window.renderMathInElement(document.body, {
+      // No dollar delimiters (mkdocs.yml limits arithmatex to the same two), so a "$" in
+      // prose is never typeset.
       delimiters: [
-        { left: "$$", right: "$$", display: true },
-        { left: "$", right: "$", display: false },
         { left: "\\(", right: "\\)", display: false },
         { left: "\\[", right: "\\]", display: true },
       ],
