@@ -2,6 +2,18 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 29 November — ICGC land-cover checks and the forest layer
+
+- **Added: ADR-0025's checks** `[DATA]` ([ADR-0025](../adr/0025-icgc-land-cover-mask.md), still Proposed). The 2024 GeoTIFF was sampled at the 20 m basal-area grid and compared with CORINE (`scripts/landcover/`).
+    - With classes 221 + 225 and a hybrid share at the border, 3,872 cells are forest against CORINE's 3,387 (3,313 kept, 559 gained, 74 lost). Training presence cell-weeks inside the mask: 235 of 287 against 230.
+    - All dropped presences (15 cell-weeks) are in one Osona cell where the ICGC map sees 7.9% conifers and CORINE 15.6% forest.
+    - Gained cells lie lower than kept ones (median 402 against 600 m): no sign that the gain is fir, so pine species stay unseparated.
+- **Changed: ADR-0025 decision 1 gains a border rule.** The ICGC map covers Catalonia only; 212 study cells reach outside it. The uncovered part of a cell now takes CORINE's share; without it a cell 91% outside Catalonia, with 2 presence cell-weeks, dropped out `[DATA]`.
+- **Fixed: "CRS of the downloads not confirmed"** in [sources](../data/sources.md). The 2024 GeoTIFF is EPSG:25831, and a palette image: its pixel values are not the legend codes (221 is 7, 225 is 11, 231 is 17, by colour) `[DATA]`. A first count by legend code found no forest at all; classes are now found by colour.
+- **Added: [ADR-0026](../adr/0026-forest-inside-the-hexagon.md)** (Proposed), colouring only the conifer forest inside each hexagon. A prototype on the real bundle drew it as intended; a whole-Catalonia cell-index layer is 2.1 MB at 50 m `[DATA]`.
+- **Added: the first live snapshot for ADR-0024** (2026-11-28, `scripts/weather/openmeteo_live_snapshot.py`) `[DATA]`.
+- No finding or number of earlier entries changed.
+
 ## 28 November — Open-Meteo and the ICGC land-cover map
 
 - **Added: two candidate sources, checked** after the owner reviewed another public mushroom map that uses them. Rows are in [sources](../data/sources.md); proposals are [ADR-0024](../adr/0024-openmeteo-temperature-tail.md) and [ADR-0025](../adr/0025-icgc-land-cover-mask.md), both Proposed.

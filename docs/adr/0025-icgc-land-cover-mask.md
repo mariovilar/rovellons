@@ -1,7 +1,7 @@
 # ADR-0025: ICGC land-cover map 2024 as the forest mask
 
 - **Status**: Proposed
-- **Date**: 2026-11-28
+- **Date**: 2026-11-28; checks run 2026-11-29
 
 ## Context
 
@@ -23,6 +23,8 @@
 | Burns | Class 231 holds fires of ≤ 4 years; they are later reclassified |
 | Method | Orthophoto interpretation with Sentinel-2 change detection and fire databases. Accuracy (81%) stated for 2009–2018 only |
 | Licence and access | CC BY 4.0. No login. The 2024 GeoTIFF is 1,786,008,665 bytes (2026-11-28) `[DATA]`; there is also a WMS |
+| The 2024 GeoTIFF | 267,243 × 259,209 px of 1 m, EPSG:25831, LZW, 256 px tiles, 0 = no data `[DATA]`. **A palette image: pixel values are 1–41, not the legend codes.** By colour (specification, Annex A), 221 is value 7, 225 is 11 and 231 is 17 `[DATA]` |
+| Coverage | **Catalonia only.** 212 of the 6,455 study cells reach outside it, 20 of them by more than half `[DATA]` |
 
 - **Why now:** the owner reviewed another public mushroom map on 2026-11-28. It uses the 2024 ICGC map for its forest fraction and leaves non-forest land blank at 100 m.
 - **Pine species** would need another product:
@@ -33,29 +35,53 @@
 
 1. **Forest share from the ICGC 2024 edition.** Open conifer forest (225) counts (owner, 2026-11-28).
     - A cell's forest share is the area of classes 221 and 225 inside the cell, divided by the cell's own area (`h3.cell_area`).
+    - **Border cells:** the part of a cell outside the ICGC map's coverage takes CORINE's share (hybrid share = ICGC forest area / cell area + uncovered fraction × CORINE share). Without it, a cell 91% outside Catalonia with 2 presence cell-weeks dropped out `[DATA]`.
     - The threshold `FOREST_MIN_SHARE = 0.10` is kept.
     - Burns (231) do not count as forest. A recently burnt cell therefore drops out until the ICGC reclassifies it.
+    - Classes are found by their colour in the file's colour map, never by pixel value; the ingest stops if a colour is missing.
 2. **Ingest and disk.**
     - Download the GeoTIFF (1.79 GB) and read it in windows.
     - Count classes on a 20 m subsample aligned with the basal-area grid (EPSG:25831), and write one row per cell.
-    - Delete the download after the per-cell file is written and its SHA-256 recorded. Only the per-cell file, which is small, stays.
+    - Delete the download after the per-cell file is written and its SHA-256 recorded. The per-cell file and the 20 m sample of all classes stay (17 MB together); the sample also serves [ADR-0026](0026-forest-inside-the-hexagon.md).
 3. **Re-freeze the cells and the bands.**
     - `cells.json` gets the new `forest_share`.
     - `freeze bands` runs again after a full `update`, as decision 13 requires after any change of forest cells, so the map's bands change.
     - The live files hold all 6,455 cells and are not touched.
 4. **New editions:** a new ICGC edition is adopted only by the owner's decision, with the same steps.
-5. **Pine species are not separated.** The Mapa Forestal de España is added only if the checks below show a difference that species could explain, for example forest cells gained mostly in fir areas (owner left it to the agent, 2026-11-28) `[INF]`.
-6. **Not part of this ADR:** drawing non-forest land blank inside a hexagon at a finer scale. That is a web decision, and the WMS could serve it.
+5. **Pine species are not separated.** The Mapa Forestal de España would be added only if the checks showed a difference that species could explain, for example forest cells gained mostly in fir areas (owner left it to the agent, 2026-11-28). They do not (checks, below).
+6. **Not part of this ADR:** drawing only the forest inside a hexagon. That is [ADR-0026](0026-forest-inside-the-hexagon.md).
 
-### Before acceptance
+### Checks (2026-11-29) `[DATA]`
 
-- **Compare the two masks:** report the forest cells kept, gained and lost.
-- **Training presences:** check the training presence cell-weeks that fall outside the new mask. A mask that hides cells with finds would be a warning.
+**Setup:** the 2024 GeoTIFF (SHA-256 `6eb0eeb8…16598`) sampled at the 20 m basal-area grid's centres, the grid CORINE's share is counted on (`scripts/landcover/icgc_forest.py`); masks compared with the frozen cells and the weekly table (`scripts/landcover/icgc_compare.py`). The download was deleted afterwards; its provenance is in the data root (`processed/icgc_2024/provenance.json`).
+
+**Forest cells (share ≥ 0.10) against CORINE's 3,387:**
+
+| Mask | Forest cells | Kept | Gained | Lost |
+|---|---|---|---|---|
+| ICGC 221 + 225 | 3,860 | 3,304 | 556 | 83 |
+| ICGC 221 only | 3,676 | 3,257 | 419 | 130 |
+| **ICGC 221 + 225, hybrid at the border** (decision 1) | **3,872** | **3,313** | **559** | **74** |
+
+- **Shares agree:** correlation 0.94 between the CORINE and ICGC shares over all cells; median share in CORINE's forest cells 0.40 (CORINE) and 0.38 (ICGC).
+- **Burns:** 85 of CORINE's forest cells hold some class 231; in 4 it covers at least 10% of the cell (at most 18%).
+- **Altitude, a proxy for fir:** gained cells lie lower than kept ones (median 402 against 600 m; above 1,500 m: 7.9% against 12.3%). Nothing suggests the gain is fir.
+
+**Rovellon presences** (cell-weeks with `n_pres_obsdays > 0`):
+
+| | All | In CORINE forest | In hybrid ICGC forest | Dropped | Added |
+|---|---|---|---|---|---|
+| Training seasons (≤ 2022) | 287 | 230 | 235 | 14 | 19 (11 cells) |
+| Later seasons | 65 | 53 | 57 | 1 | 5 (4 cells) |
+
+- **All dropped presences are in one cell,** `873944b95ffffff` in Osona (42.05 N, 2.07 E), 15 cell-weeks from 2014 to 2024. CORINE gives it 0.156 forest; the ICGC map, 0.079 of conifers, with mostly herbaceous crops and broadleaf forest. That is the two maps disagreeing about the cell, not a coverage gap.
+- **Other thresholds** (hybrid share): 0.05 gives 4,426 forest cells and 261 training presence cell-weeks inside; 0.075 gives 4,128 and 251; 0.15 gives 3,382 and 209. The threshold stays 0.10: moving it to keep one cell would tune the display to the presences `[INF]`.
 
 ## Consequences
 
 - **A more current, finer mask** that drops recent burns.
-- **The bands change.** The forest-cell count changes too; it is unknown until the run.
+- **The bands change.** Forest cells go from 3,387 to 3,872, so `freeze bands` gives new thresholds.
+- **One cell with repeated finds leaves the map** (Osona, above); 11 cells with training finds, and 4 with later finds, join it.
 - **ICGC attribution** is added to the site and the manifest.
 - **Transient disk use:** about 1.8 GB during the ingest.
 - **No species gain:** like CORINE, the mask still mixes fir with pines.
@@ -73,4 +99,4 @@
 1. **Open conifer forest (225) counts** as forest, with dense forest (221).
 2. **Pine species:** left to the agent. No separate step now; decision 5 says when it would be needed.
 
-The ADR stays Proposed until the checks under "Before acceptance" are done.
+The checks are done. The ADR stays Proposed until the owner accepts it, including the border rule of decision 1, which the checks added.

@@ -99,6 +99,8 @@ The ERA5-Land copy matches our data but has the same delay. The forecast models 
 
 - **M2's sensitivity:** done 2026-11-28, see "What these errors do to M2". The owner weighs the 10% of band changes at \(k = 4\) against publishing about 4 days earlier.
 - **Live against archive:** record Open-Meteo values on publication days and compare them later with the archive. The check above used the archive, which need not equal what the live API served `[INF]`.
+    - Started 2026-11-28: `scripts/weather/openmeteo_live_snapshot.py` stores what the live API (`models=ecmwf_ifs`, 7 past days) serves at the 30 check points; the first snapshot covers 2026-11-21 to 2026-11-28 (data root, `raw/openmeteo_live/`) `[DATA]`.
+    - Still to do: more snapshots over several weeks, and the comparison with the archive for the same days once it holds them.
 
 ## Consequences
 

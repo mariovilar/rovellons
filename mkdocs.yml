@@ -138,6 +138,7 @@ nav:
       - "0023 Live operation of M2": adr/0023-live-operation.md
       - "0024 Open-Meteo temperature tail": adr/0024-openmeteo-temperature-tail.md
       - "0025 ICGC land-cover mask": adr/0025-icgc-land-cover-mask.md
+      - "0026 Forest inside the hexagon": adr/0026-forest-inside-the-hexagon.md
 
 not_in_nav: |
   /literature/notes/*.md
