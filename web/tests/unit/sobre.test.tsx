@@ -37,6 +37,7 @@ describe("/sobre", () => {
       "divisions administratives",
       "ICGC i el CREAF",
       "CORINE Land Cover 2018",
+      "mapa de cobertes del sòl de Catalunya 2024",
       "Copernicus Land Monitoring Service",
       "CC BY-NC 4.0",
       "OpenMapTiles",

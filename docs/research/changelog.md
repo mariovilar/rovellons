@@ -4,6 +4,8 @@ The research synthesis was built in versions as more full texts became available
 
 ## 29 November — ICGC land-cover checks and the forest layer
 
+- **Changed: the forest mask is the ICGC land-cover map** ([ADR-0025](../adr/0025-icgc-land-cover-mask.md), accepted by the owner on 2026-11-29). `rovellons build icgc-forest` and `rovellons freeze cells` rewrote the forest share of `cells.json`: 3,872 forest cells, were 3,387 `[DATA]`. `rovellons freeze bands` gave thresholds 135, 274, 482 and 839, were 144, 293, 513 and 870 `[DATA]`. [ADR-0023](../adr/0023-live-operation.md) decision 9 and the bands record are rewritten; the attribution now credits the ICGC map. The next cloud `update` is a full run, since `cells.json` is part of the hindcast's provenance `[INF]`.
+- **Fixed: a sampling edge case** in the ICGC sample: a 20 m centre exactly on the raster's right or bottom edge would have been read outside the raster. It did not occur in the 2024 map (the run would have stopped) `[DATA]`; `landcover.sample` now excludes such centres, with a test.
 - **Added: ADR-0025's checks** `[DATA]` ([ADR-0025](../adr/0025-icgc-land-cover-mask.md), still Proposed). The 2024 GeoTIFF was sampled at the 20 m basal-area grid and compared with CORINE (`scripts/landcover/`).
     - With classes 221 + 225 and a hybrid share at the border, 3,872 cells are forest against CORINE's 3,387 (3,313 kept, 559 gained, 74 lost). Training presence cell-weeks inside the mask: 235 of 287 against 230.
     - All dropped presences (15 cell-weeks) are in one Osona cell where the ICGC map sees 7.9% conifers and CORINE 15.6% forest.

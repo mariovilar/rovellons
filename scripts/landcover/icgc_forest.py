@@ -1,5 +1,9 @@
 """Forest from the ICGC land-cover map 2024, per H3 cell and as a 20 m class sample (ADR-0025).
 
+Kept as the record of ADR-0025's checks. Since the ADR was accepted (2026-11-29) the pipeline does
+this: ``rovellons build icgc-forest`` (``landcover.py``, same sampling, plus the exclusion of a
+centre exactly on the raster's right or bottom edge, which this script would read outside).
+
 ADR-0025 (Proposed) would replace CORINE 2018 with the ICGC land-cover map as the forest mask.
 This script reads the 1 m GeoTIFF (``cobertes-sol-v1r0-2024.tif``) in strips and samples it at
 the centres of the 20 m basal-area grid (``raw/mvba``, EPSG:25831; the grid ``basal_area.py``

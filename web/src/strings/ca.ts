@@ -292,7 +292,11 @@ export const ca = {
         href: "https://www.creaf.cat/",
       },
       {
-        text: "Màscara de bosc: generada amb informació del Servei de Monitoratge Terrestre de Copernicus de la Unió Europea (Copernicus Land Monitoring Service), CORINE Land Cover 2018",
+        text: "Màscara de bosc: mapa de cobertes del sòl de Catalunya 2024 de l'Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0",
+        href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Mapes/Mapa-de-cobertes-del-sol-de-Catalunya",
+      },
+      {
+        text: "Màscara de bosc fora de Catalunya: generada amb informació del Servei de Monitoratge Terrestre de Copernicus de la Unió Europea (Copernicus Land Monitoring Service), CORINE Land Cover 2018",
         href: "https://land.copernicus.eu/",
       },
       { text: "Mapa base: ICGC (CC BY 4.0)", href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base" },

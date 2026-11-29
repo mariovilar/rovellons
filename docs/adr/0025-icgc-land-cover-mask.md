@@ -1,7 +1,7 @@
 # ADR-0025: ICGC land-cover map 2024 as the forest mask
 
-- **Status**: Proposed
-- **Date**: 2026-11-28; checks run 2026-11-29
+- **Status**: Accepted (owner, 2026-11-29)
+- **Date**: 2026-11-28; checks run and implemented 2026-11-29
 
 ## Context
 
@@ -31,7 +31,7 @@
     - the Mapa Forestal de España, listed in [sources](../data/sources.md) and not ingested;
     - or CREAF's MCSC-4 (2009), whose level 5 may separate pines (not confirmed).
 
-## Decision (proposed)
+## Decision
 
 1. **Forest share from the ICGC 2024 edition.** Open conifer forest (225) counts (owner, 2026-11-28).
     - A cell's forest share is the area of classes 221 and 225 inside the cell, divided by the cell's own area (`h3.cell_area`).
@@ -99,4 +99,15 @@
 1. **Open conifer forest (225) counts** as forest, with dense forest (221).
 2. **Pine species:** left to the agent. No separate step now; decision 5 says when it would be needed.
 
-The checks are done. The ADR stays Proposed until the owner accepts it, including the border rule of decision 1, which the checks added.
+The owner accepted the ADR on 2026-11-29, including the border rule of decision 1, which the checks added.
+
+## Implementation (2026-11-29) `[DATA]`
+
+| Step | Command and result |
+|---|---|
+| Ingest | `rovellons ingest icgc` downloads the GeoTIFF; `rovellons build icgc-forest` (`landcover.py`) samples it at 20 m, finds the classes by colour, writes `processed/h3r7_icgc_forest.parquet`, the 20 m sample `processed/icgc_classes_20m.npz` and `processed/icgc_forest.provenance.json`, and deletes the download. With the sample present it reads neither the network nor the map. The per-cell file equals the checks' file |
+| Cells | `rovellons freeze cells` rewrites only the forest share of `cells.json` and refuses other cells or `clim_tmax`: forest cells 3,387 → 3,872 (3,313 kept, 559 gained, 74 lost) |
+| Bands | `rovellons freeze bands`: 135, 274, 482 and 839 (were 144, 293, 513 and 870) |
+| Attribution | The bundle manifest and the site credit the ICGC land-cover map, and CORINE outside Catalonia |
+
+- **Next cloud `update` is a full run** `[INF]`: the hindcast store's provenance includes the SHA-256 of `cells.json` (`update._provenance`), so the changed file triggers a full rebuild of the hindcast and the push baseline ([ADR-0023](0023-live-operation.md) decision 14). The predictions do not change, since they cover every cell; the bundle changes because its cells and bands do.

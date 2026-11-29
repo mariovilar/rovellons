@@ -49,8 +49,9 @@ ATTRIBUTION = [
     "Study area: ICGC administrative divisions, CC BY 4.0, Institut Cartografic i Geologic de "
     "Catalunya",
     "Forest basal area: ICGC-CREAF forest biophysical variables v1.1, CC BY 4.0, ICGC and CREAF",
-    "Forest mask: generated using European Union's Copernicus Land Monitoring Service "
-    "information (CORINE Land Cover 2018)",
+    "Forest mask: ICGC land-cover map of Catalonia 2024, CC BY 4.0, Institut Cartografic i "
+    "Geologic de Catalunya; outside Catalonia, generated using European Union's Copernicus Land "
+    "Monitoring Service information (CORINE Land Cover 2018)",
 ]
 
 

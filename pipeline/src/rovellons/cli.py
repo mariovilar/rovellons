@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> None:
     src.add_parser("corine", help="CORINE 2018 forest polygons, classes 312/313 (ADR-0018)")
     src.add_parser("lithology", help="ICGC lithological groups 1:250,000 (ADR-0020)")
     src.add_parser("mvba", help="ICGC–CREAF basal area 2016–2017, 20 m (ADR-0019)")
+    src.add_parser("icgc", help="ICGC land-cover map 2024, 1 m (ADR-0025)")
     nd = src.add_parser("ndvi", help="MODIS MOD13Q1 NDVI via NASA AppEEARS (ADR-0018)")
     nd.add_argument("--end", type=date.fromisoformat, help="last date requested (default today)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
@@ -83,6 +84,7 @@ def main(argv: list[str] | None = None) -> None:
             "elevation",
             "ndvi",
             "basal-area",
+            "icgc-forest",
             "lithology",
             "dryness",
             "soil-stress",
@@ -145,8 +147,9 @@ def main(argv: list[str] | None = None) -> None:
     fz = sub.add_parser("freeze", help="fit and freeze the live model (ADR-0022)")
     fz.add_argument(
         "what",
-        choices=["m2", "aoa", "bands"],
-        help="aoa: area of applicability of M2; bands: the website's four band thresholds",
+        choices=["m2", "aoa", "bands", "cells"],
+        help="aoa: area of applicability of M2; bands: the website's four band thresholds; "
+        "cells: rewrite cells.json with the current forest share (ADR-0025)",
     )
     up = sub.add_parser(
         "update",
@@ -264,6 +267,10 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import mvba
 
             print(mvba.fetch())
+        elif args.source == "icgc":
+            from rovellons.ingest import icgc
+
+            print(icgc.fetch())
         elif args.source == "ndvi":
             from rovellons.ingest import ndvi
 
@@ -301,6 +308,11 @@ def main(argv: list[str] | None = None) -> None:
 
         df = basal_area.build()
         print(f"h3r7_basal_area: {df.height} cells with coniferous or mixed forest")
+    elif args.command == "build" and args.what == "icgc-forest":
+        from rovellons import landcover
+
+        df = landcover.build()
+        print(f"h3r7_icgc_forest: {df.height} cells covered by the ICGC map")
     elif args.command == "build" and args.what == "lithology":
         from rovellons import lithology
 
@@ -355,6 +367,10 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import effects
 
         print(json.dumps(effects.run(), indent=2))
+    elif args.command == "freeze" and args.what == "cells":
+        from rovellons import frozen
+
+        print(json.dumps(frozen.freeze_cells()))
     elif args.command == "freeze" and args.what == "bands":
         from rovellons import frozen
 
