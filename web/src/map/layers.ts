@@ -6,7 +6,8 @@ import { PolygonLayer, TextLayer } from "@deck.gl/layers";
 import { cellsToMultiPolygon, cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
-import { hexToRgb, MAP_COLOURS, MAP_HALO, MAP_INK, MAP_LEAF, type Scheme } from "./palette";
+import { ForestLayer, type ForestPalette, INDEX_TEXTURE_PARAMETERS } from "./forestLayer";
+import { FOREST_TINT_OPACITY, hexToRgb, MAP_COLOURS, MAP_HALO, MAP_INK, MAP_LEAF, type Scheme } from "./palette";
 
 export type Rgba = [number, number, number, number];
 
@@ -44,11 +45,16 @@ const MAP_FONT = '"Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-s
 const LABEL_PX = 14;
 const RANK_PX = 16;
 
-/** Fill colour of a cell in ``scheme``: its band's colour, or the outside fill, both translucent. */
-export function cellFill(d: Pick<HexDatum, "band" | "outside">, scheme: Scheme): Rgba {
+/** Fill colour of a cell in ``scheme``: its band's colour, or the outside fill, both translucent.
+ * With ``forestTint`` (the forest layer is drawn) a band cell is only a faint tint. */
+export function cellFill(
+  d: Pick<HexDatum, "band" | "outside">,
+  scheme: Scheme,
+  forestTint = false,
+): Rgba {
   const m = MAP_COLOURS[scheme];
   if (d.outside) return [...hexToRgb(m.outside), alpha(m.outsideOpacity)];
-  return [...hexToRgb(m.ramp[d.band]), alpha(m.bandOpacity)];
+  return [...hexToRgb(m.ramp[d.band]), alpha(forestTint ? FOREST_TINT_OPACITY : m.bandOpacity)];
 }
 
 export interface HexDatum {
@@ -146,7 +152,15 @@ export interface MapLayersInput {
   scheme: Scheme;
   /** The basemap layer the cells go under (its place names stay on top). */
   beforeId?: string;
+  /** The forest layer's images and this week's palette; when given, band cells are only tinted
+   * and their conifer forest is coloured (ADR-0026). */
+  forest?: ForestInput | null;
   onCellClick: (idx: number) => void;
+}
+
+export interface ForestInput {
+  tiles: { url: string; bounds: [number, number, number, number] }[];
+  palette: ForestPalette;
 }
 
 interface RankDatum extends LabelDatum {
@@ -164,6 +178,7 @@ export function mapLayers({
   showRanks = true,
   scheme,
   beforeId,
+  forest = null,
   onCellClick,
 }: MapLayersInput): Layer[] {
   // MapboxOverlay reads beforeId from each layer's props; deck.gl's layer types omit it.
@@ -220,12 +235,24 @@ export function mapLayers({
       // Exact polygons: the instanced approximation left hairline seams between cells.
       highPrecision: true,
       getHexagon: (d) => d.h3,
-      getFillColor: (d) => cellFill(d, scheme),
-      updateTriggers: { getFillColor: [scheme] },
+      getFillColor: (d) => cellFill(d, scheme, forest !== null),
+      updateTriggers: { getFillColor: [scheme, forest !== null] },
       onClick: (info) => {
         if (info.object) onCellClick(info.object.idx);
       },
     }),
+    ...(forest?.tiles ?? []).map(
+      (tile) =>
+        new ForestLayer({
+          id: `forest-${tile.url}`,
+          ...under,
+          image: tile.url,
+          bounds: tile.bounds,
+          palette: forest!.palette,
+          textureParameters: INDEX_TEXTURE_PARAMETERS,
+          pickable: false,
+        }),
+    ),
     region("band0-outline", lowOutline, lowBandOutlineColor(scheme)),
     region("outside-outline", outline, outsideOutlineColor(scheme)),
     ring("ranked-halo", rankedRings, HALO, RANKED_HALO_PX),

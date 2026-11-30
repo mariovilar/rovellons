@@ -99,6 +99,9 @@ export const ca = {
     range: (lo: string, hi: string) => `${lo}–${hi}%`,
     above: (lo: string) => `${lo}% o més`,
     noForest: "Sense hexàgon: fora del bosc estudiat, sense previsió",
+    // ADR-0026: zoomed in, only the conifer forest of a cell takes its colour.
+    forest:
+      "Amb el mapa ampliat, el color cobreix només el bosc de coníferes; la previsió és la mateixa per a tota la cel·la",
     more: "Com es calcula",
     toggleShort: "Notes",
     toggle: "Notes de la llegenda",

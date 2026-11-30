@@ -195,6 +195,7 @@ Cream, sepia and graphite, with one organism ramp and one pressable green; light
 ### Named Rules
 **The Organism Colour Rule.** Saffron-to-rust marks the forecast bands and the etched mark's zones. It is never a button, a link, a badge, a decoration or a heading colour.
 **The Pressable Green Rule.** Leaf green appears only on things that respond to a press, focus or selection. If it is not interactive, it is not green.
+**The Forest Inside the Cell Rule.** From zoom 9 a band cell is a 15% tint of its band and only its conifer forest (ICGC 221 + 225, 50 m) takes the band colour at the scheme's band opacity, from the bundle's cell-index images coloured per week on the GPU (`src/map/forestLayer.ts`; ADR-0026). The key says the forecast is one value for the whole cell. Outside-area cells keep their own fill.
 **The Basemap Follows the Scheme Rule.** Light mode draws the ICGC grey context map; dark mode the ICGC dark context map, its greys tinted warm towards the walnut panels, with a warm near-black sea, boundaries at 30% and its own hillshade softened (`src/map/basemap.ts`; owner's choice, 2026-11-28). Each scheme has its own ramp, opacities and edges (`MAP_COLOURS` in `src/map/palette.ts`); swatches off the map show the colour as blended on that scheme's basemap. Rings and numbers keep the light-scheme ink, leaf and cream in both schemes, carried by their cream halo.
 **The Hex Is the Contract Rule.** Every text and boundary pairing above is recorded with its WCAG 2 ratio in `globals.css` and checked by tests; a new colour comes with its ratio.
 

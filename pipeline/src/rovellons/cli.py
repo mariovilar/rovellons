@@ -147,9 +147,10 @@ def main(argv: list[str] | None = None) -> None:
     fz = sub.add_parser("freeze", help="fit and freeze the live model (ADR-0022)")
     fz.add_argument(
         "what",
-        choices=["m2", "aoa", "bands", "cells"],
+        choices=["m2", "aoa", "bands", "cells", "forest-layer"],
         help="aoa: area of applicability of M2; bands: the website's four band thresholds; "
-        "cells: rewrite cells.json with the current forest share (ADR-0025)",
+        "cells: rewrite cells.json with the current forest share (ADR-0025); forest-layer: "
+        "the website's conifer forest images (ADR-0026)",
     )
     up = sub.add_parser(
         "update",
@@ -371,6 +372,15 @@ def main(argv: list[str] | None = None) -> None:
         from rovellons import frozen
 
         print(json.dumps(frozen.freeze_cells()))
+    elif args.command == "freeze" and args.what == "forest-layer":
+        from rovellons import forest_layer
+
+        meta = forest_layer.build()
+        print(
+            json.dumps(
+                {k: v for k, v in meta.items() if k != "tiles"} | {"tiles": len(meta["tiles"])}
+            )
+        )
     elif args.command == "freeze" and args.what == "bands":
         from rovellons import frozen
 

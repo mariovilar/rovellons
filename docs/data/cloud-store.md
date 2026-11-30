@@ -33,8 +33,8 @@ Keep the values in the git-ignored `.env` and never in a shell history you share
 | `hindcast` | `state/forecast/hindcast/*.parquet` | `hive_partitioning = true`; the files are named `season=YYYY.parquet`, not directories, and `season` is also a column, so the flag changes nothing |
 | `live` | `state/forecast/live/*.parquet` | `week_start` is a column, so no week is derived from the file name |
 | `weekly` | `state/processed/h3r7_week.parquet` | The H3 × ISO-week table ([weekly table](weekly-table.md)) |
-| `forest_cells` | `state/forecast/bundle/cells.json` | The bundle's column arrays as rows; `cell` is the H3 string read as `UBIGINT`, to join with the other views. Only forest cells (share ≥ 10%): 3,387 rows `[DATA]` |
-| `band_thresholds` | `state/forecast/bundle/manifest.json` | `threshold_e4`: 144, 293, 513, 870 `[DATA]` |
+| `forest_cells` | `state/forecast/bundle/cells.json` | The bundle's column arrays as rows; `cell` is the H3 string read as `UBIGINT`, to join with the other views. Only forest cells (share ≥ 10%): 3,872 rows from the first update after 2026-11-29 ([ADR-0025](../adr/0025-icgc-land-cover-mask.md)), 3,387 before `[DATA]` |
+| `band_thresholds` | `state/forecast/bundle/manifest.json` | `threshold_e4`: 135, 274, 482, 839 since the forest mask changed on 2026-11-29 ([ADR-0025](../adr/0025-icgc-land-cover-mask.md)); 144, 293, 513, 870 before `[DATA]` |
 
 The five fixed bands (`bands.json` is committed in `pipeline/frozen/m2/`, not in the bucket) come from the bundle's `manifest.json`, the same four numbers. A cell-week's band is the number of thresholds that are ≤ `round(p * 10000)` (0 to 4; `contract.py`, `band_thresholds_e4`).
 

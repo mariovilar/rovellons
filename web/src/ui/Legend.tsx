@@ -9,7 +9,7 @@ import { bandSwatch, MAP_COLOURS, outsideSwatch } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 import ArchPlate from "./ArchPlate";
-import { Hex } from "./CellHex";
+import { ForestSwatch, Hex } from "./CellHex";
 
 // The map key as the folio's plates (AR P1-4, opp. 1): five arched plates on one baseline, one
 // per band, each a window of the basemap's colour holding a cell drawn in its band colour, the
@@ -172,6 +172,12 @@ export default function Legend({
             <Hex fill="none" stroke="var(--rule-strong)" dashed className="size-5" />
           </Chip>
           {ca.legend.noForest}
+        </li>
+        <li className="flex items-center gap-2.5">
+          <Chip>
+            <ForestSwatch band={3} className="size-5" />
+          </Chip>
+          {ca.legend.forest}
         </li>
       </ul>
     </>

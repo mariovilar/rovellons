@@ -14,7 +14,9 @@ import { loadCells, loadManifest, loadSeason } from "@/data/bundle";
 import { seasonOf, weekIndex } from "@/data/decode";
 import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
+import { forestPalette } from "./forestLayer";
 import {
+  type ForestInput,
   type HexDatum,
   hexLayerData,
   labelData,
@@ -47,6 +49,10 @@ const BLANK_STYLE: StyleSpecification = {
 };
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
+// From this zoom on, band cells are a faint tint and only their conifer forest is coloured
+// (ADR-0026). Below it a 50 m pixel is a fraction of a screen pixel and the pattern turns to
+// noise, so whole hexagons read better [INF: see the screenshots of 2026-11-30].
+const FOREST_ZOOM = 9;
 // From this zoom on, "a prop meu" ranks show as numbers: a cell is about 23 px across (2.6 km
 // at 41.7 N), wide enough for a 16 px digit. Below it neighbouring ranks pile into one
 // unreadable cluster, so only their rings show [INF: computed, Web Mercator, 512 px tiles].
@@ -156,6 +162,7 @@ export default function MapView({
   const [styleLoads, setStyleLoads] = useState(0);
   const [local, setLocal] = useState(false);
   const [showRanks, setShowRanks] = useState(false);
+  const [showForest, setShowForest] = useState(false);
   const [result, setResult] = useState<Result>({ week: "", data: null });
   // True when MapLibre could not start (no WebGL): a message replaces the map.
   const [mapFailed, setMapFailed] = useState(false);
@@ -218,6 +225,7 @@ export default function MapView({
     const syncZoom = () => {
       setLocal(map.getZoom() >= LOCAL_ZOOM);
       setShowRanks(map.getZoom() >= RANK_ZOOM);
+      setShowForest(map.getZoom() >= FOREST_ZOOM);
     };
     map.on("zoom", syncZoom);
     // deck.gl's layer onClick and this listener run in the same synchronous dispatch of
@@ -355,6 +363,24 @@ export default function MapView({
       local && result.data ? labelData(data, result.week, result.data.manifest.latest_week) : [],
     [local, result, data],
   );
+  // The forest layer's images (fixed) and this week's palette (ADR-0026), when zoomed in.
+  const forestTiles = useMemo(
+    () =>
+      (result.data?.manifest.forest_layer?.tiles ?? []).map((tile) => ({
+        url: `/data/${tile.path}`,
+        bounds: tile.bounds as [number, number, number, number],
+      })),
+    [result.data?.manifest],
+  );
+  const nCells = result.data?.cells.h3.length ?? 0;
+  const forest: ForestInput | null = useMemo(
+    () =>
+      showForest && forestTiles.length > 0
+        ? { tiles: forestTiles, palette: forestPalette(data, nCells, scheme) }
+        : null,
+    [showForest, forestTiles, data, nCells, scheme],
+  );
+
   // Both region outlines change only with the week (data), not with selection or zoom.
   const outline = useMemo(() => outsideOutline(data), [data]);
   const lowOutline = useMemo(() => lowBandOutline(data), [data]);
@@ -377,13 +403,14 @@ export default function MapView({
         showRanks,
         scheme,
         beforeId: before,
+        forest,
         // While a point is being chosen, the map click listener takes every tap.
         onCellClick: (idx) => {
           if (!mapClickRef.current) clickRef.current(idx);
         },
       }),
     });
-  }, [data, outline, lowOutline, labels, selected, ranked, showRanks, scheme, beforeId, styleLoads]);
+  }, [data, outline, lowOutline, labels, selected, ranked, showRanks, scheme, beforeId, styleLoads, forest]);
 
   const attribution = basemap ? ca.map.attribution[basemap] : [];
   // Messages over the map: a cream slip in the folio's hairline frame, under the "a prop meu"

@@ -52,6 +52,7 @@ describe("Legend (AR P1-4, opp. 1: a key that states the scale)", () => {
     render(<Legend thresholdsE4={THRESHOLDS} />);
     expect(screen.getByText(ca.legend.outside)).toBeTruthy();
     expect(screen.getByText(ca.legend.noForest)).toBeTruthy();
+    expect(screen.getByText(ca.legend.forest)).toBeTruthy();
   });
 
   it("says what the colour is and is not, with a link to /sobre", () => {

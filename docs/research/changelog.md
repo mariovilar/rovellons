@@ -2,6 +2,13 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 30 November — the forest inside the hexagon
+
+- **Added: the forest layer** ([ADR-0026](../adr/0026-forest-inside-the-hexagon.md), accepted by the owner on 2026-11-30 with 50 m and a 15% hexagon tint). From zoom 9 the map colours only the conifer forest inside each forest cell; the hexagon keeps a faint tint. The layer is 14 committed PNG images, 1.7 MB, built by `rovellons freeze forest-layer` and carried in the bundle (`manifest.forest_layer`) `[DATA]`. The forecast is unchanged: one value per cell.
+- **Changed: the bundle contract** gains `forest_layer` (optional); the schemas and the web types are regenerated.
+- **Changed: [ADR-0026](../adr/0026-forest-inside-the-hexagon.md) decision 1** cuts the layer into 4 × 4 images, not 2 × 2: 3 × 3 already left one image over the 500,000-byte limit `[DATA]`.
+- No finding or number of earlier entries changed.
+
 ## 29 November — ICGC land-cover checks and the forest layer
 
 - **Changed: the forest mask is the ICGC land-cover map** ([ADR-0025](../adr/0025-icgc-land-cover-mask.md), accepted by the owner on 2026-11-29). `rovellons build icgc-forest` and `rovellons freeze cells` rewrote the forest share of `cells.json`: 3,872 forest cells, were 3,387 `[DATA]`. `rovellons freeze bands` gave thresholds 135, 274, 482 and 839, were 144, 293, 513 and 870 `[DATA]`. [ADR-0023](../adr/0023-live-operation.md) decision 9 and the bands record are rewritten; the attribution now credits the ICGC map. The next cloud `update` is a full run, since `cells.json` is part of the hindcast's provenance `[INF]`.

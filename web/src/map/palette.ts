@@ -139,6 +139,10 @@ export function onBasemap(hex: string, opacity: number, surface: string = BASEMA
     .join("")}`;
 }
 
+/** Fill opacity of a band cell's hexagon while the forest layer draws its forest (ADR-0026,
+ * owner 2026-11-30): a faint tint, so the cell, its edge and its non-forest part stay readable. */
+export const FOREST_TINT_OPACITY = 0.15;
+
 /** A band cell as ``scheme``'s map draws it, as an opaque hex. */
 export function bandSwatch(scheme: Scheme, band: number): string {
   const m = MAP_COLOURS[scheme];
