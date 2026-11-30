@@ -5,19 +5,18 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { formatE4 } from "@/explain/templates";
 import { cn } from "@/lib/utils";
-import { BAND0_EDGE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
+import { bandSwatch, MAP_COLOURS, outsideSwatch } from "@/map/palette";
 import { useScheme } from "@/map/useScheme";
 import { ca } from "@/strings/ca";
 import ArchPlate from "./ArchPlate";
-import { Hex } from "./CellHex";
+import { ForestSwatch, Hex } from "./CellHex";
 
 // The map key as the folio's plates (AR P1-4, opp. 1): five arched plates on one baseline, one
 // per band, each a window of the basemap's colour holding a cell drawn in its band colour, the
 // band named under it and its fixed range in % (the manifest's band_thresholds_e4, the same for
 // every week). Then the two kinds of cell that carry no band, and what the colour means.
 
-// A small entry swatch: the cell drawn on a chip of the basemap's colour (the map stays light in
-// both schemes).
+// A small entry swatch: the cell drawn on a chip of the scheme's basemap colour.
 function Chip({ children }: { children: React.ReactNode }) {
   return (
     <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center bg-basemap ring-1 ring-border">
@@ -137,8 +136,8 @@ export default function Legend({
           >
             {/* Band 0 as on the map: its pale fill edged by its region's outline colour. */}
             <Hex
-              fill={PALETTE[scheme][band]}
-              stroke={band === 0 ? BAND0_EDGE : undefined}
+              fill={bandSwatch(scheme, band)}
+              stroke={band === 0 ? MAP_COLOURS[scheme].band0Edge : undefined}
               className="aspect-square w-full"
             />
           </ArchPlate>
@@ -164,7 +163,7 @@ export default function Legend({
       <ul id={detailsId} className={cn("flex flex-col gap-1 text-sm leading-snug text-foreground", detail)}>
         <li className="flex items-center gap-2.5">
           <Chip>
-            <Hex fill={PALETTE.outside} stroke={OUTSIDE_EDGE} fillOpacity={0.5} className="size-5" />
+            <Hex fill={outsideSwatch(scheme)} stroke={MAP_COLOURS[scheme].outsideEdge} className="size-5" />
           </Chip>
           {ca.legend.outside}
         </li>
@@ -173,6 +172,12 @@ export default function Legend({
             <Hex fill="none" stroke="var(--rule-strong)" dashed className="size-5" />
           </Chip>
           {ca.legend.noForest}
+        </li>
+        <li className="flex items-center gap-2.5">
+          <Chip>
+            <ForestSwatch band={3} className="size-5" />
+          </Chip>
+          {ca.legend.forest}
         </li>
       </ul>
     </>

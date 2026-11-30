@@ -13,7 +13,7 @@ import polars as pl
 import pytest
 import xarray as xr
 
-from rovellons import aoa, bundle, contract, frozen, paths, rain_arms
+from rovellons import aoa, bundle, contract, forest_layer, frozen, paths, rain_arms
 from rovellons import forecast_store as fs
 from rovellons.forecast import CONTRIBUTIONS
 from rovellons.ingest import era5land
@@ -733,3 +733,74 @@ def test_write_may_add_live_weeks(store):
     assert sorted(new) == sorted([*old, week.isoformat()])
     assert {k: new[k] for k in old} == old
     assert bundle.manifest_live_sha256(path.parent / "nothing") is None
+
+
+# --- the forest layer (ADR-0026) ----------------------------------------------------------------
+
+
+def _layer(frozen_dir, names, tiles=1):
+    """A committed forest layer of ``tiles`` 2 × 2 images for the forest cells ``names``."""
+    (frozen_dir / forest_layer.DIR).mkdir(exist_ok=True)
+    meta_tiles = []
+    for i in range(tiles):
+        path = f"{forest_layer.DIR}/forest_0{i}.png"
+        arr = forest_layer.rgba(np.array([[0, 1], [2, 0]], dtype=np.uint16))
+        (frozen_dir / path).write_bytes(forest_layer.png_rgba(arr))
+        meta_tiles.append(
+            {
+                "path": path,
+                "bounds": [1.0, 41.0, 2.0, 42.0],
+                "width": 2,
+                "height": 2,
+                "forest_px": 2,
+            }
+        )
+    meta = {
+        "resolution_m": 50,
+        "cells_sha256": forest_layer.cells_sha256(names),
+        "source_sha256": "0" * 64,
+        "tiles": meta_tiles,
+    }
+    (frozen_dir / forest_layer.META).write_text(json.dumps(meta))
+
+
+def _names():
+    return sorted(h3.int_to_str(c) for c in FOREST)
+
+
+def test_bundle_carries_the_forest_layer(store):
+    _layer(store, _names(), tiles=2)
+    path = bundle.write(run_id="r1", data_through=THROUGH)
+    assert bundle.validate(path) == []
+    m = contract.Manifest.model_validate_json((path / "manifest.json").read_text())
+    assert m.forest_layer is not None and m.forest_layer.resolution_m == 50
+    assert [t.path for t in m.forest_layer.tiles] == [
+        "forest/forest_00.png",
+        "forest/forest_01.png",
+    ]
+    assert (path / "forest" / "forest_01.png").read_bytes() == (
+        store / "forest" / "forest_01.png"
+    ).read_bytes()
+
+
+def test_bundle_without_a_forest_layer_has_none(store):
+    path = bundle.write(run_id="r1", data_through=THROUGH)
+    m = contract.Manifest.model_validate_json((path / "manifest.json").read_text())
+    assert m.forest_layer is None and not (path / "forest").exists()
+
+
+def test_bundle_refuses_a_layer_built_for_other_cells(store):
+    _layer(store, _names()[:-1])
+    with pytest.raises(bundle.ForestLayerStale, match="freeze forest-layer"):
+        bundle.write(run_id="r1", data_through=THROUGH)
+
+
+def test_validate_catches_a_missing_or_wrong_size_tile(store):
+    _layer(store, _names())
+    path = bundle.write(run_id="r1", data_through=THROUGH)
+    manifest = json.loads((path / "manifest.json").read_text())
+    manifest["forest_layer"]["tiles"][0]["width"] = 3
+    (path / "manifest.json").write_text(json.dumps(manifest))
+    assert any("is not 3 x 2" in e for e in bundle.validate(path))
+    (path / "forest" / "forest_00.png").unlink()
+    assert any("missing" in e for e in bundle.validate(path))

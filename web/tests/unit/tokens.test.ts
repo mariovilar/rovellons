@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { THEME_COLOR } from "@/app/theme";
-import { BASEMAP_SURFACE, PALETTE } from "@/map/palette";
+import { MAP_COLOURS, PALETTE, type Scheme } from "@/map/palette";
 import { FLOAT_QUERY } from "@/map/view";
 import { NAV_QUERY } from "@/ui/SiteNav";
 import { contrast, oklch } from "./color";
@@ -38,7 +38,7 @@ const light = colours(block(":root {"));
 const dark = { ...light, ...colours(block(':root[data-theme="dark"] {')) };
 const schemes = { light, dark } as const;
 
-describe.each(Object.entries(schemes))("%s scheme", (_name, t) => {
+describe.each(Object.entries(schemes))("%s scheme", (name, t) => {
   it("defines every token of the interface", () => {
     for (const key of [
       "background", "foreground", "card", "card-foreground", "popover", "popover-foreground",
@@ -81,9 +81,11 @@ describe.each(Object.entries(schemes))("%s scheme", (_name, t) => {
     expect(h).toBeLessThanOrEqual(165);
   });
 
-  it("gives the bands the forecast ramp, unchanged in dark mode", () => {
+  it("keeps the light band tokens off the map, and follows the scheme's basemap with --basemap", () => {
     expect([0, 1, 2, 3, 4].map((b) => t[`band-${b}`])).toEqual(PALETTE.light);
-    expect(t.basemap).toBe(BASEMAP_SURFACE);
+    expect(t.basemap).toBe(MAP_COLOURS[name as Scheme].surface);
+    // The attribution's map ink on the map's colour.
+    expect(contrast(t["map-ink"], t.basemap)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -1,7 +1,7 @@
 // The forecast ramp, checked by computation: WCAG 2 contrast against the basemap surface, and
 // OKLCH lightness and hue (OKLab, Ottosson 2020) so the bands read light to dark without hue.
 import { describe, expect, it } from "vitest";
-import { BAND0_EDGE, BASEMAP_SURFACE, OUTSIDE_EDGE, PALETTE } from "@/map/palette";
+import { BAND0_EDGE, BASEMAP_SURFACE, MAP_COLOURS, OUTSIDE_EDGE, onBasemap, PALETTE } from "@/map/palette";
 import { contrast, luminance, oklch } from "./color";
 
 describe("helpers", () => {
@@ -60,9 +60,6 @@ describe("forecast ramp", () => {
     for (let band = 1; band < 5; band++) expect(C[0]).toBeLessThan(C[band]);
   });
 
-  it("is the same in dark mode (the basemap stays light)", () => {
-    expect(PALETTE.dark).toEqual(PALETTE.light);
-  });
 
   it("greys the outside cells in a cool hue, edged at least 3:1 but quieter than before", () => {
     expect(contrast(OUTSIDE_EDGE, BASEMAP_SURFACE)).toBeGreaterThanOrEqual(3);
@@ -72,6 +69,53 @@ describe("forecast ramp", () => {
     for (const hex of [PALETTE.outside, OUTSIDE_EDGE]) {
       const h = oklch(hex)[2];
       expect(h < 30 || h > 75).toBe(true);
+    }
+  });
+});
+
+describe("dark forecast ramp (on the warm-tinted ICGC dark basemap)", () => {
+  const m = MAP_COLOURS.dark;
+  const shown = m.ramp.map((hex) => onBasemap(hex, m.bandOpacity, m.surface));
+
+  it("has five bands and is not the light ramp", () => {
+    expect(m.ramp).toHaveLength(5);
+    expect(m.ramp).not.toEqual(PALETTE.light);
+  });
+
+  it("brightens strictly from band 0 to band 4, each step at least 0.06 in OKLCH lightness", () => {
+    const L = m.ramp.map((hex) => oklch(hex)[0]);
+    for (let band = 1; band < 5; band++) expect(L[band] - L[band - 1]).toBeGreaterThanOrEqual(0.06);
+  });
+
+  it("stays in the forecast's amber hues (OKLCH h 30 to 75 degrees)", () => {
+    for (const hex of m.ramp) {
+      const h = oklch(hex)[2];
+      expect(h).toBeGreaterThanOrEqual(30);
+      expect(h).toBeLessThanOrEqual(75);
+    }
+  });
+
+  it("separates adjacent bands as drawn on the map at least as well as light mode does", () => {
+    const l = MAP_COLOURS.light;
+    const light = l.ramp.map((hex) => onBasemap(hex, l.bandOpacity, l.surface));
+    const minStep = (c: string[]) => Math.min(...c.slice(1).map((hex, i) => contrast(hex, c[i])));
+    expect(minStep(shown)).toBeGreaterThanOrEqual(minStep(light));
+  });
+
+  it("lets band 0 sink into the surface, its region outlined at least 3:1 in the forecast family", () => {
+    expect(contrast(shown[0], m.surface)).toBeLessThan(1.5);
+    expect(contrast(m.band0Edge, m.surface)).toBeGreaterThanOrEqual(3);
+    const h = oklch(m.band0Edge)[2];
+    expect(h).toBeGreaterThanOrEqual(30);
+    expect(h).toBeLessThanOrEqual(80);
+  });
+
+  it("dims the outside cells with a cool veil, darker than the surface, edged at least 3:1", () => {
+    expect(luminance(onBasemap(m.outside, m.outsideOpacity, m.surface))).toBeLessThan(luminance(m.surface));
+    expect(contrast(m.outsideEdge, m.surface)).toBeGreaterThanOrEqual(3);
+    for (const hex of [m.outside, m.outsideEdge]) {
+      const h = oklch(hex)[2];
+      expect(h < 30 || h > 80).toBe(true);
     }
   });
 });

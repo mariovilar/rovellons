@@ -132,6 +132,65 @@ def test_forest_share_formula():
     assert share[CELLS[5]] == 0.0  # absent from the basal-area table
 
 
+def _icgc(rows: dict[int, tuple[int, int, int]]) -> pl.DataFrame:
+    """ICGC counts (n221, n225, n_any) per cell index of CELLS."""
+    return pl.DataFrame(
+        {
+            "cell": pl.Series([CELLS[i] for i in rows], dtype=pl.UInt64),
+            "n221": pl.Series([v[0] for v in rows.values()], dtype=pl.Int32),
+            "n225": pl.Series([v[1] for v in rows.values()], dtype=pl.Int32),
+            "n_any": pl.Series([v[2] for v in rows.values()], dtype=pl.Int32),
+        }
+    )
+
+
+def test_forest_share_is_hybrid_with_icgc_counts():
+    folds, basal = _cell_frames()
+    px = {i: h3.cell_area(h3.int_to_str(CELLS[i]), "m^2") / 400 for i in range(len(CELLS))}
+    forest = _icgc(
+        {
+            0: (round(0.2 * px[0]), round(0.1 * px[0]), round(px[0])),  # fully covered
+            1: (0, 0, round(px[1])),  # covered, no conifers: CORINE's share is not used
+            2: (round(0.05 * px[2]), 0, round(0.25 * px[2])),  # a quarter covered
+        }
+    )
+    share = dict(
+        zip(*frozen.build_cells(folds, basal, forest).select("cell", "forest_share"), strict=True)
+    )
+    corine = dict(
+        zip(*frozen.build_cells(folds, basal).select("cell", "forest_share"), strict=True)
+    )
+    assert share[CELLS[0]] == pytest.approx(0.3, abs=1e-3)
+    assert share[CELLS[1]] == 0.0 and corine[CELLS[1]] > 0
+    # CORINE gives cell 2 a share of 1; three quarters of it lie outside the map.
+    assert share[CELLS[2]] == pytest.approx(0.05 + 0.75 * 1.0, abs=1e-3)
+    assert share[CELLS[5]] == corine[CELLS[5]]  # absent from the ICGC table: CORINE alone
+
+
+def test_freeze_cells_rewrites_only_the_forest_share(synthetic, monkeypatch):
+    frozen.freeze()
+    before = frozen.cells()
+    folds, basal = _cell_frames()
+    px0 = h3.cell_area(h3.int_to_str(CELLS[0]), "m^2") / 400
+    forest = _icgc({0: (round(0.5 * px0), 0, round(px0))})
+    monkeypatch.setattr(frozen, "_cell_inputs", lambda: (folds, basal, forest))
+    out = frozen.freeze_cells()
+    after = frozen.cells()
+    assert after["cell"].equals(before["cell"]) and after["clim_tmax"].equals(before["clim_tmax"])
+    share0 = after.filter(pl.col("cell") == CELLS[0])["forest_share"][0]
+    assert share0 == pytest.approx(0.5, abs=1e-3)
+    assert out["forest_after"] == out["forest_before"] + out["gained"] - out["lost"]
+
+
+def test_freeze_cells_refuses_other_cells(synthetic, monkeypatch):
+    frozen.freeze()
+    folds, basal = _cell_frames()
+    folds = folds.with_columns(pl.col("clim_tmax") + 1)
+    monkeypatch.setattr(frozen, "_cell_inputs", lambda: (folds, basal, _icgc({})))
+    with pytest.raises(frozen.FrozenMismatch, match="clim_tmax"):
+        frozen.freeze_cells()
+
+
 def test_forest_cells_threshold(synthetic):
     cells = pl.DataFrame(
         {

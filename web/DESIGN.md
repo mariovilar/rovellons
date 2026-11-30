@@ -175,7 +175,8 @@ Cream, sepia and graphite, with one organism ramp and one pressable green; light
 - **Leaf Green** (#2e5e3d; night #7cbd89, `night-leaf`): the single colour of what can be pressed: filled buttons, links, focus ring, the selected cell's ring and plate outline, the active nav mark, the week thumb. 6.70:1 on plate cream, 7.91:1 on walnut. Never decorative.
 
 ### Secondary
-- **Rovelló Saffron to Rust, five bands** (band 0 #e1c5a4 with outline #a47641; band 1 #a5642b; band 2 #994712; band 3 #842f0e; band 4 #691f10): the forecast and nothing else. One ramp in hue family h 33 to 72, monotone in lightness. Bands 1 to 4 clear 3:1 on the basemap (#f8f4f0: 4.30, 5.88, 8.02, 10.64). Band 0 is a pale fill (1.51:1) so a quiet week recedes; its region is outlined once in #a47641 (3.66:1) to meet 1.4.11. The same hexes serve both schemes because the basemap stays light. The etched mark's zone lines reuse the ramp, with lighter tints at night (`--mark-zone-*`).
+- **Rovelló Saffron to Rust, five bands** (band 0 #e1c5a4 with outline #a47641; band 1 #a5642b; band 2 #994712; band 3 #842f0e; band 4 #691f10): the forecast and nothing else. One ramp in hue family h 33 to 72, monotone in lightness. Bands 1 to 4 clear 3:1 on the basemap (#f8f4f0: 4.30, 5.88, 8.02, 10.64). Band 0 is a pale fill (1.51:1) so a quiet week recedes; its region is outlined once in #a47641 (3.66:1) to meet 1.4.11. On the map the cells are drawn at 55% so relief and names show through (owner, 2026-11-28); blended, bands 1 to 3 fall below 3:1 and the band is also given in text. The etched mark's zone lines reuse the ramp, with lighter tints at night (`--mark-zone-*`).
+- **Night Amber, five bands** (#544437, #8f5c2f, #b9742e, #e18f37, #ffba59; band-0 outline #b8935f): the forecast on the dark basemap. One amber hue (h 60 to 72) rising in lightness, because on a dark surface "more" must be brighter. Drawn at 65% on the dark basemap (#4d4439): 1.02, 1.41, 1.85, 2.44, 3.37:1, adjacent bands 1.31 to 1.39:1; band 0 sinks into the surface and its region is outlined in #b8935f (3.35:1).
 
 ### Tertiary
 - **Sage Tint** (#dfe8d9; night #2f3a2a) and **Sage Line** (#7fa37a): a quiet hover and selected wash, never text, never an accent. **Selection Green** (#c8dfc3; night #2f472f) is text selection only.
@@ -189,12 +190,13 @@ Cream, sepia and graphite, with one organism ramp and one pressable green; light
 - **Sepia Rule** (#8d7e69; night #807262): input borders, strong rules, plate outlines, 3.50:1 (the meaningful-boundary floor).
 - **Sepia Hairline** (#d9cdb5; night #493d32): decorative dividers and inner frame lines, deliberately below 3:1.
 - **Parchment Tint** (#ece4d3; night #33291f): secondary and muted fills.
-- **Basemap** (#f8f4f0) and **Outside Area** (#abb2b7 at 50% opacity, edge #81898e): the map's own surface and the cool grey for cells outside the model's area of applicability; no hue of the forecast.
+- **Basemap** (#f8f4f0; night #4d4439) and **Outside Area** (#abb2b7 at 35%, edge #81898e; night a cool veil #14171a at 55%, edge #9aa1a6): the map's own surface and the cells outside the model's area of applicability; no hue of the forecast. At night the outside region is dimmed, not greyed: a light wash glared on the dark map.
 
 ### Named Rules
 **The Organism Colour Rule.** Saffron-to-rust marks the forecast bands and the etched mark's zones. It is never a button, a link, a badge, a decoration or a heading colour.
 **The Pressable Green Rule.** Leaf green appears only on things that respond to a press, focus or selection. If it is not interactive, it is not green.
-**The Light Basemap Rule.** The map stays light in both schemes, so band colours are a single ramp and anything drawn on the map (numbers, rings) uses the light-scheme ink, leaf and cream.
+**The Forest Inside the Cell Rule.** From zoom 9 a band cell is a 15% tint of its band and only its conifer forest (ICGC 221 + 225, 50 m) takes the band colour at the scheme's band opacity, from the bundle's cell-index images coloured per week on the GPU (`src/map/forestLayer.ts`; ADR-0026). The key says the forecast is one value for the whole cell. Outside-area cells keep their own fill.
+**The Basemap Follows the Scheme Rule.** Light mode draws the ICGC grey context map; dark mode the ICGC dark context map, its greys tinted warm towards the walnut panels, with a warm near-black sea, boundaries at 30% and its own hillshade softened (`src/map/basemap.ts`; owner's choice, 2026-11-28). Each scheme has its own ramp, opacities and edges (`MAP_COLOURS` in `src/map/palette.ts`); swatches off the map show the colour as blended on that scheme's basemap. Rings and numbers keep the light-scheme ink, leaf and cream in both schemes, carried by their cream halo.
 **The Hex Is the Contract Rule.** Every text and boundary pairing above is recorded with its WCAG 2 ratio in `globals.css` and checked by tests; a new colour comes with its ratio.
 
 ## Typography
@@ -279,7 +281,7 @@ shadcn/ui components with folio variants, defined once in `src/components/ui`; t
 - Header on the page ground: etched mark and the serif wordmark at 1.625rem, inline links from 45rem, a menu sheet with a close button below it, the theme toggle always present. The active page is marked in leaf green (`aria-current`). The docs link is a plain link with `hreflang="en"` and a language marker in Atkinson.
 
 ### The Map Key and Season Plates (signature)
-Five arched plates on one baseline, one per band, each a window of the basemap colour holding a hexagon in its band colour, the band name in small capitals and its fixed range in italic; then the two kinds of cell that carry no band and the share note. The season profile and the chart are drawn in the same arched plate on a fixed scale. Cell hexagons are drawn once per band, rings in leaf green over a cream halo (11:1 on band 4).
+Five arched plates on one baseline, one per band, each a window of the basemap colour holding a hexagon in its band colour, the band name in small capitals and its fixed range in italic; then the two kinds of cell that carry no band and the share note. The season profile and the chart are drawn in the same arched plate; the chart's axis fits the cell, topped at the first rung at or above its highest value and upper bound (the band edges 2.9, 5.1 and 8.7%, then 15, 25 and 30%; owner, 2026-11-28). Cell hexagons are drawn once per band, rings in leaf green over a cream halo (11:1 on band 4).
 
 ## Do's and Don'ts
 

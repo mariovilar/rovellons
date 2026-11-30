@@ -109,11 +109,17 @@ def _later_rows() -> pl.DataFrame:
     return m2.with_xema_rain(rows)
 
 
-def _cell_inputs() -> tuple[pl.DataFrame, pl.DataFrame]:
+def _cell_inputs() -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    from rovellons import landcover
+
     out = paths.processed()
+    forest = out / landcover.OUT
+    if not forest.is_file():
+        raise FileNotFoundError(f"{forest} is missing: run `rovellons build icgc-forest` first")
     return (
         pl.read_parquet(out / "h3r7_folds.parquet", columns=["cell", "clim_tmax"]),
         pl.read_parquet(out / "h3r7_basal_area.parquet", columns=["cell", "n_mask_px"]),
+        pl.read_parquet(forest, columns=["cell", "n221", "n225", "n_any"]),
     )
 
 
@@ -143,10 +149,16 @@ def _gbif() -> dict:
 # --- frozen cells -----------------------------------------------------------------------------
 
 
-def build_cells(folds: pl.DataFrame, basal: pl.DataFrame) -> pl.DataFrame:
-    """Study cells with ``clim_tmax`` and ``forest_share = min(1, n_mask_px * 400 / cell area)``.
+def build_cells(
+    folds: pl.DataFrame, basal: pl.DataFrame, forest: pl.DataFrame | None = None
+) -> pl.DataFrame:
+    """Study cells with ``clim_tmax`` and ``forest_share``, sorted by cell id.
 
-    Cells absent from the basal-area table have share 0.0. Sorted by cell id.
+    CORINE share: ``min(1, n_mask_px * 400 / cell area)`` (CORINE 312/313 pixels of the 20 m
+    basal-area grid; 0.0 for cells absent from that table). With ``forest``, the ICGC counts of
+    ``landcover`` (ADR-0025), the share is hybrid: the ICGC conifer area (classes 221 and 225)
+    over the cell's area, plus CORINE's share times the part of the cell the ICGC map does not
+    cover (``1 - n_any * 400 / area``; the map covers Catalonia only), capped at 1.
     """
     table = folds.select("cell", "clim_tmax").join(
         basal.select("cell", "n_mask_px"), on="cell", how="left"
@@ -155,6 +167,11 @@ def build_cells(folds: pl.DataFrame, basal: pl.DataFrame) -> pl.DataFrame:
     area = np.array([h3.cell_area(n, "m^2") for n in names])
     px = table["n_mask_px"].fill_null(0).to_numpy().astype(float)
     share = np.minimum(1.0, px * PIXEL_M2 / area)
+    if forest is not None:
+        f = table.select("cell").join(forest, on="cell", how="left").fill_null(0)
+        conifer = (f["n221"] + f["n225"]).to_numpy().astype(float) * PIXEL_M2 / area
+        covered = np.minimum(1.0, f["n_any"].to_numpy().astype(float) * PIXEL_M2 / area)
+        share = np.minimum(1.0, conifer + (1.0 - covered) * share)
     return table.select(
         "cell",
         pl.Series("h3", names),
@@ -322,6 +339,32 @@ def freeze() -> dict:
 BAND_SEASONS = (1996, 2025)
 BAND_MONTHS = (9, 10, 11, 12)
 BAND_PERCENTILES = (20, 40, 60, 80)
+
+
+def freeze_cells() -> dict:
+    """Rewrite ``cells.json`` with the current forest share; nothing else of the freeze changes.
+
+    The cells and their ``clim_tmax`` must equal the committed ones (only ``forest_share`` may
+    change, ADR-0025 decision 3); raises ``FrozenMismatch`` otherwise. ``bands.json`` is not
+    touched: run ``freeze bands`` next, since the forest cells change. Returns the forest-cell
+    counts before and after.
+    """
+    old = cells()
+    new = _cell_table()
+    if not new["cell"].equals(old["cell"]) or not np.array_equal(
+        new["clim_tmax"].to_numpy(), old["clim_tmax"].to_numpy()
+    ):
+        raise FrozenMismatch("the cells or their clim_tmax differ from the committed cells.json")
+    before = old.filter(pl.col("forest_share") >= FOREST_MIN_SHARE)["cell"]
+    after = new.filter(pl.col("forest_share") >= FOREST_MIN_SHARE)["cell"]
+    write_cells(new)
+    return {
+        "forest_before": before.len(),
+        "forest_after": after.len(),
+        "kept": int(after.is_in(before.implode()).sum()),
+        "gained": int((~after.is_in(before.implode())).sum()),
+        "lost": int((~before.is_in(after.implode())).sum()),
+    }
 
 
 def freeze_bands() -> list[int]:

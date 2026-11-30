@@ -2,6 +2,39 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 30 November — the forest inside the hexagon
+
+- **Added: the forest layer** ([ADR-0026](../adr/0026-forest-inside-the-hexagon.md), accepted by the owner on 2026-11-30 with 50 m and a 15% hexagon tint). From zoom 9 the map colours only the conifer forest inside each forest cell; the hexagon keeps a faint tint. The layer is 14 committed PNG images, 1.7 MB, built by `rovellons freeze forest-layer` and carried in the bundle (`manifest.forest_layer`) `[DATA]`. The forecast is unchanged: one value per cell.
+- **Changed: the bundle contract** gains `forest_layer` (optional); the schemas and the web types are regenerated.
+- **Changed: [ADR-0026](../adr/0026-forest-inside-the-hexagon.md) decision 1** cuts the layer into 4 × 4 images, not 2 × 2: 3 × 3 already left one image over the 500,000-byte limit `[DATA]`.
+- No finding or number of earlier entries changed.
+
+## 29 November — ICGC land-cover checks and the forest layer
+
+- **Changed: the forest mask is the ICGC land-cover map** ([ADR-0025](../adr/0025-icgc-land-cover-mask.md), accepted by the owner on 2026-11-29). `rovellons build icgc-forest` and `rovellons freeze cells` rewrote the forest share of `cells.json`: 3,872 forest cells, were 3,387 `[DATA]`. `rovellons freeze bands` gave thresholds 135, 274, 482 and 839, were 144, 293, 513 and 870 `[DATA]`. [ADR-0023](../adr/0023-live-operation.md) decision 9 and the bands record are rewritten; the attribution now credits the ICGC map. The next cloud `update` is a full run, since `cells.json` is part of the hindcast's provenance `[INF]`.
+- **Fixed: a sampling edge case** in the ICGC sample: a 20 m centre exactly on the raster's right or bottom edge would have been read outside the raster. It did not occur in the 2024 map (the run would have stopped) `[DATA]`; `landcover.sample` now excludes such centres, with a test.
+- **Added: ADR-0025's checks** `[DATA]` ([ADR-0025](../adr/0025-icgc-land-cover-mask.md), still Proposed). The 2024 GeoTIFF was sampled at the 20 m basal-area grid and compared with CORINE (`scripts/landcover/`).
+    - With classes 221 + 225 and a hybrid share at the border, 3,872 cells are forest against CORINE's 3,387 (3,313 kept, 559 gained, 74 lost). Training presence cell-weeks inside the mask: 235 of 287 against 230.
+    - All dropped presences (15 cell-weeks) are in one Osona cell where the ICGC map sees 7.9% conifers and CORINE 15.6% forest.
+    - Gained cells lie lower than kept ones (median 402 against 600 m): no sign that the gain is fir, so pine species stay unseparated.
+- **Changed: ADR-0025 decision 1 gains a border rule.** The ICGC map covers Catalonia only; 212 study cells reach outside it. The uncovered part of a cell now takes CORINE's share; without it a cell 91% outside Catalonia, with 2 presence cell-weeks, dropped out `[DATA]`.
+- **Fixed: "CRS of the downloads not confirmed"** in [sources](../data/sources.md). The 2024 GeoTIFF is EPSG:25831, and a palette image: its pixel values are not the legend codes (221 is 7, 225 is 11, 231 is 17, by colour) `[DATA]`. A first count by legend code found no forest at all; classes are now found by colour.
+- **Added: [ADR-0026](../adr/0026-forest-inside-the-hexagon.md)** (Proposed), colouring only the conifer forest inside each hexagon. A prototype on the real bundle drew it as intended; a whole-Catalonia cell-index layer is 2.1 MB at 50 m `[DATA]`.
+- **Added: the first live snapshot for ADR-0024** (2026-11-28, `scripts/weather/openmeteo_live_snapshot.py`) `[DATA]`.
+- No finding or number of earlier entries changed.
+
+## 28 November — Open-Meteo and the ICGC land-cover map
+
+- **Added: two candidate sources, checked** after the owner reviewed another public mushroom map that uses them. Rows are in [sources](../data/sources.md); proposals are [ADR-0024](../adr/0024-openmeteo-temperature-tail.md) and [ADR-0025](../adr/0025-icgc-land-cover-mask.md), both Proposed.
+- **Open-Meteo:** checked against our ERA5-Land at 30 points, September–November 2024–2025 (`scripts/weather/openmeteo_tail.py`) `[DATA]`.
+    - Its copy of ERA5-Land matches ours within 0.03 K, but it reached only 2026-11-21 on 2026-11-28.
+    - Its forecast models reach the current day.
+    - Four of M2's 14 temperature days filled from IFS 9 km, after a per-point offset, change the 14-day diurnal range by 0.31 K (MAE; p95 0.74 K).
+- **ICGC land-cover map 2024** `[INST]`: 1 m raster; coniferous classes 221 and 225, which do not separate pines from fir; a class for recent burns; CC BY 4.0. CORINE 2018 has 25 ha units and no fires after 2018.
+- **M2's sensitivity to the filled days, measured** `[DATA]`: with 4 days from IFS 9 km, logit \(p\) changes by 0.08 on average (p95 0.19, max 0.34), and 10.4% of autumn forest cell-weeks of 2023–2025 change to an adjacent band (`scripts/weather/m2_temp_sensitivity.py`). This replaces ADR-0024's estimate from M1's slopes (0.17 logit at p95).
+- **Owner's choices** (2026-11-28), recorded in both ADRs, which stay Proposed until their checks run: at most 4 filled days, per-point offsets, IFS 9 km; open conifer forest (225) counts; pine species are not separated unless the mask checks call for it.
+- No finding or number of earlier entries changed.
+
 ## 28 November — GBIF occurrence status
 
 - **Fixed: finds and effort counts were 0 in the cloud.** GBIF writes `occurrenceStatus = DETECTED` on all 1,393 records of the *Deliciosi* download 0019394-261118162104854 (2026-11-18) and on the Fungi download in the cloud state; the October download (0011478-261023074918325) has `PRESENT` on all 1,367 `[DATA]`. `occurrences.filter_records` and the diagnostics kept only `PRESENT`, so the weekly table, the hindcast counts and the site's finds and effort were 0 (the Fungi filter log dropped all 208,667 records at the first step) `[DATA]`. That GBIF renamed the value in its output, while the request predicate `OCCURRENCE_STATUS equals PRESENT` still returns these records, is `[INF]`. Both values now count as presence; the filter step is named "status present/detected". The forecast `p` was not affected (training reads the frozen downloads, all `PRESENT`) `[DATA]`. The live files of the weeks 2026-11-16 and 2026-11-23 keep 0 in their own count columns (write-once); the site does not read them `[DATA]` ([ADR-0023](../adr/0023-live-operation.md)).

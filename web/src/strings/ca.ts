@@ -99,6 +99,9 @@ export const ca = {
     range: (lo: string, hi: string) => `${lo}–${hi}%`,
     above: (lo: string) => `${lo}% o més`,
     noForest: "Sense hexàgon: fora del bosc estudiat, sense previsió",
+    // ADR-0026: zoomed in, only the conifer forest of a cell takes its colour.
+    forest:
+      "Amb el mapa ampliat, el color cobreix només el bosc de coníferes; la previsió és la mateixa per a tota la cel·la",
     more: "Com es calcula",
     toggleShort: "Notes",
     toggle: "Notes de la llegenda",
@@ -150,6 +153,10 @@ export const ca = {
     chartRecords: "setmanes amb registres de bolets",
     chartFinds: "amb rovellons",
     chartAbove: "Per sobre de l'escala del gràfic",
+    // The chart's tooltip (2026-11-28): the week's value, with its 95% interval once the detail
+    // file is in, e.g. "8,8% (5,0–15,0%)".
+    chartTipValue: (x: string, lo: string, hi: string) => `${x}% (${lo}–${hi}%)`,
+    chartTipValueOnly: (x: string) => `${x}%`,
   },
   nearby: {
     button: "A prop meu",
@@ -288,7 +295,11 @@ export const ca = {
         href: "https://www.creaf.cat/",
       },
       {
-        text: "Màscara de bosc: generada amb informació del Servei de Monitoratge Terrestre de Copernicus de la Unió Europea (Copernicus Land Monitoring Service), CORINE Land Cover 2018",
+        text: "Màscara de bosc: mapa de cobertes del sòl de Catalunya 2024 de l'Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0",
+        href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Mapes/Mapa-de-cobertes-del-sol-de-Catalunya",
+      },
+      {
+        text: "Màscara de bosc fora de Catalunya: generada amb informació del Servei de Monitoratge Terrestre de Copernicus de la Unió Europea (Copernicus Land Monitoring Service), CORINE Land Cover 2018",
         href: "https://land.copernicus.eu/",
       },
       { text: "Mapa base: ICGC (CC BY 4.0)", href: "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Servei-de-Mapa-Base" },

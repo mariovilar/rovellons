@@ -31,12 +31,13 @@ import numpy as np
 import polars as pl
 from pydantic import BaseModel, ValidationError
 
-from rovellons import aoa, contract, forecast, frozen, paths, rain_arms
+from rovellons import aoa, contract, forecast, forest_layer, frozen, paths, rain_arms
 from rovellons import forecast_store as fs
 from rovellons.ingest import era5land, gbif
 
 BUNDLE_MAX_BYTES = 50_000_000
 SEASON_MAX_GZIP_BYTES = 1_000_000
+FOREST_TILE_MAX_BYTES = 500_000
 E4 = 10_000
 PUSH_MAX = 80
 GZIP_LEVEL = 9
@@ -49,8 +50,9 @@ ATTRIBUTION = [
     "Study area: ICGC administrative divisions, CC BY 4.0, Institut Cartografic i Geologic de "
     "Catalunya",
     "Forest basal area: ICGC-CREAF forest biophysical variables v1.1, CC BY 4.0, ICGC and CREAF",
-    "Forest mask: generated using European Union's Copernicus Land Monitoring Service "
-    "information (CORINE Land Cover 2018)",
+    "Forest mask: ICGC land-cover map of Catalonia 2024, CC BY 4.0, Institut Cartografic i "
+    "Geologic de Catalunya; outside Catalonia, generated using European Union's Copernicus Land "
+    "Monitoring Service information (CORINE Land Cover 2018)",
 ]
 
 
@@ -269,11 +271,40 @@ def _cells_model() -> tuple[contract.Cells, np.ndarray]:
     return model, cells
 
 
+class ForestLayerStale(RuntimeError):
+    """The committed forest layer was built for other forest cells."""
+
+
+def _forest_layer(target: Path, names: list[str]) -> contract.ForestLayer | None:
+    """Copy the committed forest layer into the bundle (ADR-0026); None when there is none."""
+    meta = forest_layer.load()
+    if meta is None:
+        return None
+    if meta["cells_sha256"] != forest_layer.cells_sha256(names):
+        raise ForestLayerStale(
+            "the forest layer was built for other forest cells: run `rovellons freeze forest-layer`"
+        )
+    (target / forest_layer.DIR).mkdir()
+    tiles = []
+    for tile in meta["tiles"]:
+        shutil.copyfile(forest_layer.tile_path(tile["path"]), target / tile["path"])
+        tiles.append(
+            contract.ForestTile(
+                path=tile["path"], bounds=tile["bounds"], width=tile["width"], height=tile["height"]
+            )
+        )
+    return contract.ForestLayer(
+        resolution_m=meta["resolution_m"], tiles=tiles, cells_sha256=meta["cells_sha256"]
+    )
+
+
 def _build(target: Path, run_id: str | None, through: dict, model: contract.ModelInfo) -> None:
     if not (frozen.frozen_dir() / "bands.json").is_file():
         raise BandsMissing("bands.json is missing: run `rovellons freeze bands` once")
     seasons = _seasons()
     cells_model, cells = _cells_model()
+    target.mkdir(parents=True, exist_ok=True)
+    layer = _forest_layer(target, cells_model.h3)
     (target / "seasons").mkdir(parents=True)
     weeks: list[date] = []
     for season in seasons:
@@ -297,6 +328,7 @@ def _build(target: Path, run_id: str | None, through: dict, model: contract.Mode
         aoa_threshold=aoa.load().threshold,
         live_sha256={w.isoformat(): _sha256(fs.live_path(w)) for w in fs.live_weeks()},
         attribution=ATTRIBUTION,
+        forest_layer=layer,
     )
     (target / "cells.json").write_bytes(_json(cells_model, indent=2))
     (target / "manifest.json").write_bytes(_json(manifest, indent=2))
@@ -500,6 +532,23 @@ def validate(bundle_dir: Path) -> list[str]:
     for week in fs.live_weeks():
         if week <= m.latest_week and week.isoformat() not in m.live_sha256:
             errors.append(f"live_sha256 lacks the live week {week}")
+
+    if m.forest_layer is not None:
+        layer = m.forest_layer
+        if layer.cells_sha256 != forest_layer.cells_sha256(c.h3):
+            errors.append("forest_layer: cells_sha256 does not match cells.json")
+        for tile in layer.tiles:
+            path = bundle_dir / tile.path
+            if not path.is_file():
+                errors.append(f"forest_layer: {tile.path} missing")
+            elif path.stat().st_size > FOREST_TILE_MAX_BYTES:
+                errors.append(
+                    f"{tile.path} is {path.stat().st_size} bytes, over {FOREST_TILE_MAX_BYTES}"
+                )
+            elif path.read_bytes()[16:24] != tile.width.to_bytes(4, "big") + tile.height.to_bytes(
+                4, "big"
+            ):
+                errors.append(f"forest_layer: {tile.path} is not {tile.width} x {tile.height}")
 
     files = [f for f in bundle_dir.rglob("*") if f.is_file()]
     total = sum(f.stat().st_size for f in files)

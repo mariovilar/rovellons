@@ -1,5 +1,6 @@
 "use client";
 import { XIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -18,7 +19,13 @@ import { findsSentence, pushSentences, shareSentence, totalsSentence } from "@/e
 import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
 import { CellSwatch } from "./CellHex";
-import SeasonChart from "./SeasonChart";
+
+// The season chart brings Recharts, so it loads with the first open panel, not with the map page.
+// Until it arrives, an empty box of the chart's size (full width x 200 px) keeps the panel still.
+const SeasonChart = dynamic(() => import("./SeasonChart"), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" data-chart-placeholder="" className="h-[200px] w-full" />,
+});
 
 export interface CellPanelProps {
   idx: number;

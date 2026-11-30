@@ -14,7 +14,14 @@ vi.mock("maplibre-gl", () => ({
 }));
 vi.mock("@deck.gl/mapbox", () => ({ MapboxOverlay: class {} }));
 vi.mock("@deck.gl/geo-layers", () => ({ H3HexagonLayer: class {} }));
-vi.mock("@deck.gl/layers", () => ({ TextLayer: class {}, PolygonLayer: class {} }));
+vi.mock("@deck.gl/layers", () => ({
+  TextLayer: class {},
+  PolygonLayer: class {},
+  // forestLayer.ts subclasses it at import time.
+  BitmapLayer: class {
+    static defaultProps = {};
+  },
+}));
 vi.mock("@/data/bundle", () => ({
   loadManifest: () => new Promise(() => {}),
   loadCells: () => new Promise(() => {}),

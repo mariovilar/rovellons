@@ -33,8 +33,8 @@ Keep the values in the git-ignored `.env` and never in a shell history you share
 | `hindcast` | `state/forecast/hindcast/*.parquet` | `hive_partitioning = true`; the files are named `season=YYYY.parquet`, not directories, and `season` is also a column, so the flag changes nothing |
 | `live` | `state/forecast/live/*.parquet` | `week_start` is a column, so no week is derived from the file name |
 | `weekly` | `state/processed/h3r7_week.parquet` | The H3 × ISO-week table ([weekly table](weekly-table.md)) |
-| `forest_cells` | `state/forecast/bundle/cells.json` | The bundle's column arrays as rows; `cell` is the H3 string read as `UBIGINT`, to join with the other views. Only forest cells (share ≥ 10%): 3,387 rows `[DATA]` |
-| `band_thresholds` | `state/forecast/bundle/manifest.json` | `threshold_e4`: 144, 293, 513, 870 `[DATA]` |
+| `forest_cells` | `state/forecast/bundle/cells.json` | The bundle's column arrays as rows; `cell` is the H3 string read as `UBIGINT`, to join with the other views. Only forest cells (share ≥ 10%): 3,872 rows from the first update after 2026-11-29 ([ADR-0025](../adr/0025-icgc-land-cover-mask.md)), 3,387 before `[DATA]` |
+| `band_thresholds` | `state/forecast/bundle/manifest.json` | `threshold_e4`: 135, 274, 482, 839 since the forest mask changed on 2026-11-29 ([ADR-0025](../adr/0025-icgc-land-cover-mask.md)); 144, 293, 513, 870 before `[DATA]` |
 
 The five fixed bands (`bands.json` is committed in `pipeline/frozen/m2/`, not in the bucket) come from the bundle's `manifest.json`, the same four numbers. A cell-week's band is the number of thresholds that are ≤ `round(p * 10000)` (0 to 4; `contract.py`, `band_thresholds_e4`).
 
@@ -50,10 +50,10 @@ Read with `DESCRIBE` on 2026-11-28 `[DATA]`.
 | `forest_cells` | `cell` UBIGINT, `h3` VARCHAR, `forest_share_pct`, `finds_total`, `effort_total` BIGINT |
 | `band_thresholds` | `threshold_e4` BIGINT |
 
-## Warning: the finds were zero in the store (2026-11-28)
+## Note: the finds were zero in the store until 2026-11-28
 
-!!! warning "Finds and effort counts were all zero until the fix"
-    `n_pres_obsdays`, `n_bg_obsdays`, `pres` and every record count were 0 in `weekly` and `hindcast`, and `finds_total` / `effort_total` were 0 in `forest_cells`, until the fix of 2026-11-28 `[DATA]`. Cause: the latest *Deliciosi* download in the store (key 0019394, 2026-11-18) has `occurrenceStatus = DETECTED` on all 1,393 records, the earlier one (0011478) has `PRESENT`, and the filter accepted only `PRESENT` `[DATA]`; it now accepts both ([sources](sources.md)). The store is refreshed by the next full update; until then it still holds the zeros, and the sample output of example 1 below is refreshed after that update. The forecast `p` was not affected `[DATA]`.
+!!! note "Finds and effort counts were zero until the full update of 2026-11-28"
+    `n_pres_obsdays`, `n_bg_obsdays`, `pres` and every record count were 0 in `weekly` and `hindcast`, and `finds_total` / `effort_total` were 0 in `forest_cells`, from the first cloud run until the full update of 2026-11-28 (run 46135351339) `[DATA]`. Cause: the latest *Deliciosi* download in the store (key 0019394, 2026-11-18) has `occurrenceStatus = DETECTED` on all 1,393 records, the earlier one (0011478) has `PRESENT`, and the filter accepted only `PRESENT` `[DATA]`; it now accepts both ([sources](sources.md)). After that update the published `cells.json` holds 305 finds and 7,548 effort observer-days over the forest cells `[DATA]`. The forecast `p` was not affected `[DATA]`. The live files of weeks 2026-11-16 and 2026-11-23 keep 0 in their own count columns (write-once; [ADR-0023](../adr/0023-live-operation.md)); the `live` view's counts for those weeks are therefore 0, while `hindcast` has the real counts.
 
 ## Examples
 
@@ -80,9 +80,23 @@ season  band  cell_weeks  with_find
   1996     2         492          0
   1996     3         513          0
   1996     4         500          0
+  1997     0        9053          0
+  1997     1       18609          0
+  1997     2       13375          1
 ```
 
-All `with_find` values below are 0 because of the warning above, not because the model has no skill; the output is refreshed after the next full update. Divide `with_find` by `cell_weeks` for the share of cell-weeks with a find per band. This is a descriptive count, not the ADR-0008 validation `[INF]`.
+Dropping `h.season` from the `SELECT` pools all seasons (rerun after the full update of 2026-11-28) `[DATA]`:
+
+```
+band  cell_weeks  with_find  pct
+   0      346660          3  0.001
+   1      350922         21  0.006
+   2      353423         30  0.008
+   3      354241         99  0.028
+   4      352607        115  0.033
+```
+
+`pct` is `100 * with_find / cell_weeks`. Cell-weeks with a find rise with the band, from 0.001% in band 0 to 0.033% in band 4 `[DATA]`. This is a descriptive count over all seasons, training seasons included, not the ADR-0008 validation `[INF]`.
 
 ### 2. Weekly mean `p` of one cell over all seasons
 

@@ -14,7 +14,9 @@ import { loadCells, loadManifest, loadSeason } from "@/data/bundle";
 import { seasonOf, weekIndex } from "@/data/decode";
 import { cn } from "@/lib/utils";
 import { ca } from "@/strings/ca";
+import { forestPalette } from "./forestLayer";
 import {
+  type ForestInput,
   type HexDatum,
   hexLayerData,
   labelData,
@@ -22,7 +24,9 @@ import {
   mapLayers,
   outsideOutline,
 } from "./layers";
-import { BASEMAP_SURFACE } from "./palette";
+import { useMounted } from "@/ui/useMounted";
+import { FALLBACK_STYLE, forScheme, ICGC_STYLE } from "./basemap";
+import type { Scheme } from "./palette";
 import { useScheme } from "./useScheme";
 import {
   constrainView,
@@ -35,17 +39,20 @@ import {
   type Padding,
 } from "./view";
 
-const ICGC_STYLE = "https://geoserveis.icgc.cat/contextmaps/icgc_mapa_base_gris.json";
-const FALLBACK_STYLE = "https://tiles.openfreemap.org/styles/positron";
 const STYLE_TIMEOUT_MS = 10_000;
-// Shown until the basemap style arrives: just the basemap's paper colour.
+// Shown until the basemap style arrives: a transparent background, so the container's
+// bg-basemap (the scheme's basemap colour, set by CSS before any script runs) shows through.
 const BLANK_STYLE: StyleSpecification = {
   version: 8,
   sources: {},
-  layers: [{ id: "paper", type: "background", paint: { "background-color": BASEMAP_SURFACE } }],
+  layers: [{ id: "paper", type: "background", paint: { "background-color": "rgba(0, 0, 0, 0)" } }],
 };
 // From this zoom on, cells show their "pres/bg" numbers.
 const LOCAL_ZOOM = 10;
+// From this zoom on, band cells are a faint tint and only their conifer forest is coloured
+// (ADR-0026). Below it a 50 m pixel is a fraction of a screen pixel and the pattern turns to
+// noise, so whole hexagons read better [INF: see the screenshots of 2026-11-30].
+const FOREST_ZOOM = 9;
 // From this zoom on, "a prop meu" ranks show as numbers: a cell is about 23 px across (2.6 km
 // at 41.7 N), wide enough for a 16 px digit. Below it neighbouring ranks pile into one
 // unreadable cluster, so only their rings show [INF: computed, Web Mercator, 512 px tiles].
@@ -96,10 +103,29 @@ export interface MapViewProps {
 type Loaded = { manifest: Manifest; cells: Cells; season: Season; weekIdx: number };
 type Result = { week: string; data: Loaded | null };
 
-async function fetchIcgcStyle(): Promise<StyleSpecification> {
-  const res = await fetch(ICGC_STYLE, { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) });
+// One request per scheme and page load: switching the theme back and forth reuses it.
+const icgcStyles = new Map<Scheme, Promise<StyleSpecification>>();
+// The schemes whose style has arrived: a switch back needs no blank map in between.
+const icgcReady = new Set<Scheme>();
+
+async function fetchIcgcStyle(scheme: Scheme): Promise<StyleSpecification> {
+  const res = await fetch(ICGC_STYLE[scheme], { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as StyleSpecification;
+  return forScheme((await res.json()) as StyleSpecification, scheme);
+}
+
+function icgcStyle(scheme: Scheme): Promise<StyleSpecification> {
+  let style = icgcStyles.get(scheme);
+  if (!style) {
+    style = fetchIcgcStyle(scheme);
+    // A failed request is not kept: the next switch to this scheme tries again.
+    style.then(
+      () => icgcReady.add(scheme),
+      () => icgcStyles.delete(scheme),
+    );
+    icgcStyles.set(scheme, style);
+  }
+  return style;
 }
 
 /** Id of the first layer of the style's trailing run of label layers (symbols and circles). */
@@ -128,10 +154,15 @@ export default function MapView({
   // Set once the reader (or a "a prop meu" card) has moved the map: no more refits.
   const movedRef = useRef(false);
   const scheme = useScheme();
+  const mounted = useMounted();
   const [basemap, setBasemap] = useState<Basemap | null>(null);
   const [beforeId, setBeforeId] = useState<string | undefined>(undefined);
+  // Bumped on every style load, so the cells are put back even when both styles share the same
+  // first label layer.
+  const [styleLoads, setStyleLoads] = useState(0);
   const [local, setLocal] = useState(false);
   const [showRanks, setShowRanks] = useState(false);
+  const [showForest, setShowForest] = useState(false);
   const [result, setResult] = useState<Result>({ week: "", data: null });
   // True when MapLibre could not start (no WebGL): a message replaces the map.
   const [mapFailed, setMapFailed] = useState(false);
@@ -187,10 +218,14 @@ export default function MapView({
       map.jumpTo({ center: [v.lng, v.lat], zoom: v.zoom });
     });
     // Cells sit above roads and boundaries but under the place names.
-    map.on("style.load", () => setBeforeId(labelsStart(map.getStyle().layers)));
+    map.on("style.load", () => {
+      setBeforeId(labelsStart(map.getStyle().layers));
+      setStyleLoads((n) => n + 1);
+    });
     const syncZoom = () => {
       setLocal(map.getZoom() >= LOCAL_ZOOM);
       setShowRanks(map.getZoom() >= RANK_ZOOM);
+      setShowForest(map.getZoom() >= FOREST_ZOOM);
     };
     map.on("zoom", syncZoom);
     // deck.gl's layer onClick and this listener run in the same synchronous dispatch of
@@ -203,27 +238,47 @@ export default function MapView({
     overlayRef.current = overlay;
     mapRef.current = map;
 
-    // The ICGC style if it loads; otherwise OpenFreeMap's Positron.
-    let cancelled = false;
-    fetchIcgcStyle().then(
-      (style) => {
-        if (cancelled) return;
-        setBasemap("icgc");
-        map.setStyle(style, { diff: false });
-      },
-      () => {
-        if (cancelled) return;
-        setBasemap("openfreemap");
-        map.setStyle(FALLBACK_STYLE, { diff: false });
-      },
-    );
     return () => {
-      cancelled = true;
       overlayRef.current = null;
       mapRef.current = null;
       map.remove();
     };
   }, []);
+
+  // The scheme's basemap: the ICGC style if it loads, otherwise OpenFreeMap's (basemap.ts). Only
+  // once mounted, when the scheme is the reader's and not the server's "light".
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mounted) return;
+    let cancelled = false;
+    // The cells are inserted before the old style's first label layer, which the new style may
+    // not have (deck.gl then throws on every frame): take them off while the style changes; the
+    // style.load listener puts them back before the new style's labels.
+    const swap = (style: StyleSpecification | string) => {
+      overlayRef.current?.setProps({ layers: [] });
+      map.setStyle(style, { diff: false });
+    };
+    // Blank first, unless the style is already here: it cancels the old style's pending tiles,
+    // which otherwise hold the browser's connections to the ICGC server and kept the new style's
+    // request past STYLE_TIMEOUT_MS on a theme switch [DATA: 2 of 3 switches fell back to
+    // OpenFreeMap, local dev, 2026-11-28].
+    if (!icgcReady.has(scheme)) swap(BLANK_STYLE);
+    icgcStyle(scheme).then(
+      (style) => {
+        if (cancelled) return;
+        setBasemap("icgc");
+        swap(style);
+      },
+      () => {
+        if (cancelled) return;
+        setBasemap("openfreemap");
+        swap(FALLBACK_STYLE[scheme]);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [scheme, mounted]);
 
   // Centre on the focused cell, clear of the panels, zooming in to where finds labels show.
   useEffect(() => {
@@ -308,6 +363,24 @@ export default function MapView({
       local && result.data ? labelData(data, result.week, result.data.manifest.latest_week) : [],
     [local, result, data],
   );
+  // The forest layer's images (fixed) and this week's palette (ADR-0026), when zoomed in.
+  const forestTiles = useMemo(
+    () =>
+      (result.data?.manifest.forest_layer?.tiles ?? []).map((tile) => ({
+        url: `/data/${tile.path}`,
+        bounds: tile.bounds as [number, number, number, number],
+      })),
+    [result.data?.manifest],
+  );
+  const nCells = result.data?.cells.h3.length ?? 0;
+  const forest: ForestInput | null = useMemo(
+    () =>
+      showForest && forestTiles.length > 0
+        ? { tiles: forestTiles, palette: forestPalette(data, nCells, scheme) }
+        : null,
+    [showForest, forestTiles, data, nCells, scheme],
+  );
+
   // Both region outlines change only with the week (data), not with selection or zoom.
   const outline = useMemo(() => outsideOutline(data), [data]);
   const lowOutline = useMemo(() => lowBandOutline(data), [data]);
@@ -315,6 +388,10 @@ export default function MapView({
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
+    // beforeId names a layer of the style that was loaded last; while another style loads (a
+    // theme switch) it may not exist, and deck.gl would throw on every frame. The style.load
+    // listener sets it again once the new style is in.
+    const before = beforeId && mapRef.current?.getLayer(beforeId) ? beforeId : undefined;
     overlay.setProps({
       layers: mapLayers({
         data,
@@ -325,14 +402,15 @@ export default function MapView({
         ranked,
         showRanks,
         scheme,
-        beforeId,
+        beforeId: before,
+        forest,
         // While a point is being chosen, the map click listener takes every tap.
         onCellClick: (idx) => {
           if (!mapClickRef.current) clickRef.current(idx);
         },
       }),
     });
-  }, [data, outline, lowOutline, labels, selected, ranked, showRanks, scheme, beforeId]);
+  }, [data, outline, lowOutline, labels, selected, ranked, showRanks, scheme, beforeId, styleLoads, forest]);
 
   const attribution = basemap ? ca.map.attribution[basemap] : [];
   // Messages over the map: a cream slip in the folio's hairline frame, under the "a prop meu"
@@ -365,7 +443,7 @@ export default function MapView({
           {ca.errors.season}
         </div>
       )}
-      {/* On the map, which stays light in both schemes: map ink on the basemap's colour. */}
+      {/* Map ink on the scheme's basemap colour (both are theme tokens in globals.css). */}
       {attribution.length > 0 && (
         // Floating, it stays right of the left column; from md, left of the cell panel when open.
         // Side layout with a cell open: at the map's top edge, clear of the cell sheet (below md)

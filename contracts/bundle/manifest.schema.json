@@ -31,6 +31,76 @@
       "title": "DataThrough",
       "type": "object"
     },
+    "ForestLayer": {
+      "additionalProperties": false,
+      "description": "The conifer forest inside the forest cells, for colouring per week (ADR-0026).",
+      "properties": {
+        "cells_sha256": {
+          "description": "SHA-256 (hex) of cells.json's h3 list joined by newlines: the cell order the pixel values refer to.",
+          "title": "Cells Sha256",
+          "type": "string"
+        },
+        "resolution_m": {
+          "description": "Ground size of a pixel in metres (Web Mercator).",
+          "title": "Resolution M",
+          "type": "integer"
+        },
+        "tiles": {
+          "description": "The images that cover the forest cells.",
+          "items": {
+            "$ref": "#/$defs/ForestTile"
+          },
+          "title": "Tiles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "resolution_m",
+        "tiles",
+        "cells_sha256"
+      ],
+      "title": "ForestLayer",
+      "type": "object"
+    },
+    "ForestTile": {
+      "additionalProperties": false,
+      "description": "One image of the forest layer.",
+      "properties": {
+        "bounds": {
+          "description": "West, south, east, north edges of the image in degrees (WGS84). The image is a regular grid in Web Mercator between them.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Bounds",
+          "type": "array"
+        },
+        "height": {
+          "description": "Image height in pixels.",
+          "title": "Height",
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the PNG inside the bundle, e.g. forest/forest_00.png.",
+          "title": "Path",
+          "type": "string"
+        },
+        "width": {
+          "description": "Image width in pixels.",
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "bounds",
+        "width",
+        "height"
+      ],
+      "title": "ForestTile",
+      "type": "object"
+    },
     "ModelInfo": {
       "additionalProperties": false,
       "description": "The frozen M2 that produced the forecasts.",
@@ -109,6 +179,18 @@
       "format": "date",
       "title": "First Week",
       "type": "string"
+    },
+    "forest_layer": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ForestLayer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The forest layer, or null when the bundle has none. Each PNG pixel holds v = R * 256 + G: 0 is no conifer forest; v > 0 is conifer forest (ICGC land-cover classes 221 and 225) inside the cell of cells.json index v - 1. The cell's forecast is one value for the whole cell; the layer only shows where its forest is."
     },
     "gbif_dois": {
       "description": "DOIs of the GBIF downloads used (training and counts); cite them.",

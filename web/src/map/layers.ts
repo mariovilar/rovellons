@@ -6,28 +6,25 @@ import { PolygonLayer, TextLayer } from "@deck.gl/layers";
 import { cellsToMultiPolygon, cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
-import {
-  BAND0_EDGE,
-  hexToRgb,
-  MAP_HALO,
-  MAP_INK,
-  MAP_LEAF,
-  OUTSIDE_EDGE,
-  PALETTE,
-  type Scheme,
-} from "./palette";
+import { ForestLayer, type ForestPalette, INDEX_TEXTURE_PARAMETERS } from "./forestLayer";
+import { FOREST_TINT_OPACITY, hexToRgb, MAP_COLOURS, MAP_HALO, MAP_INK, MAP_LEAF, type Scheme } from "./palette";
 
 export type Rgba = [number, number, number, number];
 
-// Outside-AOA cells are filled at 50%; band cells are opaque. No cell has an edge of its own:
+// Cells are translucent, at their scheme's opacities (palette.ts MAP_COLOURS), so the basemap
+// shows through. No cell has an edge of its own:
 // the outside region gets one outline (outsideOutline), so it no longer draws a wire mesh over
 // the Pyrenees and the Barcelona belt (AR P2-11). The band-0 region gets one too
 // (lowBandOutline): its pale fill is below 3:1 on the basemap, its boundary is not (palette.ts).
-const OUTSIDE_FILL_ALPHA = 128;
+const alpha = (opacity: number) => Math.round(opacity * 255);
 const opaque = (hex: string): Rgba => [...hexToRgb(hex), 255];
 
-export const OUTSIDE_OUTLINE: Rgba = opaque(OUTSIDE_EDGE);
-export const LOW_BAND_OUTLINE: Rgba = opaque(BAND0_EDGE);
+/** The outline of the merged outside region, in ``scheme``'s edge colour. */
+export const outsideOutlineColor = (scheme: Scheme): Rgba => opaque(MAP_COLOURS[scheme].outsideEdge);
+/** The outline of the merged band-0 region, in ``scheme``'s edge colour. */
+export const lowBandOutlineColor = (scheme: Scheme): Rgba => opaque(MAP_COLOURS[scheme].band0Edge);
+// Rings and numbers keep the light scheme's ink, leaf and cream in both schemes: each sits on a
+// cream halo, which carries it on the dark basemap too (8.99:1 on #4d4439) [INF: computed, WCAG 2].
 const INK = opaque(MAP_INK);
 const LEAF = opaque(MAP_LEAF);
 const HALO = opaque(MAP_HALO);
@@ -48,10 +45,16 @@ const MAP_FONT = '"Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-s
 const LABEL_PX = 14;
 const RANK_PX = 16;
 
-/** Fill colour of a cell: its band's colour, or the outside grey at 50%. */
-export function cellFill(d: Pick<HexDatum, "band" | "outside">, scheme: Scheme): Rgba {
-  if (d.outside) return [...hexToRgb(PALETTE.outside), OUTSIDE_FILL_ALPHA];
-  return [...hexToRgb(PALETTE[scheme][d.band]), 255];
+/** Fill colour of a cell in ``scheme``: its band's colour, or the outside fill, both translucent.
+ * With ``forestTint`` (the forest layer is drawn) a band cell is only a faint tint. */
+export function cellFill(
+  d: Pick<HexDatum, "band" | "outside">,
+  scheme: Scheme,
+  forestTint = false,
+): Rgba {
+  const m = MAP_COLOURS[scheme];
+  if (d.outside) return [...hexToRgb(m.outside), alpha(m.outsideOpacity)];
+  return [...hexToRgb(m.ramp[d.band]), alpha(forestTint ? FOREST_TINT_OPACITY : m.bandOpacity)];
 }
 
 export interface HexDatum {
@@ -149,7 +152,15 @@ export interface MapLayersInput {
   scheme: Scheme;
   /** The basemap layer the cells go under (its place names stay on top). */
   beforeId?: string;
+  /** The forest layer's images and this week's palette; when given, band cells are only tinted
+   * and their conifer forest is coloured (ADR-0026). */
+  forest?: ForestInput | null;
   onCellClick: (idx: number) => void;
+}
+
+export interface ForestInput {
+  tiles: { url: string; bounds: [number, number, number, number] }[];
+  palette: ForestPalette;
 }
 
 interface RankDatum extends LabelDatum {
@@ -167,6 +178,7 @@ export function mapLayers({
   showRanks = true,
   scheme,
   beforeId,
+  forest = null,
   onCellClick,
 }: MapLayersInput): Layer[] {
   // MapboxOverlay reads beforeId from each layer's props; deck.gl's layer types omit it.
@@ -223,14 +235,26 @@ export function mapLayers({
       // Exact polygons: the instanced approximation left hairline seams between cells.
       highPrecision: true,
       getHexagon: (d) => d.h3,
-      getFillColor: (d) => cellFill(d, scheme),
-      updateTriggers: { getFillColor: [scheme] },
+      getFillColor: (d) => cellFill(d, scheme, forest !== null),
+      updateTriggers: { getFillColor: [scheme, forest !== null] },
       onClick: (info) => {
         if (info.object) onCellClick(info.object.idx);
       },
     }),
-    region("band0-outline", lowOutline, LOW_BAND_OUTLINE),
-    region("outside-outline", outline, OUTSIDE_OUTLINE),
+    ...(forest?.tiles ?? []).map(
+      (tile) =>
+        new ForestLayer({
+          id: `forest-${tile.url}`,
+          ...under,
+          image: tile.url,
+          bounds: tile.bounds,
+          palette: forest!.palette,
+          textureParameters: INDEX_TEXTURE_PARAMETERS,
+          pickable: false,
+        }),
+    ),
+    region("band0-outline", lowOutline, lowBandOutlineColor(scheme)),
+    region("outside-outline", outline, outsideOutlineColor(scheme)),
     ring("ranked-halo", rankedRings, HALO, RANKED_HALO_PX),
     ring("ranked", rankedRings, INK, RANKED_PX),
     ring("selected-halo", selectedData, HALO, SELECTED_HALO_PX),

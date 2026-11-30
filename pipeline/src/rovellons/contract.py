@@ -54,6 +54,31 @@ class DataThrough(_Model):
     )
 
 
+class ForestTile(_Model):
+    """One image of the forest layer."""
+
+    path: str = Field(description="Path of the PNG inside the bundle, e.g. forest/forest_00.png.")
+    bounds: list[float] = Field(
+        min_length=4,
+        max_length=4,
+        description="West, south, east, north edges of the image in degrees (WGS84). The image "
+        "is a regular grid in Web Mercator between them.",
+    )
+    width: int = Field(description="Image width in pixels.")
+    height: int = Field(description="Image height in pixels.")
+
+
+class ForestLayer(_Model):
+    """The conifer forest inside the forest cells, for colouring per week (ADR-0026)."""
+
+    resolution_m: int = Field(description="Ground size of a pixel in metres (Web Mercator).")
+    tiles: list[ForestTile] = Field(description="The images that cover the forest cells.")
+    cells_sha256: str = Field(
+        description="SHA-256 (hex) of cells.json's h3 list joined by newlines: the cell order "
+        "the pixel values refer to."
+    )
+
+
 class Manifest(_Model):
     """manifest.json: what the bundle contains and how to read it."""
 
@@ -97,6 +122,13 @@ class Manifest(_Model):
         "write-once live file; entries are never removed or changed."
     )
     attribution: list[str] = Field(description="Data sources and licences to show on the site.")
+    forest_layer: ForestLayer | None = Field(
+        default=None,
+        description="The forest layer, or null when the bundle has none. Each PNG pixel holds "
+        "v = R * 256 + G: 0 is no conifer forest; v > 0 is conifer forest (ICGC land-cover "
+        "classes 221 and 225) inside the cell of cells.json index v - 1. The cell's forecast is "
+        "one value for the whole cell; the layer only shows where its forest is.",
+    )
 
 
 class Cells(_Model):

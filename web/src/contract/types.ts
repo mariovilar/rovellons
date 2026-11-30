@@ -25,6 +25,10 @@ export interface Manifest {
    */
   first_week: string;
   /**
+   * The forest layer, or null when the bundle has none. Each PNG pixel holds v = R * 256 + G: 0 is no conifer forest; v > 0 is conifer forest (ICGC land-cover classes 221 and 225) inside the cell of cells.json index v - 1. The cell's forecast is one value for the whole cell; the layer only shows where its forest is.
+   */
+  forest_layer?: ForestLayer | null;
+  /**
    * DOIs of the GBIF downloads used (training and counts); cite them.
    */
   gbif_dois: string[];
@@ -80,6 +84,47 @@ export interface DataThrough {
    * Last day of the XEMA station rain file (rain_xema.nc).
    */
   xema: string;
+}
+/**
+ * The conifer forest inside the forest cells, for colouring per week (ADR-0026).
+ */
+export interface ForestLayer {
+  /**
+   * SHA-256 (hex) of cells.json's h3 list joined by newlines: the cell order the pixel values refer to.
+   */
+  cells_sha256: string;
+  /**
+   * Ground size of a pixel in metres (Web Mercator).
+   */
+  resolution_m: number;
+  /**
+   * The images that cover the forest cells.
+   */
+  tiles: ForestTile[];
+}
+/**
+ * One image of the forest layer.
+ */
+export interface ForestTile {
+  /**
+   * West, south, east, north edges of the image in degrees (WGS84). The image is a regular grid in Web Mercator between them.
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
+  bounds: [number, number, number, number];
+  /**
+   * Image height in pixels.
+   */
+  height: number;
+  /**
+   * Path of the PNG inside the bundle, e.g. forest/forest_00.png.
+   */
+  path: string;
+  /**
+   * Image width in pixels.
+   */
+  width: number;
 }
 /**
  * The model behind the forecasts.
