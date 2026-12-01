@@ -79,10 +79,35 @@ def test_write_live_adds_label_and_utc_computed_at():
         LIVE_WEEK, preds(), datetime(2026, 11, 21, 10, tzinfo=timezone(timedelta(hours=2)))
     )
     df = pl.read_parquet(path)
-    assert df.columns == [*fs.COLUMNS, "computed_at", "label"]
+    assert df.columns == [
+        *fs.COLUMNS,
+        "computed_at",
+        "label",
+        "temp_filled_days",
+        "temp_fill_source",
+    ]
     assert set(df["label"]) == {"live"}
     assert df["computed_at"][0] == datetime(2026, 11, 21, 8, tzinfo=UTC)
     assert df.schema["computed_at"] == pl.Datetime("us", "UTC")
+    assert set(df["temp_filled_days"]) == {0} and df["temp_fill_source"].null_count() == df.height
+
+
+def test_write_live_records_the_temperature_fill():
+    path = fs.write_live(LIVE_WEEK, preds(), COMPUTED, temp_filled_days=3, temp_fill_source="X")
+    df = pl.read_parquet(path)
+    assert df.schema["temp_filled_days"] == pl.UInt8 and set(df["temp_filled_days"]) == {3}
+    assert set(df["temp_fill_source"]) == {"X"}
+    fs.write_hindcast(fs._season_of(LIVE_WEEK), preds())
+    assert fs.read_season(fs._season_of(LIVE_WEEK)).columns == [*fs.COLUMNS, "label", "computed_at"]
+
+
+def test_write_live_wants_a_source_exactly_with_filled_days():
+    for days, source in ((3, None), (0, "X"), (-1, None), (256, "X")):
+        with pytest.raises(ValueError, match="fill source"):
+            fs.write_live(
+                LIVE_WEEK, preds(), COMPUTED, temp_filled_days=days, temp_fill_source=source
+            )
+    assert fs.live_weeks() == []
 
 
 def test_write_live_rejects_naive_time_and_old_seasons():

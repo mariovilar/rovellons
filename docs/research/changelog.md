@@ -2,6 +2,16 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 1 December — Open-Meteo temperature tail accepted and implemented
+
+- **Changed: [ADR-0024](../adr/0024-openmeteo-temperature-tail.md) is accepted and implemented** (owner, 2026-12-01). `update` fills at most 4 days of Tmax/Tmin after ERA5-Land's last day from Open-Meteo IFS HRES 9 km, corrected per point, up to the last complete XEMA day. Live files record `temp_filled_days` and `temp_fill_source`; the manifest gains `data_through.temperature_fill`; the site credits Open-Meteo.
+- **Changed: offsets period.** ADR-0024 decision 3 fits the offsets on September–November of 2024 and 2025, not whole seasons: whole seasons would cost about 33,000 weighted calls against a free limit of 10,000 a day `[INST]`.
+- **Added: the frozen offsets** (`pipeline/frozen/m2/openmeteo_offsets.json`, 622 points, 182 days each): Tmax mean +0.37 K (−2.01 to +2.20), Tmin mean −0.53 K (−2.78 to +1.30) `[DATA]`.
+- **Added: a replay on three 2025 weeks** with 3 filled days: band changed in 4.5–10.8% of forest cells, never by more than one band; \(\lvert\Delta \operatorname{logit}\rvert\) p95 0.10–0.12 `[DATA]`. In-sample for the offsets `[INF]`.
+- **Added: ADR-0024's last check before acceptance** `[DATA]`. Two snapshots of the live API (`models=ecmwf_ifs`, 2026-11-28 and 2026-12-01) were compared with the archive for the same 30 points and days (`scripts/weather/openmeteo_live_vs_archive.py`). All 420 point-days of UTC-day Tmax and Tmin were equal. The archive errors measured on 28 November apply to the live tail.
+- **Checked: the merged map is live.** The scheduled `update` of 2026-11-30 (20:01 UTC) published the bundle with 3,872 forest cells and the forest layer (14 images, `cells_sha256` matching the frozen file) `[DATA]`.
+- No finding or number of earlier entries changed.
+
 ## 30 November — the forest inside the hexagon
 
 - **Added: the forest layer** ([ADR-0026](../adr/0026-forest-inside-the-hexagon.md), accepted by the owner on 2026-11-30 with 50 m and a 15% hexagon tint). From zoom 9 the map colours only the conifer forest inside each forest cell; the hexagon keeps a faint tint. The layer is 14 committed PNG images, 1.7 MB, built by `rovellons freeze forest-layer` and carried in the bundle (`manifest.forest_layer`) `[DATA]`. The forecast is unchanged: one value per cell.

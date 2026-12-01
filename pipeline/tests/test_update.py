@@ -22,7 +22,7 @@ import xarray as xr
 
 from rovellons import aoa, bundle, cli, forecast, frozen, paths, rain_arms, table, update, weather
 from rovellons import forecast_store as fs
-from rovellons.ingest import cds, era5land, gbif, xema
+from rovellons.ingest import cds, era5land, gbif, openmeteo, xema
 
 from .conftest import _write_gbif
 from .test_forecast import CELLS, EXTRA, _cell_point, _model_rows, _write_rain
@@ -204,6 +204,7 @@ def world(frozen_dir, monkeypatch, gam, daily) -> World:
         era5land, "edh_remote_end", record("remote", lambda: w.remote_end or w.edh_end)
     )
     monkeypatch.setattr(era5land, "refresh_edh", record("refresh"))
+    monkeypatch.setattr(openmeteo, "fetch_tail", record("openmeteo"))
     monkeypatch.setattr(era5land, "tail_overlap", record("overlap", lambda: dict(NO_OVERLAP)))
     return w
 
@@ -395,6 +396,7 @@ def test_no_fetch_calls_no_network_function(world, monkeypatch):
         (cds, "fetch_tail"),
         (era5land, "edh_remote_end"),
         (era5land, "refresh_edh"),
+        (openmeteo, "fetch_tail"),
         (gbif, "request"),
         (gbif, "fetch"),
     ):
@@ -452,9 +454,9 @@ def test_incremental_run_predicts_two_seasons_and_refreshes_older_counts(world, 
     spans = []
     real_rows = forecast.rows
 
-    def rows(first_week, last_week):
+    def rows(first_week, last_week, fill=None):
         spans.append((first_week, last_week))
-        return real_rows(first_week, last_week)
+        return real_rows(first_week, last_week, fill=fill)
 
     def no_baseline(preds):
         raise AssertionError("an incremental run loads the saved baseline")
@@ -897,3 +899,95 @@ def test_a_blocked_log_keeps_the_checks_that_passed_before_it(world, frozen_dir)
         _run(world, date(2026, 11, 16), end=date(2026, 11, 15))
     checks = fs.read_runs()[-1]["checks"]
     assert checks["reference_max_abs"] == 0.0 and checks["live_archive"] == "no previous bundle"
+
+
+# --- the Open-Meteo temperature fill (ADR-0024) ---------------------------------------------------
+
+
+def _om_tail(daily: pl.DataFrame, first: date, last: date, shift: float = 0.0) -> None:
+    """An Open-Meteo tail file holding ``daily``'s temperatures (+ ``shift``) on ``first`` …
+    ``last`` for both points."""
+    tail = daily.filter(pl.col("date").is_between(first, last)).select(
+        "point_id",
+        "date",
+        pl.col("tmax_c") + shift,
+        pl.col("tmin_c") + shift,
+        pl.lit(None).alias("fetched_at"),
+    )
+    tail.cast(openmeteo.TAIL_SCHEMA).write_parquet(openmeteo.tail_path())
+
+
+def test_the_fill_publishes_a_week_early_and_records_its_days(world, daily):
+    _run(world, date(2026, 11, 13), end=date(2026, 11, 12))
+    assert fs.live_weeks()[-1] == date(2026, 11, 9)
+    # Tuesday 17: rain complete to Sunday 15, ERA5-Land still ends on Thursday 12
+    world.rain_end = date(2026, 11, 15)
+    _om_tail(daily, date(2026, 11, 13), date(2026, 11, 16))
+    log = _run(world, date(2026, 11, 17))
+    assert log["status"] == "published" and log["live_written"] == ["2026-11-16"]
+    assert log["waiting"] is None
+    assert log["inputs"]["temp_fill"] == {
+        "source": openmeteo.SOURCE,
+        "first": "2026-11-13",
+        "last": "2026-11-15",
+        "days": 3,
+    }
+    live = pl.read_parquet(fs.live_path(date(2026, 11, 16)))
+    assert set(live["temp_filled_days"]) == {3}
+    assert set(live["temp_fill_source"]) == {openmeteo.SOURCE}
+    earlier = pl.read_parquet(fs.live_path(date(2026, 11, 9)))
+    assert set(earlier["temp_filled_days"]) == {0}
+    assert earlier["temp_fill_source"].null_count() == earlier.height
+    manifest = json.loads((bundle.bundle_dir() / "manifest.json").read_text())
+    assert manifest["data_through"]["temperature_fill"] == "2026-11-15"
+    assert manifest["data_through"]["era5land"] == "2026-11-12"
+    assert any("Open-Meteo" in a for a in manifest["attribution"])
+    assert bundle.validate(bundle.bundle_dir()) == []
+
+
+def test_era5land_replaces_the_filled_days_but_the_live_file_stays(world, daily):
+    world.rain_end, world.weather_end, world.edh_end = (
+        date(2026, 11, 15),
+        date(2026, 11, 12),
+        date(2026, 11, 12),
+    )
+    _om_tail(daily, date(2026, 11, 13), date(2026, 11, 15), shift=2.0)  # IFS 2 K warmer
+    _run(world, date(2026, 11, 17))
+    week = date(2026, 11, 16)
+    before = fs.live_path(week).read_bytes()
+    filled = pl.read_parquet(fs.hindcast_path(2026)).filter(pl.col("week_start") == week)
+    # ERA5-Land arrives: the hindcast takes its values, the live file keeps the filled ones
+    world.weather_end = world.edh_end = date(2026, 11, 15)
+    log = _run(world, date(2026, 11, 18))
+    assert log["inputs"]["temp_fill"] is None
+    hind = pl.read_parquet(fs.hindcast_path(2026)).filter(pl.col("week_start") == week)
+    assert not np.allclose(hind["c_tmax"].to_numpy(), filled["c_tmax"].to_numpy())
+    assert fs.live_path(week).read_bytes() == before
+    live = pl.read_parquet(fs.live_path(week))
+    assert np.allclose(live["c_tmax"].to_numpy(), filled["c_tmax"].to_numpy())
+
+
+def test_a_fill_error_leaves_the_run_on_era5land(world, daily, monkeypatch):
+    world.rain_end, world.weather_end, world.edh_end = (
+        date(2026, 11, 15),
+        date(2026, 11, 12),
+        date(2026, 11, 12),
+    )
+    _om_tail(daily, date(2026, 11, 13), date(2026, 11, 15))
+
+    def broken(*args, **kwargs):
+        raise OSError("tail unreadable")
+
+    def down(today):
+        raise RuntimeError("Open-Meteo is down")
+
+    monkeypatch.setattr(openmeteo, "fill", broken)
+    monkeypatch.setattr(openmeteo, "fetch_tail", down)
+    log = _run(world, date(2026, 11, 17))
+    assert log["status"] == "published" and log["last_week"] == "2026-11-09"
+    assert log["fetch_errors"] == {
+        "openmeteo": "RuntimeError: Open-Meteo is down",
+        "openmeteo_fill": "OSError: tail unreadable",
+    }
+    assert log["inputs"]["temp_fill"] is None
+    assert "temperature (ERA5-Land) ends 2026-11-12" in log["waiting"]

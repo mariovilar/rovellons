@@ -56,6 +56,15 @@ describe("page", () => {
     expect(screen.getByText(ca.legend.outside)).toBeTruthy();
   });
 
+  it("names Open-Meteo in the status bar when the newest temperature days were filled (ADR-0024)", async () => {
+    const filled = { ...manifest, data_through: { ...manifest.data_through, temperature_fill: "2026-08-15" } };
+    vi.mocked(loadManifest).mockResolvedValue(filled);
+    render(<Home />);
+    await screen.findByTestId("map");
+    expect(screen.getByText(ca.status.dataThrough("16/08/2026", "14/08/2026", "15/08/2026"))).toBeTruthy();
+    expect(ca.status.dataThrough("16/08/2026", "14/08/2026", "15/08/2026")).toContain("Open-Meteo 15/08/2026");
+  });
+
   it("makes the week the page's heading and shows the key's fixed ranges (AR P2-10, P1-4)", async () => {
     vi.mocked(loadManifest).mockResolvedValue(manifest);
     render(<Home />);

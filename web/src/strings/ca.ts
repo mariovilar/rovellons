@@ -178,8 +178,9 @@ export const ca = {
   },
   status: {
     updated: (date: string) => `Actualitzat: ${date}`,
-    dataThrough: (xema: string, era5land: string) =>
-      `Dades fins a: XEMA ${xema}, ERA5-Land ${era5land}`,
+    // The Open-Meteo part only when the newest temperature days were filled (ADR-0024).
+    dataThrough: (xema: string, era5land: string, fill?: string | null) =>
+      `Dades fins a: XEMA ${xema}, ERA5-Land ${era5land}${fill ? `, Open-Meteo ${fill}` : ""}`,
   },
   nav: {
     label: "Navegació principal",
@@ -285,6 +286,10 @@ export const ca = {
       {
         text: "Copernicus Climate Change Service, ERA5-Land (Muñoz Sabater 2019, doi:10.24381/cds.68d2bb30), CC BY 4.0",
         href: "https://doi.org/10.24381/cds.68d2bb30",
+      },
+      {
+        text: "Temperatura dels darrers dies: Open-Meteo, model ECMWF IFS HRES 9 km, CC BY 4.0",
+        href: "https://open-meteo.com/",
       },
       {
         text: "Àrea d'estudi: divisions administratives de l'Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0",

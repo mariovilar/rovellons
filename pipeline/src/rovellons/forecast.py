@@ -125,6 +125,36 @@ def _with_rain(rows: pl.DataFrame, first_week: date, last_week: date) -> pl.Data
     return h10.with_rain(rows, days, rain, cells)
 
 
+def _with_fill(daily: pl.DataFrame, fill: pl.DataFrame, need_last: date) -> pl.DataFrame:
+    """``daily`` continued by the Open-Meteo days of ``fill`` (ADR-0024) after its last day, up to
+    ``need_last``. Every point of ``daily`` must have every one of those days, which must follow
+    ``daily``'s last day without a gap.
+
+    The filled days carry ``p_mm = 0``: ERA5-Land rain is not an M2 input (its rain is XEMA's,
+    ``_with_rain``), and ``rows`` keeps only the temperature means of the weekly features."""
+    last = daily["date"].max()
+    days = (
+        fill.filter((pl.col("date") > last) & (pl.col("date") <= need_last))["date"]
+        .unique()
+        .sort()
+        .to_list()
+    )
+    if not days:
+        return daily
+    if days != [last + timedelta(days=k + 1) for k in range(len(days))]:
+        raise ValueError(f"the temperature fill does not continue the weather after {last}")
+    points = daily.select("point_id", "lat", "lon").unique()
+    added = points.join(pl.DataFrame({"date": days}), how="cross").join(
+        fill.select(pl.col("point_id").cast(daily.schema["point_id"]), "date", "tmax_c", "tmin_c"),
+        on=["point_id", "date"],
+        how="left",
+    )
+    if added["tmax_c"].null_count() or added["tmin_c"].null_count():
+        raise ValueError("the temperature fill lacks points of the weather")
+    added = added.with_columns(pl.lit(0.0).alias("p_mm"))
+    return pl.concat([daily, added.select(daily.columns).cast(daily.schema)])
+
+
 def _check_inputs(rows: pl.DataFrame) -> None:
     """A missing (null or NaN) model input raises, naming the column and its first week."""
     for col in INPUTS:
@@ -152,7 +182,7 @@ def _check_cell_weeks(
         raise ValueError(f"{base.height} rows for {expected.height} cell-weeks (duplicates)")
 
 
-def rows(first_week: date, last_week: date) -> pl.DataFrame:
+def rows(first_week: date, last_week: date, fill: pl.DataFrame | None = None) -> pl.DataFrame:
     """One row per frozen cell × week, weeks ``first_week`` … ``last_week`` (Mondays).
 
     Cells are exactly ``frozen.cells()`` in their sorted order, within each week; rows are sorted
@@ -163,6 +193,10 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
     ``ValueError`` when the weather or the rain do not reach the Sunday before ``last_week``, when
     a grid point of a frozen cell has no weather, when a cell-week has no weather row, or when a
     model input is missing.
+
+    ``fill`` (ADR-0024): Open-Meteo daily Tmax and Tmin (``point_id``, ``date``, ``tmax_c``,
+    ``tmin_c``) for the days after the last ERA5-Land day, appended by ``_with_fill`` before the
+    weekly means; days the weeks do not need are ignored.
 
     Only the days the weeks need are read (plan 4, Task 1b; ADR-0023 decision 14): weather from
     ``TEMP_DAYS`` before ``first_week``, rain from ``_rain_days``, both to the last cutoff.
@@ -182,6 +216,8 @@ def rows(first_week: date, last_week: date) -> pl.DataFrame:
     )
     if daily.is_empty():
         raise ValueError("weather data do not cover every requested week")
+    if fill is not None and fill.height:
+        daily = _with_fill(daily, fill, last_week - timedelta(days=1))
     point_weeks = weather.point_week_features(daily, first_week, last_week).select(
         "point_id", "week_start", "iso_week", "tmax_14d", "tmin_14d"
     )

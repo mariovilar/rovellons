@@ -161,10 +161,22 @@ def write_hindcast(season: int, preds: pl.DataFrame) -> Path:
     return dest
 
 
-def write_live(week_start: date, preds: pl.DataFrame, computed_at: datetime) -> Path:
-    """Write the week's live file once. Raises ``LiveExists`` when it exists, before writing."""
+def write_live(
+    week_start: date,
+    preds: pl.DataFrame,
+    computed_at: datetime,
+    temp_filled_days: int = 0,
+    temp_fill_source: str | None = None,
+) -> Path:
+    """Write the week's live file once. Raises ``LiveExists`` when it exists, before writing.
+
+    ``temp_filled_days`` and ``temp_fill_source`` (ADR-0024 decision 4) record how many of the
+    days the week's temperature means end on came from the fill instead of ERA5-Land, and from
+    which source (``None`` when none did). Files written before 2026-12-01 lack both columns."""
     if computed_at.tzinfo is None:
         raise ValueError("computed_at must be timezone-aware")
+    if not 0 <= temp_filled_days <= 255 or (temp_filled_days > 0) != (temp_fill_source is not None):
+        raise ValueError("a fill source goes with filled days, and only with them")
     if _season_of(week_start) < LIVE_FIRST_SEASON:
         raise ValueError(f"week {week_start}: only seasons from {LIVE_FIRST_SEASON} are live")
     dest = live_path(week_start)
@@ -177,6 +189,8 @@ def write_live(week_start: date, preds: pl.DataFrame, computed_at: datetime) -> 
     out = out.with_columns(
         pl.lit(utc).cast(COMPUTED_AT).alias("computed_at"),
         pl.lit(label(week_start, utc)).alias("label"),
+        pl.lit(temp_filled_days, dtype=pl.UInt8).alias("temp_filled_days"),
+        pl.lit(temp_fill_source, dtype=pl.String).alias("temp_fill_source"),
     )
     try:
         _publish_new(lambda tmp: out.write_parquet(tmp, compression="zstd"), dest)
