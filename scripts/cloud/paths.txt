@@ -12,6 +12,11 @@ raw/era5land/edh_t2m_daily.nc
 raw/era5land/edh_tp_daily.nc
 raw/era5land/cds_tail.nc
 
+# Open-Meteo temperature tail (ADR-0024, ifs_tail.parquet): kept between runs so a failed fetch
+# still fills from the days stored earlier. A directory, so the first run finds nothing to download
+# without failing; update creates it and runs without the file (it then waits for ERA5-Land)
+raw/openmeteo/
+
 # Observations: GBIF downloads and XEMA stations (their metadata is raw/xema/stations.parquet;
 # the AEMET inventory is not needed: terrain.xema_stations reads only the XEMA file)
 raw/gbif/

@@ -81,6 +81,10 @@ export interface DataThrough {
    */
   gbif_created: string;
   /**
+   * Last day of temperature filled from Open-Meteo (IFS HRES 9 km) after ERA5-Land's last day (ADR-0024); null when no day was filled.
+   */
+  temperature_fill?: string | null;
+  /**
    * Last day of the XEMA station rain file (rain_xema.nc).
    */
   xema: string;

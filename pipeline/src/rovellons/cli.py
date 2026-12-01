@@ -63,6 +63,7 @@ def main(argv: list[str] | None = None) -> None:
     src.add_parser("lithology", help="ICGC lithological groups 1:250,000 (ADR-0020)")
     src.add_parser("mvba", help="ICGC–CREAF basal area 2016–2017, 20 m (ADR-0019)")
     src.add_parser("icgc", help="ICGC land-cover map 2024, 1 m (ADR-0025)")
+    src.add_parser("openmeteo", help="Open-Meteo IFS 9 km temperature tail (ADR-0024)")
     nd = src.add_parser("ndvi", help="MODIS MOD13Q1 NDVI via NASA AppEEARS (ADR-0018)")
     nd.add_argument("--end", type=date.fromisoformat, help="last date requested (default today)")
     a = src.add_parser("aemet", help="AEMET OpenData daily climatology, Catalan provinces")
@@ -147,10 +148,11 @@ def main(argv: list[str] | None = None) -> None:
     fz = sub.add_parser("freeze", help="fit and freeze the live model (ADR-0022)")
     fz.add_argument(
         "what",
-        choices=["m2", "aoa", "bands", "cells", "forest-layer"],
+        choices=["m2", "aoa", "bands", "cells", "forest-layer", "openmeteo-offsets"],
         help="aoa: area of applicability of M2; bands: the website's four band thresholds; "
         "cells: rewrite cells.json with the current forest share (ADR-0025); forest-layer: "
-        "the website's conifer forest images (ADR-0026)",
+        "the website's conifer forest images (ADR-0026); openmeteo-offsets: per-point "
+        "IFS minus ERA5-Land offsets of the temperature tail (ADR-0024)",
     )
     up = sub.add_parser(
         "update",
@@ -272,6 +274,12 @@ def main(argv: list[str] | None = None) -> None:
             from rovellons.ingest import icgc
 
             print(icgc.fetch())
+        elif args.source == "openmeteo":
+            from datetime import UTC, datetime
+
+            from rovellons.ingest import openmeteo
+
+            print(openmeteo.fetch_tail(datetime.now(UTC).date()))
         elif args.source == "ndvi":
             from rovellons.ingest import ndvi
 
@@ -379,6 +387,15 @@ def main(argv: list[str] | None = None) -> None:
         print(
             json.dumps(
                 {k: v for k, v in meta.items() if k != "tiles"} | {"tiles": len(meta["tiles"])}
+            )
+        )
+    elif args.command == "freeze" and args.what == "openmeteo-offsets":
+        from rovellons.ingest import openmeteo
+
+        data = openmeteo.fit_offsets()
+        print(
+            json.dumps(
+                {k: v for k, v in data.items() if k != "points"} | {"points": len(data["points"])}
             )
         )
     elif args.command == "freeze" and args.what == "bands":

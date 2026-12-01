@@ -45,7 +45,7 @@ Read with `DESCRIBE` on 2026-11-28 `[DATA]`.
 | View | Columns |
 |---|---|
 | `hindcast` | `cell` UBIGINT, `week_start` DATE, `season` INTEGER, `p`, `p_lo`, `p_hi` DOUBLE, `c_tmax`, `c_tmin`, `c_season`, `c_rain`, `c_october`, `c_intercept` DOUBLE, `push` UTINYINT, `p_28d` DOUBLE, `aoa_inside` BOOLEAN, `n_pres_obsdays`, `n_bg_obsdays` UINTEGER; 10,076,255 rows, weeks 1996-12-30 to 2026-11-23 |
-| `live` | the same 17 columns, plus `computed_at` TIMESTAMPTZ and `label` VARCHAR (`training`, `test`, `live`, `retro`; [ADR-0023](../adr/0023-live-operation.md)); 109,735 rows = 17 weeks × 6,455 cells |
+| `live` | the same 17 columns, plus `computed_at` TIMESTAMPTZ and `label` VARCHAR (`training`, `test`, `live`, `retro`; [ADR-0023](../adr/0023-live-operation.md)); 109,735 rows = 17 weeks × 6,455 cells. Files written from 2026-12-01 add `temp_filled_days` UTINYINT and `temp_fill_source` VARCHAR: how many days of the week's temperature means came from Open-Meteo, and from which model ([ADR-0024](../adr/0024-openmeteo-temperature-tail.md)); the view reads the files by column name, so earlier weeks show NULL |
 | `weekly` | the 40 columns of the [weekly table](weekly-table.md); 10,066,680 rows, weeks 1996-12-30 to 2026-11-16 |
 | `forest_cells` | `cell` UBIGINT, `h3` VARCHAR, `forest_share_pct`, `finds_total`, `effort_total` BIGINT |
 | `band_thresholds` | `threshold_e4` BIGINT |

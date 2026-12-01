@@ -19,7 +19,8 @@ optionally R2_JURISDICTION ('' or 'eu'). A missing one exits 2 naming the variab
 Views (see docs/data/cloud-store.md); the band of a cell-week is the number of `band_thresholds`
 that are <= round(p * 10000):
     hindcast         state/forecast/hindcast/*.parquet (one file per season), hive partitioning on
-    live             state/forecast/live/*.parquet (one file per week; has `computed_at`, `label`)
+    live             state/forecast/live/*.parquet (one file per week; has `computed_at`, `label`,
+                     `temp_filled_days`, `temp_fill_source` from 2026-12-01)
     weekly           state/processed/h3r7_week.parquet (the H3 x ISO-week table)
     forest_cells     the bundle's cells.json as rows: `cell` (UBIGINT), `h3`, `forest_share_pct`,
                      `finds_total`, `effort_total`; only the forest cells (share >= 10%)
@@ -88,7 +89,10 @@ def connect(env: dict[str, str]):
             f"SELECT * FROM read_parquet({sql_str(base + '/forecast/hindcast/*.parquet')}, "
             "hive_partitioning = true)"
         ),
-        "live": f"SELECT * FROM read_parquet({sql_str(base + '/forecast/live/*.parquet')})",
+        # union_by_name: files from 2026-12-01 add temp_filled_days and temp_fill_source
+        # (ADR-0024); earlier files read them as NULL.
+        "live": f"SELECT * FROM read_parquet({sql_str(base + '/forecast/live/*.parquet')}, "
+        "union_by_name = true)",
         "weekly": f"SELECT * FROM read_parquet({sql_str(base + '/processed/h3r7_week.parquet')})",
         "forest_cells": (
             "SELECT CAST('0x' || h3 AS UBIGINT) AS cell, h3, forest_share_pct, finds_total, "

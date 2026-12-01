@@ -34,6 +34,7 @@ describe("/sobre", () => {
     for (const source of [
       "Meteocat",
       "ERA5-Land",
+      "Open-Meteo",
       "divisions administratives",
       "ICGC i el CREAF",
       "CORINE Land Cover 2018",

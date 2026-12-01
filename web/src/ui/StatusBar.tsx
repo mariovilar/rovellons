@@ -13,7 +13,11 @@ export default function StatusBar({ manifest, compact = false }: { manifest: Man
     <p className="flex shrink-0 flex-wrap gap-x-3 text-[0.8125rem] leading-snug text-muted-foreground lining-nums tabular-nums">
       <span>{ca.status.updated(formatDate(generated_at))}</span>
       <span className={cn("short:hidden float:group-data-[nearby=open]/map:hidden", compact && "max-md:hidden")}>
-        {ca.status.dataThrough(formatDate(data_through.xema), formatDate(data_through.era5land))}
+        {ca.status.dataThrough(
+          formatDate(data_through.xema),
+          formatDate(data_through.era5land),
+          data_through.temperature_fill ? formatDate(data_through.temperature_fill) : null,
+        )}
       </span>
     </p>
   );

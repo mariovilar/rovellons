@@ -16,6 +16,20 @@
           "title": "Gbif Created",
           "type": "string"
         },
+        "temperature_fill": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Last day of temperature filled from Open-Meteo (IFS HRES 9 km) after ERA5-Land's last day (ADR-0024); null when no day was filled.",
+          "title": "Temperature Fill"
+        },
         "xema": {
           "description": "Last day of the XEMA station rain file (rain_xema.nc).",
           "format": "date",

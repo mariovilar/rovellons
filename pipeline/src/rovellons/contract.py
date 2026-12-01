@@ -49,6 +49,11 @@ class DataThrough(_Model):
 
     xema: date = Field(description="Last day of the XEMA station rain file (rain_xema.nc).")
     era5land: date = Field(description="Last day of ERA5-Land temperature (incl. the CDS tail).")
+    temperature_fill: date | None = Field(
+        default=None,
+        description="Last day of temperature filled from Open-Meteo (IFS HRES 9 km) after "
+        "ERA5-Land's last day (ADR-0024); null when no day was filled.",
+    )
     gbif_created: date = Field(
         description="Creation date of the older of the two GBIF downloads behind the counts."
     )

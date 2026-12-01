@@ -365,6 +365,50 @@ def test_rows_fail_when_weather_ends_before_the_last_cutoff(inputs):
         forecast.rows(date(2026, 11, 30), date(2026, 11, 30))  # no day of the window
 
 
+def _fill_from(daily: pl.DataFrame, first: date, last: date, shift: float = 0.0) -> pl.DataFrame:
+    return daily.filter(pl.col("date").is_between(first, last)).select(
+        "point_id",
+        "date",
+        pl.col("tmax_c") + shift,
+        pl.col("tmin_c") + shift,
+    )
+
+
+def test_rows_with_a_fill_equal_rows_with_the_same_days_from_era5land(inputs, monkeypatch):
+    """ADR-0024: Open-Meteo days after ERA5-Land's last day enter the 14-day means as ERA5-Land
+    days would; ERA5-Land rain is not an input, so the fill's p_mm = 0 changes nothing."""
+    full = forecast.rows(FIRST, date(2026, 11, 16))
+    daily = _daily()
+    _mock_daily(monkeypatch, daily.filter(pl.col("date") <= date(2026, 11, 12)))
+    with pytest.raises(ValueError, match="weather data do not cover"):
+        forecast.rows(FIRST, date(2026, 11, 16))
+    fill = _fill_from(daily, date(2026, 11, 13), date(2026, 11, 20))  # days past need are ignored
+    filled = forecast.rows(FIRST, date(2026, 11, 16), fill=fill)
+    assert filled.equals(full)
+    warmer = forecast.rows(
+        FIRST,
+        date(2026, 11, 16),
+        fill=_fill_from(daily, date(2026, 11, 13), date(2026, 11, 15), 1.4),
+    )
+    last = pl.col("week_start") == date(2026, 11, 16)
+    diff = warmer.filter(last)["tmax_14d"] - full.filter(last)["tmax_14d"]
+    assert np.allclose(diff.to_numpy(), 1.4 * 3 / 14)  # 3 of 14 days filled, 1.4 K warmer
+    assert warmer.filter(~last).equals(full.filter(~last))
+
+
+def test_rows_refuse_a_fill_with_a_gap_or_a_missing_point(inputs, monkeypatch):
+    daily = _daily()
+    _mock_daily(monkeypatch, daily.filter(pl.col("date") <= date(2026, 11, 12)))
+    gap = _fill_from(daily, date(2026, 11, 14), date(2026, 11, 15))
+    with pytest.raises(ValueError, match="does not continue"):
+        forecast.rows(FIRST, date(2026, 11, 16), fill=gap)
+    one_point = _fill_from(daily, date(2026, 11, 13), date(2026, 11, 15)).filter(
+        pl.col("point_id") == 1
+    )
+    with pytest.raises(ValueError, match="lacks points"):
+        forecast.rows(FIRST, date(2026, 11, 16), fill=one_point)
+
+
 # --- predictions ----------------------------------------------------------------------------
 
 

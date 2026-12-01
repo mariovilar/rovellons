@@ -5,7 +5,8 @@ One call, run daily by a scheduler, goes through these steps in this order:
 1. **Fetches** (skipped with ``fetch=False``): the XEMA daily mirror from its last raw day −
    ``REVISE_DAYS``, then ``rain_arms.fill_holes``; the CDS tail from
    ``max(edh_end + 1, tail_end − 6)`` to ``today``; when the remote Earth Data Hub end is after
-   the local one, ``era5land.refresh_edh(edh_end − 31 days)``. Each is tried on its own: an error
+   the local one, ``era5land.refresh_edh(edh_end − 31 days)``; the Open-Meteo temperature tail,
+   ``openmeteo.fetch_tail(today)`` (ADR-0024). Each is tried on its own: an error
    goes to ``fetch_errors`` and the run goes on with the data on disk, whose gates (step 4) decide
    what can be computed, so a week is never computed from partial data [INF]. GBIF is not
    requested here (the weekly workflow does it).
@@ -19,7 +20,12 @@ One call, run daily by a scheduler, goes through these steps in this order:
    no live file and no bundle.
 2. ``rain_arms.extend_xema(rain_arms.last_complete_day())``.
 3. ``table.build(today)`` with the newest GBIF downloads.
-4. ``weather_end = min(XEMA last complete day, era5land.weather_end())``;
+4. The **temperature fill** (ADR-0024): ``openmeteo.fill`` gives the stored Open-Meteo days after
+   ``era5land.weather_end()``, up to the XEMA last complete day and at most ``K_MAX`` days, every
+   forecast point on every day; ``inputs.temp_fill`` records them. Any error leaves the run on
+   ERA5-Land alone (``fetch_errors["openmeteo_fill"]``). Temperature then ends on the last filled
+   day, else on ``era5land.weather_end()``.
+   ``weather_end = min(XEMA last complete day, temperature end)``;
    ``last_week = forecast.last_forecast_week(weather_end)``. When ``last_week`` is before the
    week ``today`` allows (``last_forecast_week(today − 1 day)``), ``waiting`` says which week waits
    for which input, whatever the status. A ``last_week`` earlier than the newest live week blocks
@@ -38,10 +44,13 @@ One call, run daily by a scheduler, goes through these steps in this order:
    it to ``forecast/model/push_baseline.parquet``, and writes the provenance file only after every
    season is written, so a crashed full run is followed by another full run.
 6. Write each week of a season >= 2026 up to ``last_week`` that has no live file, with
-   ``computed_at = _now()``. An existing live file is never opened for writing.
-7. ``bundle.write`` with the loaded model, which validates the new bundle and checks it keeps the
-   previous ``live_sha256`` before swapping it in; an invalid one blocks and leaves the previous
-   bundle.
+   ``computed_at = _now()`` and the number of filled days its temperature means end on
+   (``temp_filled_days``, ``temp_fill_source``). An existing live file is never opened for
+   writing; a week published with filled days keeps them, while the hindcast takes ERA5-Land as it
+   arrives.
+7. ``bundle.write`` with the loaded model and ``data_through.temperature_fill``, which
+   validates the new bundle and checks it keeps the previous ``live_sha256`` before swapping it
+   in; an invalid one blocks and leaves the previous bundle.
 8. ``changed``: the bundle's ``content_hash`` (which ignores the input dates) differs from the
    ``bundle_hash`` of the latest earlier ``published`` or ``no-change`` log (or there is none).
    Failed and blocked logs carry no hash.
@@ -70,7 +79,7 @@ import polars as pl
 
 from rovellons import aoa, bundle, forecast, frozen, paths, rain_arms, table, weather
 from rovellons import forecast_store as fs
-from rovellons.ingest import cds, era5land, xema
+from rovellons.ingest import cds, era5land, openmeteo, xema
 
 EDH_REFRESH_DAYS = 31  # Earth Data Hub days re-fetched before the local end
 TAIL_REFETCH_DAYS = 6  # CDS tail days re-fetched before its end (late corrections)
@@ -235,6 +244,10 @@ def _fetch(log: dict, today: date) -> None:
             log["edh_refreshed"] = True
     except Exception as exc:
         errors["edh"] = _error_text(exc)
+    try:
+        openmeteo.fetch_tail(today)
+    except Exception as exc:
+        errors["openmeteo"] = _error_text(exc)
 
 
 def _overlap_gate(log: dict) -> None:
@@ -295,9 +308,13 @@ def _save_baseline(baseline: pl.DataFrame) -> None:
 
 
 def _season_preds(
-    span: tuple[date, date], model: frozen.FrozenM2, area: aoa.AOA, baseline: pl.DataFrame
+    span: tuple[date, date],
+    model: frozen.FrozenM2,
+    area: aoa.AOA,
+    baseline: pl.DataFrame,
+    fill: pl.DataFrame | None,
 ) -> pl.DataFrame:
-    preds = forecast.predict(forecast.rows(*span), model)
+    preds = forecast.predict(forecast.rows(*span, fill=fill), model)
     inside = aoa.inside(area, preds)
     return (
         forecast.pushes(preds, baseline)
@@ -343,7 +360,7 @@ def _write_provenance(provenance: dict) -> None:
     os.replace(tmp, path)
 
 
-def _hindcast(log: dict, last_week: date, full: bool) -> frozen.FrozenM2:
+def _hindcast(log: dict, last_week: date, full: bool, fill: pl.DataFrame | None) -> frozen.FrozenM2:
     """Predict and write the seasons; return the loaded model (the bundle names its pickle)."""
     model, area = _load_models(log)
     first, last = _season(weather.FIRST_WEEK), _season(last_week)
@@ -366,7 +383,7 @@ def _hindcast(log: dict, last_week: date, full: bool) -> frozen.FrozenM2:
         span = _season_span(season, last_week)
         if span is None:
             continue
-        preds = _season_preds(span, model, area, baseline)
+        preds = _season_preds(span, model, area, baseline, fill)
         added += sorted(set(preds["week_start"].unique().to_list()) - _old_weeks(season))
         fs.write_hindcast(season, preds)
         del preds  # one season's frame at a time
@@ -405,7 +422,14 @@ def _live_archive_check(log: dict) -> None:
     log["checks"]["live_archive"] = "ok"
 
 
-def _live(log: dict, last_week: date) -> None:
+def _filled_days(week: date, era5_end: date, fill_last: date | None) -> int:
+    """How many days of the week's temperature means (to the Sunday before it) were filled."""
+    if fill_last is None:
+        return 0
+    return max(0, (min(week - timedelta(days=1), fill_last) - era5_end).days)
+
+
+def _live(log: dict, last_week: date, era5_end: date, fill_last: date | None) -> None:
     have = set(fs.live_weeks())
     for season in range(fs.LIVE_FIRST_SEASON, _season(last_week) + 1):
         hind = pl.read_parquet(fs.hindcast_path(season))
@@ -413,7 +437,14 @@ def _live(log: dict, last_week: date) -> None:
             if week > last_week or week in have:
                 continue
             try:
-                fs.write_live(week, hind.filter(pl.col("week_start") == week), _now())
+                n = _filled_days(week, era5_end, fill_last)
+                fs.write_live(
+                    week,
+                    hind.filter(pl.col("week_start") == week),
+                    _now(),
+                    temp_filled_days=n,
+                    temp_fill_source=openmeteo.SOURCE if n else None,
+                )
             except fs.LiveExists:
                 continue  # a concurrent run wrote it first; its file stands
             log["live_written"].append(week.isoformat())
@@ -422,9 +453,10 @@ def _live(log: dict, last_week: date) -> None:
 # --- steps 7 and 8: bundle and change ---------------------------------------------------------
 
 
-def _publish(log: dict, model: frozen.FrozenM2) -> str:
+def _publish(log: dict, model: frozen.FrozenM2, fill_last: date | None) -> str:
     try:
-        path = bundle.write(run_id=log["run_id"], model=model)
+        through = bundle.data_through() | {"temperature_fill": fill_last}
+        path = bundle.write(run_id=log["run_id"], model=model, data_through=through)
     except bundle.BandsMissing as exc:
         raise _Blocked("bands missing: run rovellons freeze bands") from exc
     except bundle.BundleInvalid as exc:  # the previous bundle stays on disk
@@ -441,12 +473,38 @@ def _previous_hash() -> str | None:
     return None
 
 
-def _waiting(last_week: date, xema_last: date, era5_end: date) -> str:
+def _waiting(last_week: date, xema_last: date, era5_end: date, fill_last: date | None) -> str:
     nxt = last_week + timedelta(days=7)
+    filled = f", filled by Open-Meteo to {fill_last}" if fill_last else ""
     return (
         f"the week of {nxt} needs weather to {nxt - timedelta(days=1)}; "
-        f"temperature (ERA5-Land) ends {era5_end}, rain (XEMA) is complete to {xema_last}"
+        f"temperature (ERA5-Land) ends {era5_end}{filled}, rain (XEMA) is complete to {xema_last}"
     )
+
+
+def _temperature_fill(log: dict, era5_end: date, xema_last: date) -> pl.DataFrame | None:
+    """The Open-Meteo days after ``era5_end`` (ADR-0024): to ``xema_last`` at most, ``K_MAX``
+    days at most, every forecast point on every day. Any error leaves the run on ERA5-Land alone
+    (decision 5) and is recorded under ``fetch_errors["openmeteo_fill"]``."""
+    try:
+        tail = openmeteo.read_tail()
+        if tail.is_empty() or xema_last <= era5_end:
+            return None
+        daily, _ = era5land.load_daily(era5_end, era5_end)
+        fill = openmeteo.fill(era5_end, xema_last, daily["point_id"].unique().to_list(), tail)
+    except Exception as exc:
+        log["fetch_errors"]["openmeteo_fill"] = _error_text(exc)
+        return None
+    if fill.is_empty():
+        return None
+    days = sorted(fill["date"].unique().to_list())
+    log["inputs"]["temp_fill"] = {
+        "source": openmeteo.SOURCE,
+        "first": days[0].isoformat(),
+        "last": days[-1].isoformat(),
+        "days": len(days),
+    }
+    return fill
 
 
 # --- the run ----------------------------------------------------------------------------------
@@ -473,26 +531,29 @@ def _steps(log: dict, today: date, full: bool, fetch: bool) -> None:
         },
     }
 
-    last_week = forecast.last_forecast_week(min(xema_last, era5_end))
+    fill = _temperature_fill(log, era5_end, xema_last)
+    fill_last = fill["date"].max() if fill is not None else None
+    temp_end = fill_last or era5_end
+    last_week = forecast.last_forecast_week(min(xema_last, temp_end))
     log["last_week"] = last_week.isoformat()
     if last_week < forecast.last_forecast_week(today - timedelta(days=1)):
-        log["waiting"] = _waiting(last_week, xema_last, era5_end)
+        log["waiting"] = _waiting(last_week, xema_last, era5_end, fill_last)
     live = fs.live_weeks()
     if live and last_week < live[-1]:
         raise _Blocked(
             f"weather end moved back: last computable week {last_week}, newest live week "
-            f"{live[-1]} (rain complete to {xema_last}, temperature to {era5_end})"
+            f"{live[-1]} (rain complete to {xema_last}, temperature to {temp_end})"
         )
     _live_archive_check(log)
-    model = _hindcast(log, last_week, full)
-    _live(log, last_week)
+    model = _hindcast(log, last_week, full, fill)
+    _live(log, last_week, era5_end, fill_last)
 
-    log["bundle_hash"] = _publish(log, model)
+    log["bundle_hash"] = _publish(log, model, fill_last)
     previous = _previous_hash()
     log["changed"] = previous is None or previous != log["bundle_hash"]
     log["status"] = "published" if log["changed"] else "no-change"
     if not log["changed"]:
-        log["reason"] = "no change: " + _waiting(last_week, xema_last, era5_end)
+        log["reason"] = "no change: " + _waiting(last_week, xema_last, era5_end, fill_last)
 
 
 def _finish(log: dict) -> None:
@@ -520,6 +581,7 @@ def run(today: date | None = None, full: bool = False, fetch: bool = True) -> di
             "era5land_end": None,
             "edh_end": None,
             "tail_end": None,
+            "temp_fill": None,
             "gbif": None,
         },
         "fetch_errors": {},
