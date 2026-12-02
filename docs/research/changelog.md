@@ -2,6 +2,15 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 2 December — first cloud run with the temperature fill
+
+- **Fixed: the first run with ADR-0024 failed** (scheduled `update` of 2026-12-02, 04:09 UTC) `[DATA]`.
+    - The fill itself worked: Open-Meteo filled 2026-11-27 to 11-29 (3 days) after ERA5-Land's 11-26, and week 2026-11-30 was computed with no fetch error.
+    - `forecast_store.read_season` then failed: it concatenated the season's live files before selecting columns, and the files written before ADR-0024 lack its two fill columns ("width 19 with … width 21").
+    - The 1 December entry's claim that `read_season` already dropped the new columns was wrong for seasons that mix old and new files. It now selects the columns of each week before concatenating, with a test that mixes both kinds.
+    - Nothing was synced up or deployed: the site stayed on the previous bundle, and the live file of week 2026-11-30 was not kept, so the next run writes it again.
+- No finding or number of earlier entries changed.
+
 ## 1 December — Open-Meteo temperature tail accepted and implemented
 
 - **Changed: [ADR-0024](../adr/0024-openmeteo-temperature-tail.md) is accepted and implemented** (owner, 2026-12-01). `update` fills at most 4 days of Tmax/Tmin after ERA5-Land's last day from Open-Meteo IFS HRES 9 km, corrected per point, up to the last complete XEMA day. Live files record `temp_filled_days` and `temp_fill_source`; the manifest gains `data_through.temperature_fill`; the site credits Open-Meteo.
