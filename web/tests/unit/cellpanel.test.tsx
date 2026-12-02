@@ -147,11 +147,18 @@ describe("CellPanel", () => {
     await waitFor(() => expect(container.querySelector(".season-ribbon path")).toBeTruthy());
     const t = manifest.band_thresholds_e4;
     const rungs = [...t.slice(1), ...CHART_HIGH_RUNGS_E4];
-    const top = container.querySelector("[data-axis='top']")?.textContent;
-    const rung = rungs.find((r) => `${formatE4(r)}%` === top);
-    expect(rung).toBeDefined();
+    // Recharts can draw the axis and the zones a render after the ribbon: wait for them too
+    // (the push to main of 2026-12-01 found no zones yet).
+    const rung = await waitFor(() => {
+      const top = container.querySelector("[data-axis='top']")?.textContent;
+      const r = rungs.find((x) => `${formatE4(x)}%` === top);
+      expect(r).toBeDefined();
+      return r!;
+    });
     // One zone per band that starts below the top.
-    expect(container.querySelectorAll("[data-zone]")).toHaveLength(1 + t.filter((x) => x < rung!).length);
+    await waitFor(() =>
+      expect(container.querySelectorAll("[data-zone]")).toHaveLength(1 + t.filter((x) => x < rung).length),
+    );
   });
 
   // The chart's tooltip, opened from the keyboard: focus, then ArrowRight lands on the second week.
