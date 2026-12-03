@@ -2,6 +2,12 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
+## 3 December — README refresh
+
+- **Fixed: the README dated the CTFC–UdL plot series 1997–2023.** The benchmark paper uses weekly sampling July–December 1997–2022 (§2.1, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md)) `[PR-FT]`.
+- **Fixed: the README called `web/` and `contracts/` placeholders**, and its key findings lacked citekeys and evidence labels. It now gives each literature claim its note and label, next to the verdict of our own test (H3, H5, H7, H9, H10, H14).
+- No finding or number of earlier entries changed.
+
 ## 2 December — first cloud run with the temperature fill
 
 - **Fixed: the first run with ADR-0024 failed** (scheduled `update` of 2026-12-02, 04:09 UTC) `[DATA]`.
