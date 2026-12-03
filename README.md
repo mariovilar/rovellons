@@ -66,12 +66,16 @@ What the literature says, and what our own tests found. Details and sources: [`d
 | [`docs/research/`](docs/research/index.md) | Literature synthesis: taxonomy and hosts, soils, climate drivers, phenology, site and stand, conflicts, [changelog](docs/research/changelog.md) |
 | [`docs/modeling/`](docs/modeling/) | Predictors, hypotheses and tests, validation protocol, baselines, M1, M2, final evaluation |
 | [`docs/data/`](docs/data/) | Data sources and licences, the weekly table, the cloud store |
-| [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/index.md) | Architecture and the decisions behind it (ADR-0001 to ADR-0026) |
+| [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/index.md) | Architecture and the decisions behind it: one architecture decision record (ADR) per decision, ADR-0001 to ADR-0026 |
 | [`docs/literature/`](docs/literature/index.md), [`literature/`](literature/README.md) | One note per source; generated bibliography and manifest. PDFs and full texts stay local |
 | [`docs/study/`](docs/study/index.md), [`study/`](study/README.md) | Study track: statistical methods, each applied to a project question |
 | [`reference/`](reference/README.md) | R verification bench: benchmark replication and cross-checks, never a pipeline dependency ([ADR-0010](docs/adr/0010-r-verification.md)) |
 | `scripts/` | PEP 723 helper scripts: literature, cloud state, weather and land-cover checks, web checks |
 | `.github/workflows/` | CI, the daily `update`, the weekly `gbif` refresh, `rebuild` and `promote` |
+
+## How decisions are recorded
+
+Each decision that shapes the project has an **architecture decision record (ADR)** in [`docs/adr/`](docs/adr/index.md): a short page with the problem, the rule chosen, its consequences and the alternatives rejected. An ADR is *Proposed* until the owner accepts it; a later ADR can supersede it, but none is deleted. Code and docs cite them as ADR-NNNN, so "why is it done this way?" always has a written answer.
 
 ## Quick start
 

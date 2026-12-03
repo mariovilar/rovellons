@@ -1,9 +1,9 @@
 # ADR-0022: Cloud hosting of the forecast: GitHub Actions, a private R2 bucket, Vercel static, DuckDB
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-12-03)
 - **Date**: 2026-11-14
 
-Who decided what is marked on every item: **owner** (with the date), **design** (a call of the design (`docs/superpowers/specs/2026-11-13-cloud-forecast-design.md`, not published), approved by the owner on 2026-11-13 (plans (`docs/superpowers/plans/README.md`, not published)); its §7 calls were written "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; this ADR is Proposed so the owner can accept or change them. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
+Who decided what is marked on every item: **owner** (with the date), **design** (a call of the design (`docs/superpowers/specs/2026-11-13-cloud-forecast-design.md`, not published), approved by the owner on 2026-11-13 (plans (`docs/superpowers/plans/README.md`, not published)); its §7 calls were written "for the owner to check"), or **builder** (a choice made while building the engine, 2026-11-13/14). Design and builder choices are `[INF]`; the owner accepted them as written on 2026-12-03, after the system had run in production since 2026-11-27 `[DATA]`. The live operation of M2 itself is [ADR-0023](0023-live-operation.md).
 
 ## Context
 
@@ -123,6 +123,8 @@ All rows `[DATA]`, GitHub-hosted ubuntu runner (Linux), from the run IDs and the
 - **A public repository** (4 vCPU, 16 GB, no minute limit `[INST]`): the owner keeps the repository private (2026-11-13). Going public later would only make the runs faster (design §7, call 8).
 
 ## Open points for the owner
+
+**Accepted 2026-12-03** (owner): the ADR as written. Points 1 and 3 are thereby decided as they stand (the design's calls; no redeploy on `no-change` days, the "data through" dates may lag). Points 4 and 5 stay open: they wait on vendor pages and on Meteocat's answer, not on a decision. Point 6 is a note.
 
 1. Accept or change the design's calls this ADR rests on: data inside the Vercel deployment with a private R2 (call 1), a daily `update` (call 2), sizing for the private runner (call 8), the bucket lock on the live prefix (call 9).
 2. The deploy rule of decision 5 (builder): deploy on `published`, and retry by comparing hashes with the last deploy. **Accepted by the owner on 2026-11-17.**

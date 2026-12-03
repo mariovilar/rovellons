@@ -1,6 +1,6 @@
 # ADR-0023: Live operation of M2: frozen model, incremental inputs, write-once live forecasts
 
-- **Status**: Proposed
+- **Status**: Accepted (owner, 2026-12-03)
 - **Date**: 2026-11-14
 
 Who decided what is marked on every item: **owner** (with the date), **design** (a call of the design (`docs/superpowers/specs/2026-11-13-cloud-forecast-design.md`, not published), approved by the owner on 2026-11-13 (plans (`docs/superpowers/plans/README.md`, not published)); its calls were written "for the owner to check"), or **builder** (a choice made while building the engine on branch `feat/engine`, 2026-11-13/14). Design and builder choices are `[INF]`. Numbers marked `[DATA]` were measured on a clone of the project's data root; the source of each is given. Hosting is [ADR-0022](0022-cloud-hosting.md).
@@ -231,6 +231,8 @@ Hosting numbers (time, memory, R2 sizes, Vercel) are in [ADR-0022](0022-cloud-ho
 - **Input dates inside the content hash:** every new day of data would publish a new bundle with the same forecast `[INF]`.
 
 ## Open points for the owner
+
+**Accepted 2026-12-03** (owner): the ADR as written. Points 1, 3, 4 and 6 are thereby decided as they stand (`ACCEPT_MAX = 0.001`; the overlap block holds until a person acts; the "data through" dates may lag; `PUSH_LOGIT = 0.2` and the band percentiles), and so are the area-of-applicability choices of point 7. Still open: the literature note for Meyer & Pebesma 2021 (point 7, a task) and the pickle gap of point 11 (no option chosen).
 
 Points 2, 5, 8, 9 and 10 were decided on 2026-11-17: the owner left them to the controller of the engine session and accepted the result the same day. Each remains this project's choice `[INF]`. Points 2, 8 and 10 were built the same day (plan 4, Task 1b (`docs/superpowers/plans/2026-11-13-4-cloud.md`, not published), branch `feat/engine-fixes`) and now live in the decisions; their numbers stay so that other texts can cite them. The other points stay open.
 

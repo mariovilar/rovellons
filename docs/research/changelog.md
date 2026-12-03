@@ -2,10 +2,13 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
-## 3 December — README and docs home refresh
+## 3 December — README, docs home and architecture refresh; ADR-0022 and ADR-0023 accepted
 
 - **Fixed: the README dated the CTFC–UdL plot series 1997–2023.** The benchmark paper uses weekly sampling July–December 1997–2022 (§2.1, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md)) `[PR-FT]`.
 - **Fixed: the docs home gave the September rain step (≈60–80 mm) as a key finding** without our own test, which did not support it at weekly scale (H14, confirmatory run of 2026-11-11). Its key findings are now a table of literature and our tests (H3, H5, H7, H9, H10, H14), as in the README.
+- **Changed: [ADR-0022](../adr/0022-cloud-hosting.md) and [ADR-0023](../adr/0023-live-operation.md) are accepted** (owner, 2026-12-03), as written, after a week in production. Their open points record what the acceptance decides and what stays open (vendor checks and Meteocat's answer in ADR-0022; the Meyer & Pebesma note and the pickle gap in ADR-0023).
+- **Fixed: the architecture page still called the website and the cloud jobs planned.** It now describes them as built, with the workflows and their schedules, and the generated TypeScript types of the bundle.
+- **Added: what an ADR is**, its statuses and when to write one, on the [ADR index](../adr/index.md) and in the README.
 - **Fixed: the README called `web/` and `contracts/` placeholders**, and its key findings lacked citekeys and evidence labels. It now gives each literature claim its note and label, next to the verdict of our own test (H3, H5, H7, H9, H10, H14).
 - No finding or number of earlier entries changed.
 

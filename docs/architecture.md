@@ -1,13 +1,13 @@
 # Architecture
 
-!!! note "Status (2026-11-14)"
-    The engine runs on a local data root: ingestion, the H3 × week table, the models, the frozen live model M2, weekly forecasts, the write-once live archive, the web data bundle, and the `update` and `rebuild` commands. The website and the cloud jobs are **planned**: they are designed in the cloud forecast design (`docs/superpowers/specs/2026-11-13-cloud-forecast-design.md`, not published), approved by the owner on 2026-11-13 (plans (`docs/superpowers/plans/README.md`, not published)), and proposed in [ADR-0022](adr/0022-cloud-hosting.md) and [ADR-0023](adr/0023-live-operation.md). Every item below says whether it is built or planned.
+!!! note "Status (2026-12-03)"
+    Everything below is built and in production since 2026-11-27 `[DATA]`: the engine (ingestion, the H3 × week table, the models, the frozen live model M2, weekly forecasts, the write-once live archive, the web data bundle, `update` and `rebuild`), the website at <https://rovellons.vercel.app> with these docs under `/docs`, and the cloud jobs. Hosting and live operation are [ADR-0022](adr/0022-cloud-hosting.md) and [ADR-0023](adr/0023-live-operation.md), accepted by the owner on 2026-12-03.
 
 ## Overview
 
 The whole system is **static at runtime**: the pipeline precomputes the forecasts and publishes them as files. There is no server or database to keep alive.
 
-**Built (local):**
+**Engine** (runs the same on a local data root and in the cloud):
 
 ```
 public sources ──► rovellons ingest / build ──► data/raw, data/processed (H3 res 7 × ISO week)
@@ -22,7 +22,7 @@ public sources ──► rovellons ingest / build ──► data/raw, data/proce
              rovellons rebuild ──► the same state from public sources, in a fresh data root
 ```
 
-**Planned** (cloud, [ADR-0022](adr/0022-cloud-hosting.md); design §5.1):
+**Cloud** ([ADR-0022](adr/0022-cloud-hosting.md)):
 
 ```
 GitHub Actions (cron) ──► rovellons update ──► web data bundle ──► next build ──► Vercel (static)
@@ -59,15 +59,16 @@ Owner's statistics: DuckDB ── read-only key ──► R2 Parquet
 
 ### Contracts (`contracts/`) — built for the bundle
 
-One versioned schema for what the pipeline exports: pydantic models in `pipeline/src/rovellons/contract.py`, exported as JSON Schema to `contracts/bundle/` by `rovellons contract export`. A test fails when the committed schemas differ from the models. *Planned* (website plan): TypeScript types generated from the schemas, so a format change breaks the web build instead of failing silently.
+One versioned schema for what the pipeline exports: pydantic models in `pipeline/src/rovellons/contract.py`, exported as JSON Schema to `contracts/bundle/` by `rovellons contract export`. A test fails when the committed schemas differ from the models. The website's TypeScript types are generated from the schemas (`web/src/contract/types.ts`, `npm run gen:types`; `check:types` fails when they differ), so a format change breaks the web build instead of failing silently.
 
-### Web (`web/`, Next.js static export) — planned
+### Web (`web/`, Next.js static export) — built
 
-Designed in the design's §5.4; built by the map and findings plans.
+Live at <https://rovellons.vercel.app> since 2026-11-27 `[DATA]`. Details: [`web/README.md`](https://github.com/mariovilar/rovellons/blob/main/web/README.md).
 
 - **Next.js** with `output: 'export'`: no server features.
 - **MapLibre GL JS** for the basemap (ICGC grey context map, OpenFreeMap Positron as fallback) and **deck.gl** `H3HexagonLayer` for the cells; the map loads on the client only.
 - Pages: the map (five fixed bands, weekly slider back to 1997, finds per cell for past weeks, a cell panel with the share and its interval), "a prop meu" (top cells around a point, template sentences, no AI), the findings page (statuses read from the hypothesis register), and an about page. In Catalan only.
+- From zoom 9 the map colours only the conifer forest inside each cell ([ADR-0026](adr/0026-forest-inside-the-hexagon.md)), over the ICGC land-cover forest mask ([ADR-0025](adr/0025-icgc-land-cover-mask.md)).
 - It reads only the data bundle of `rovellons bundle`. The MkDocs site is published under `/docs` in the same deployment (owner, 2026-11-13).
 
 ### Documentation (`docs/`, MkDocs Material) and literature (`literature/`) — built
@@ -77,8 +78,16 @@ Designed in the design's §5.4; built by the map and findings plans.
 
 ### Automation
 
-- **Built:** CI workflows `pipeline` (ruff and the offline test suite on every change to `pipeline/`) and `literature` (pre-commit hooks that block PDFs, texts and data, tests and integrity check of the catalogue).
-- **Planned** ([ADR-0022](adr/0022-cloud-hosting.md)): a daily `update` job that deploys the static site to Vercel, a weekly GBIF job, a manual cloud `rebuild`, and a `web` job; the state in a private R2 bucket; DuckDB over the stored Parquet for the owner's statistics.
+GitHub Actions workflows (`.github/workflows/`), all built:
+
+| Workflow | When | What |
+|---|---|---|
+| `update` | daily, 07:00 UTC | syncs the state down from R2, runs `rovellons update`, syncs it back and deploys the site to Vercel when the bundle changed ([ADR-0022](adr/0022-cloud-hosting.md), [ADR-0023](adr/0023-live-operation.md)) |
+| `gbif` | weekly, Monday 03:00 UTC | requests the two GBIF downloads (with DOIs) into the state |
+| `rebuild`, `promote` | manual | rebuild the whole state from public sources in the bucket; promote a checked rebuild to the state |
+| `pipeline`, `web`, `literature` | on push and pull request | ruff and the offline tests; the web tests and build with the docs; pre-commit hooks that block PDFs, texts and data, and the catalogue checks |
+
+The state lives in a private Cloudflare R2 bucket (EU); the owner reads it with DuckDB through a read-only key ([cloud store](data/cloud-store.md)).
 
 ## Repository layout
 
@@ -90,10 +99,10 @@ rovellons/
 ├── data/         # local only (or ROVELLONS_DATA); data/restricted/ for data under agreement
 ├── pipeline/     # Python package `rovellons`; frozen/m2/ holds the committed frozen JSON
 ├── contracts/    # JSON Schemas of the web data bundle
-├── web/          # Next.js app (planned; placeholder)
+├── web/          # Next.js static site (map, findings, about)
 ├── reference/    # R verification bench (ADR-0010)
 ├── study/        # learning notebooks (ADR-0009)
-├── scripts/      # helper scripts (scripts/lit/)
+├── scripts/      # PEP 723 helper scripts (literature, cloud state, weather, web checks, stats)
 └── tests/        # tests of the literature scripts
 ```
 
