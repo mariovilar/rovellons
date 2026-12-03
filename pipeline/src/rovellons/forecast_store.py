@@ -229,6 +229,7 @@ def read_season(season: int) -> pl.DataFrame:
         return hind.with_columns(
             pl.lit(name).alias("label"), pl.lit(None, dtype=COMPUTED_AT).alias("computed_at")
         ).sort("week_start", "cell")
+    cols = [*COLUMNS, "label", "computed_at"]
     parts = []
     for week in sorted(hind["week_start"].unique().to_list()):
         path = live_path(week)
@@ -241,9 +242,9 @@ def read_season(season: int) -> pl.DataFrame:
         )
         if merged.height != rows.height:
             raise ValueError(f"the live file of week {week} lacks cells of the hindcast")
-        parts.append(merged.with_columns(season=pl.lit(season, dtype=pl.Int32)))
-    cols = [*COLUMNS, "label", "computed_at"]
-    return pl.concat(parts).select(cols).sort("week_start", "cell")
+        # Select per week: live files from before ADR-0024 lack its two fill columns.
+        parts.append(merged.with_columns(season=pl.lit(season, dtype=pl.Int32)).select(cols))
+    return pl.concat(parts).sort("week_start", "cell")
 
 
 def refresh_counts(season: int, counts: pl.DataFrame) -> Path:

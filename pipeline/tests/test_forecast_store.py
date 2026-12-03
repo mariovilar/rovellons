@@ -175,6 +175,23 @@ def test_read_season_prefers_live_predictions_but_new_counts():
     assert df["computed_at"][0] == COMPUTED
 
 
+def test_read_season_mixes_live_files_from_before_and_after_the_fill_columns():
+    # Live files written before ADR-0024 lack temp_filled_days and temp_fill_source; the
+    # cloud run of 2026-12-02 failed concatenating one of them with a new one.
+    nov23 = date(2026, 11, 23)
+    fs.write_hindcast(2026, pl.concat([preds(), preds(week=nov23)]))
+    fs.write_live(LIVE_WEEK, preds(p=0.2), COMPUTED)
+    old = fs.live_path(LIVE_WEEK)
+    pl.read_parquet(old).drop("temp_filled_days", "temp_fill_source").write_parquet(old)
+    fs.write_live(nov23, preds(week=nov23, p=0.3), COMPUTED, 3, "Open-Meteo test")
+    df = fs.read_season(2026)
+    assert df.columns == [*fs.COLUMNS, "label", "computed_at"]
+    assert df.group_by("week_start").agg(pl.col("p").first()).sort("week_start").rows() == [
+        (LIVE_WEEK, 0.2),
+        (nov23, 0.3),
+    ]
+
+
 def test_read_season_labels_old_seasons_without_computed_at():
     fs.write_hindcast(2022, preds(week=date(2022, 11, 7)))
     fs.write_hindcast(2024, preds(week=date(2024, 11, 4)))

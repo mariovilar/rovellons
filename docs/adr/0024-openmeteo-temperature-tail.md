@@ -123,7 +123,7 @@ The ERA5-Land copy matches our data but has the same delay. The forecast models 
 | `rovellons ingest openmeteo` | Fetches the live tail by hand; `update` fetches it in its fetch step |
 | `forecast.rows(..., fill=)` | Appends the filled days after ERA5-Land, with `p_mm = 0` (M2 takes rain from XEMA), after checking they continue the weather and cover every point |
 | `update` | Fills from the last ERA5-Land day to the last complete XEMA day; the newest week follows `min(XEMA, filled temperature)`. Errors go to `fetch_errors` (`openmeteo`, `openmeteo_fill`) and the run goes on with ERA5-Land alone; `inputs.temp_fill` in the run log |
-| Live files | Two new columns, `temp_filled_days` (UInt8) and `temp_fill_source`; older files lack them, and `scripts/stats/query.py` reads them by name |
+| Live files | Two new columns, `temp_filled_days` (UInt8) and `temp_fill_source`; older files lack them, so `forecast_store.read_season` selects columns per week and `scripts/stats/query.py` reads them by name (fixed 2026-12-02 after the first cloud run failed on a mixed season) |
 | Bundle | `data_through.temperature_fill` (optional, contract regenerated); Open-Meteo in the attribution; the status bar shows "Open-Meteo *date*" when a fill was used, and *Sobre* credits it |
 | Cloud state | `scripts/cloud/paths.txt` keeps `raw/openmeteo/` between runs |
 
@@ -148,7 +148,7 @@ The means match the 30-point check (+0.46 / −0.59 K) `[DATA]`.
 - Within the sensitivity table's range for \(k = 3\) (0.15 p95, 8.3%) `[DATA]`.
 - In-sample for the offsets, which include September–November 2025; the out-of-sample figures are the 28 November check `[INF]`.
 
-**Not yet seen:** a cloud run with a real fill. The data clone's ERA5-Land is too old for a live tail, so no live file with filled days exists yet `[INF]`.
+**First cloud run** (2026-12-02): the fill worked (2026-11-27 to 11-29 after ERA5-Land's 11-26, week 2026-11-30 computed), but the run failed afterwards on the mixed live files above, so nothing was published `[DATA]`. A successful run with a real fill is still to be seen.
 
 **Tests:** `tests/test_openmeteo.py` (reduction, offsets, tail merge, fill, fetch with a mocked API); `test_forecast.py` (a fill equal to ERA5-Land gives the same rows; gaps and missing points raise); `test_forecast_store.py` (the two columns); `test_update.py` (a fill publishes the week early, ERA5-Land replaces it later, an Open-Meteo error leaves the run on ERA5-Land); web unit tests for the status line and *Sobre*.
 
