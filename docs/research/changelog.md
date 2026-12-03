@@ -2,9 +2,10 @@
 
 The research synthesis was built in versions as more full texts became available. Each version lists **what earlier versions got wrong**, including our own errors. Dates are 2026.
 
-## 3 December — README refresh
+## 3 December — README and docs home refresh
 
 - **Fixed: the README dated the CTFC–UdL plot series 1997–2023.** The benchmark paper uses weekly sampling July–December 1997–2022 (§2.1, [@morera2024ecoinf](../literature/notes/morera2024ecoinf.md)) `[PR-FT]`.
+- **Fixed: the docs home gave the September rain step (≈60–80 mm) as a key finding** without our own test, which did not support it at weekly scale (H14, confirmatory run of 2026-11-11). Its key findings are now a table of literature and our tests (H3, H5, H7, H9, H10, H14), as in the README.
 - **Fixed: the README called `web/` and `contracts/` placeholders**, and its key findings lacked citekeys and evidence labels. It now gives each literature claim its note and label, next to the verdict of our own test (H3, H5, H7, H9, H10, H14).
 - No finding or number of earlier entries changed.
 
