@@ -1,11 +1,12 @@
 // The map's data and its deck.gl layers. The data functions are pure; mapLayers only builds
 // layer descriptions (deck.gl draws them later, in MapView), so all of it runs without WebGL.
-import type { Layer } from "@deck.gl/core";
+import type { DeckProps, Layer, PickingInfo } from "@deck.gl/core";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import { PolygonLayer, TextLayer } from "@deck.gl/layers";
 import { cellsToMultiPolygon, cellToLatLng } from "h3-js";
 import type { Cells, Season } from "@/contract/types";
 import { bandOf, findsByCell, outsideSet } from "@/data/decode";
+import { ca } from "@/strings/ca";
 import { ForestLayer, type ForestPalette, INDEX_TEXTURE_PARAMETERS } from "./forestLayer";
 import { FOREST_TINT_OPACITY, hexToRgb, MAP_COLOURS, MAP_HALO, MAP_INK, MAP_LEAF, type Scheme } from "./palette";
 
@@ -72,6 +73,12 @@ export interface LabelDatum {
   text: string;
 }
 
+/** A finds label: its counts as well, for the tooltip. */
+export interface FindsLabel extends LabelDatum {
+  pres: number;
+  bg: number;
+}
+
 /** A polygon as GeoJSON rings of [lng, lat]: the outer ring first, then any holes. */
 export type Rings = [number, number][][];
 
@@ -103,13 +110,13 @@ export function hexLayerData(
  * "pres/bg" labels at the cell centres, only where observer-days were recorded and only for
  * weeks before the latest one (ISO dates compare as strings).
  */
-export function labelData(data: HexDatum[], week: string, latestWeek: string): LabelDatum[] {
-  const out: LabelDatum[] = [];
+export function labelData(data: HexDatum[], week: string, latestWeek: string): FindsLabel[] {
+  const out: FindsLabel[] = [];
   if (week >= latestWeek) return out;
   for (const d of data) {
     if (d.bg <= 0) continue;
     const [lat, lng] = cellToLatLng(d.h3);
-    out.push({ idx: d.idx, position: [lng, lat], text: `${d.pres}/${d.bg}` });
+    out.push({ idx: d.idx, position: [lng, lat], text: `${d.pres}/${d.bg}`, pres: d.pres, bg: d.bg });
   }
   return out;
 }
@@ -142,7 +149,7 @@ export interface MapLayersInput {
   /** lowBandOutline(data), memoised by the caller. */
   lowOutline: Rings[];
   /** "pres/bg" labels (labelData), empty below the local zoom. */
-  labels: LabelDatum[];
+  labels: FindsLabel[];
   /** The cell whose panel is open. */
   selected: number | null;
   /** "A prop meu" results, in rank order: drawn ringed and numbered 1..n. */
@@ -259,9 +266,14 @@ export function mapLayers({
     ring("ranked", rankedRings, INK, RANKED_PX),
     ring("selected-halo", selectedData, HALO, SELECTED_HALO_PX),
     ring("selected", selectedData, LEAF, SELECTED_PX),
-    new TextLayer<LabelDatum>({
+    new TextLayer<FindsLabel>({
       id: "labels",
       data: labels,
+      // Pickable for its tooltip (labelTooltip); a click on it still opens its cell.
+      pickable: true,
+      onClick: (info) => {
+        if (info.object) onCellClick(info.object.idx);
+      },
       getPosition: (d) => d.position,
       getText: (d) => d.text,
       getSize: LABEL_PX,
@@ -287,4 +299,30 @@ export function mapLayers({
       characterSet: "0123456789",
     }),
   ];
+}
+
+/**
+ * The overlay's getTooltip: on a finds label only, what its "pres/bg" means, in small muted type
+ * beside the pointer. Nothing elsewhere; hover only, so phones never see it (the cell panel says
+ * the same in full).
+ */
+// deck.gl 9.4 does not export TooltipContent from its root.
+type TooltipContent = ReturnType<NonNullable<DeckProps["getTooltip"]>>;
+
+export function labelTooltip(info: PickingInfo): TooltipContent {
+  if (info.layer?.id !== "labels" || !info.object) return null;
+  const { pres, bg } = info.object as FindsLabel;
+  return {
+    text: ca.finds.label(pres, bg),
+    style: {
+      margin: "14px 0 0 12px",
+      padding: "2px 6px",
+      maxWidth: "16rem",
+      font: "12px/1.35 var(--font-ui)",
+      color: "var(--muted-foreground)",
+      backgroundColor: "var(--popover)",
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+    },
+  };
 }

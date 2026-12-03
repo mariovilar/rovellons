@@ -20,6 +20,7 @@ import {
   type HexDatum,
   hexLayerData,
   labelData,
+  labelTooltip,
   lowBandOutline,
   mapLayers,
   outsideOutline,
@@ -233,7 +234,7 @@ export default function MapView({
     map.on("click", (e) => {
       mapClickRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
     });
-    const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+    const overlay = new MapboxOverlay({ interleaved: true, layers: [], getTooltip: labelTooltip });
     map.addControl(overlay);
     overlayRef.current = overlay;
     mapRef.current = map;

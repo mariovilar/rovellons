@@ -1,3 +1,4 @@
+import type { PickingInfo } from "@deck.gl/core";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -8,6 +9,7 @@ import {
   cellFill,
   hexLayerData,
   labelData,
+  labelTooltip,
   lowBandOutlineColor,
   lowBandOutline,
   mapLayers,
@@ -296,7 +298,43 @@ describe("mapLayers", () => {
   });
 
   it("draws the finds labels in graphite ink, never #111", () => {
-    const labels = byId(build({ labels: [{ idx: 5, position: [1, 41], text: "1/6" }] }), "labels");
+    const labels = byId(build({ labels: [{ idx: 5, position: [1, 41], text: "1/6", pres: 1, bg: 6 }] }), "labels");
     expect(labels.getColor).toEqual([...hexToRgb(MAP_INK), 255]);
+  });
+
+  it("makes the finds labels pickable for their tooltip, and a click on one opens its cell", () => {
+    const opened: number[] = [];
+    const label = { idx: 5, position: [1, 41] as [number, number], text: "1/6", pres: 1, bg: 6 };
+    const labels = byId(build({ labels: [label], onCellClick: (i) => opened.push(i) }), "labels");
+    expect(labels.pickable).toBe(true);
+    (labels.onClick as (info: { object: unknown }) => void)({ object: label });
+    expect(opened).toEqual([5]);
+  });
+});
+
+describe("labelTooltip", () => {
+  const info = (layerId: string | null, object: unknown) =>
+    ({ layer: layerId === null ? null : { id: layerId }, object }) as unknown as PickingInfo;
+
+  it("says what a finds label's numbers mean, with the right number of days", () => {
+    const tip = labelTooltip(info("labels", { idx: 2, pres: 0, bg: 1 }));
+    expect(tip).toMatchObject({ text: "0 dies amb rovellons de 1 dia amb registres de bolets" });
+    expect(labelTooltip(info("labels", { idx: 2, pres: 2, bg: 9 }))).toMatchObject({
+      text: "2 dies amb rovellons de 9 dies amb registres de bolets",
+    });
+  });
+
+  it("is quiet: small muted type on the popover surface", () => {
+    const tip = labelTooltip(info("labels", { idx: 2, pres: 1, bg: 3 }));
+    expect(tip).toMatchObject({
+      style: { color: "var(--muted-foreground)", backgroundColor: "var(--popover)" },
+    });
+  });
+
+  it("shows nothing over cells, ranks or empty map", () => {
+    expect(labelTooltip(info("cells", { idx: 2 }))).toBeNull();
+    expect(labelTooltip(info("ranks", { idx: 2 }))).toBeNull();
+    expect(labelTooltip(info("labels", null))).toBeNull();
+    expect(labelTooltip(info(null, null))).toBeNull();
   });
 });

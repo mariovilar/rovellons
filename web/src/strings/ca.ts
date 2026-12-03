@@ -11,6 +11,9 @@ const PLATE_HREF =
 // The plate's credit in parts, shared by its caption and the /sobre credits, so the work title
 // and the Latin binomial can be set in italic (src/ui/PlateCredit.tsx). Reads: "James Sowerby,
 // Coloured Figures of English Fungi or Mushrooms, làmina 202 (1797), com a Agaricus deliciosus".
+// Observer-day counts with the right number: "1 dia", "0 dies", "3 dies".
+const days = (n: number) => (n === 1 ? "1 dia" : `${n} dies`);
+
 const PLATE_CREDIT = {
   author: "James Sowerby",
   work: "Coloured Figures of English Fungi or Mushrooms",
@@ -128,10 +131,12 @@ export const ca = {
   },
   finds: {
     week: (pres: number, bg: number) =>
-      `Aquesta setmana: ${pres} dies amb rovellons de ${bg} dies amb registres de bolets.`,
+      `Aquesta setmana: ${days(pres)} amb rovellons de ${days(bg)} amb registres de bolets.`,
     none: "Aquesta setmana no hi ha cap registre de bolets en aquesta zona.",
     total: (pres: number, bg: number) =>
-      `En totes les temporades: ${pres} dies amb rovellons de ${bg} dies amb registres de bolets. Els registres segueixen on va la gent, no només on n'hi ha més.`,
+      `En totes les temporades: ${days(pres)} amb rovellons de ${days(bg)} amb registres de bolets. Els registres segueixen on va la gent, no només on n'hi ha més.`,
+    // The map's "pres/bg" label, on hover (desktop only; the cell panel says it in full).
+    label: (pres: number, bg: number) => `${days(pres)} amb rovellons de ${days(bg)} amb registres de bolets`,
   },
   outsideAoa:
     "Les condicions d'aquesta setmana s'allunyen de les de l'entrenament: la previsió és poc fiable.",

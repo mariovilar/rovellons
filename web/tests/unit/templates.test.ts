@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findsSentence, formatE4, pushSentences, shareSentence } from "@/explain/templates";
+import { findsSentence, formatE4, pushSentences, shareSentence, totalsSentence } from "@/explain/templates";
 import { ca } from "@/strings/ca";
 
 describe("templates", () => {
@@ -58,5 +58,9 @@ describe("templates", () => {
     expect(findsSentence(2, 5)).toBe(
       "Aquesta setmana: 2 dies amb rovellons de 5 dies amb registres de bolets.",
     );
+    expect(findsSentence(1, 1)).toBe(
+      "Aquesta setmana: 1 dia amb rovellons de 1 dia amb registres de bolets.",
+    );
+    expect(totalsSentence(0, 1)).toMatch(/^En totes les temporades: 0 dies amb rovellons de 1 dia amb registres/);
   });
 });
