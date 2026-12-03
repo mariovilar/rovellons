@@ -109,6 +109,16 @@ export default function SobrePage() {
           </li>
         </ul>
       </Row>
+      <Separator />
+
+      <Row id="about-contact" heading={ca.about.contactHeading}>
+        <p>
+          {ca.about.contactLead}{" "}
+          <a href={`mailto:${ca.site.contact}`} className={`whitespace-nowrap ${linkClass}`}>
+            {ca.site.contact}
+          </a>
+        </p>
+      </Row>
     </ReadPage>
   );
 }

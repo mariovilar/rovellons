@@ -129,4 +129,15 @@ describe("/sobre", () => {
     render(<SobrePage />);
     expect(whatParagraph().textContent).toContain("proporció esperada");
   });
+
+  it("ends with a contact row: the address as a mailto link, no form", () => {
+    vi.mocked(loadManifest).mockResolvedValue(manifest);
+    const { container } = render(<SobrePage />);
+    const row = screen.getByRole("region", { name: ca.about.contactHeading });
+    const link = within(row).getByRole("link", { name: "mario@vilar.dev" });
+    expect(link.getAttribute("href")).toBe("mailto:mario@vilar.dev");
+    expect(container.querySelector("form")).toBeNull();
+    const sections = container.querySelectorAll("section");
+    expect(sections[sections.length - 1]).toBe(row);
+  });
 });

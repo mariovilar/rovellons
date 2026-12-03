@@ -4,6 +4,7 @@ title: "rovellons: weekly forecasting of Lactarius sect. Deliciosi fruiting in C
 authors:
   - given-names: Mario
     family-names: "Vilar"
+    email: mario@vilar.dev
 license: MIT
 repository-code: "https://github.com/mariovilar/rovellons"
 date-released: "2026-10-19"

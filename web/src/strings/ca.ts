@@ -31,6 +31,8 @@ export const ca = {
     // The public origin, for absolute og:image URLs, and as printed on the share images.
     origin: "https://rovellons.vercel.app",
     host: "rovellons.vercel.app",
+    // The project's contact address (owner, 2026-12-03), also in the docs, README and CITATION.cff.
+    contact: "mario@vilar.dev",
   },
   // Share images (og:image, 1200 × 630; web/scripts/og-images.mjs). New 2026-12-03, owner to
   // approve: the alt text. Titles and subtitles reuse approved copy.
@@ -277,6 +279,9 @@ export const ca = {
       "Cada hexàgon fa uns 5 km²: no assenyala cap lloc concret.",
     ],
     attributionHeading: "Fonts i crèdits",
+    // New 2026-12-03 (owner to approve the wording): the contact row, last on the page.
+    contactHeading: "Contacte",
+    contactLead: "Dubtes, errors o propostes:",
     gbifText:
       "Registres d'observacions: GBIF.org, amb llicències diverses, entre les quals CC BY-NC 4.0. DOI de cada descàrrega:",
     gbifLoading: "Carregant les referències de GBIF…",

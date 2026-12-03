@@ -100,6 +100,10 @@ Read [`AGENTS.md`](AGENTS.md) first. In short:
 - never commit literature or data;
 - commits follow Conventional Commits.
 
+## Contact
+
+Questions, corrections or data: <mario@vilar.dev>.
+
 ## Citing
 
 See [`CITATION.cff`](CITATION.cff), and cite the underlying sources in [`literature/references.bib`](literature/references.bib).

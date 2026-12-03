@@ -31,3 +31,7 @@ A weekly, evidence-traced model of where and when *Lactarius* sect. *Deliciosi* 
 - **Weather alone explains little** (\(R^2\) ≈ 0.1–0.3 in Soria; [@olano2020agrformet](literature/notes/olano2020agrformet.md), [@martinezrodrigo2022remotesens](literature/notes/martinezrodrigo2022remotesens.md)) `[PR-FT]`; the Catalan benchmark error is RMSE 30.03 kg/ha/yr for *L. deliciosus* ([@morera2024ecoinf](literature/notes/morera2024ecoinf.md), Table S3) `[PR-SUPP]`.
 
 Literature notes for each source are in [Literature](literature/index.md).
+
+## Contact
+
+Questions, corrections or data: <mario@vilar.dev>.
