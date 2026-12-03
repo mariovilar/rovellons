@@ -44,6 +44,16 @@ theme:
 # https://squidfunk.github.io/mkdocs-material/reference/math/#katex). KaTeX is self-hosted:
 # web/scripts/build-docs.sh copies it from web/node_modules/katex into assets/katex/, so a bare
 # `mkdocs build` or `mkdocs serve` shows the formulas as LaTeX source.
+# Share metadata (Open Graph, Twitter/X card) for every docs page: docs/overrides/partials/share.html.
+# The image (1200 x 630) is drawn by web/scripts/og-images.mjs from this block and site_description;
+# origin is written out because site_url is empty unless SITE_URL is set at build time.
+extra:
+  share:
+    origin: https://rovellons.vercel.app
+    image: assets/og.jpg
+    title: Rovellons documentation
+    heading: Documentation
+    alt: Painting of a pine and oak forest in autumn, with a cluster of saffron milk caps among the moss and leaves.
 extra_css:
   - assets/katex/katex.min.css
   - stylesheets/extra.css

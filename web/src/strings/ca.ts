@@ -28,6 +28,14 @@ export const ca = {
   site: {
     name: "Rovellons",
     description: "Previsió setmanal de la brotada de rovellons a Catalunya.",
+    // The public origin, for absolute og:image URLs, and as printed on the share images.
+    origin: "https://rovellons.vercel.app",
+    host: "rovellons.vercel.app",
+  },
+  // Share images (og:image, 1200 × 630; web/scripts/og-images.mjs). New 2026-12-03, owner to
+  // approve: the alt text. Titles and subtitles reuse approved copy.
+  og: {
+    alt: "Pintura d'un bosc de pins i roures a la tardor, amb un grup de rovellons entre la molsa i les fulles.",
   },
   errors: {
     bundle: "No s'han pogut carregar les dades de la previsió. Torna-ho a provar d'aquí a una estona.",

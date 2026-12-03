@@ -1,0 +1,31 @@
+{#-
+  Rovellons: share metadata (Open Graph, Twitter/X card) for every docs page, from mkdocs.yml
+  extra.share. One image for all pages (assets/og.jpg, 1200 x 630, drawn by
+  web/scripts/og-images.mjs); title and description per page, the description from the page's
+  front matter when it has one, otherwise site_description. URLs are absolute on extra.share.origin.
+  Tested by web/tests/unit/share.test.ts.
+-#}
+{%- set share = config.extra.share -%}
+{%- set base = share.origin ~ "/docs/" -%}
+{%- if page.is_homepage -%}
+  {%- set share_title = share.title -%}
+{%- else -%}
+  {%- set share_title = (page.title | striptags) ~ " · " ~ share.title -%}
+{%- endif -%}
+{%- set share_description = page.meta.description if page.meta and page.meta.description else config.site_description -%}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ config.site_name }}">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="{{ base ~ page.url }}">
+<meta property="og:title" content="{{ share_title }}">
+<meta property="og:description" content="{{ share_description }}">
+<meta property="og:image" content="{{ base ~ share.image }}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ share.alt }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ share_title }}">
+<meta name="twitter:description" content="{{ share_description }}">
+<meta name="twitter:image" content="{{ base ~ share.image }}">
+<meta name="twitter:image:alt" content="{{ share.alt }}">

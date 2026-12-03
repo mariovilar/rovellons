@@ -3,6 +3,7 @@ import { ca } from "@/strings/ca";
 import SiteNav from "@/ui/SiteNav";
 import ThemeProvider from "@/ui/ThemeProvider";
 import { fontVariables } from "./fonts";
+import { shareMetadata } from "./share";
 import { THEME_COLOR } from "./theme";
 import "./globals.css";
 
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
     template: `%s · ${ca.site.name}`,
   },
   description: ca.site.description,
+  // Resolves the relative og:image and og:url of every page to the public origin.
+  metadataBase: new URL(ca.site.origin),
+  ...shareMetadata("home"),
 };
 
 // The browser bar takes the ground colour of each scheme (globals.css --background): by media

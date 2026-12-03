@@ -1,9 +1,11 @@
 {#-
   Rovellons: Material's base template, unchanged except for its extrahead block, which carries
-  the light/dark choice shared with the site (partials/theme-sync.html).
+  the light/dark choice shared with the site (partials/theme-sync.html) and the share metadata
+  (partials/share.html).
 -#}
 {% extends "base.html" %}
 {% block extrahead %}
   {{ super() }}
   {% include "partials/theme-sync.html" %}
+  {% include "partials/share.html" %}
 {% endblock %}

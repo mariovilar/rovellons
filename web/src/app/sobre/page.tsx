@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Separator } from "@/components/ui/separator";
+import { shareMetadata } from "@/app/share";
 import { ca } from "@/strings/ca";
 import { FolioRule, StarKnot } from "@/ui/FolioFrame";
 import PlateCredit from "@/ui/PlateCredit";
@@ -8,6 +9,7 @@ import GbifDois from "./GbifDois";
 
 export const metadata: Metadata = {
   title: ca.about.title,
+  ...shareMetadata("sobre"),
 };
 
 // The about page as a folio leaf (spec §6): each section is one row, its heading in the margin

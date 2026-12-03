@@ -8,6 +8,7 @@ Static Next.js site (`output: 'export'`, Catalan only) that shows the weekly M2 
 | `npm run build` | `copy-bundle`, then `next build` into `out/` |
 | `npm run build:docs` | Build the MkDocs site from `../docs/` into `out/docs/` (strict; run after `build`, which wipes `out/`; needs `uv`) |
 | `npm run build:site` | `build`, `build:docs`, then `scripts/web/check_findings.py` on the findings against `out/docs` |
+| `npm run og` | Redraw the share images (1200 × 630) from `og/forest-autumn.jpg`: `public/og/*.jpg` from the copy in `src/strings/ca.ts`, and the docs' `docs/assets/og.jpg` from `mkdocs.yml` (`extra.share`); Chromium via Playwright, so the site's own fonts |
 | `npm run copy-bundle` | Validate `$BUNDLE_DIR` against the schemas and copy it to `public/data/` |
 | `npm run gen:types` / `check:types` | Write / verify `src/contract/types.ts` from `contracts/bundle/*.schema.json` |
 | `npm test` / `typecheck` / `lint` | Vitest, `tsc --noEmit`, ESLint |
